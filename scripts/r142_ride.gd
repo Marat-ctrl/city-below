@@ -151,7 +151,7 @@ func _set_bogie_pose(bogie: Dictionary, pose: Transform3D, rest_y: float) -> voi
     mesh.global_transform = global_transform * pose
 
 func orbit_camera(pixels: Vector2) -> void:
-    orbit_yaw = wrapf(orbit_yaw - pixels.x * ORBIT_SENSITIVITY, -PI, PI)
+    orbit_yaw = wrapf(orbit_yaw + pixels.x * ORBIT_SENSITIVITY, -PI, PI)
     orbit_pitch = clampf(orbit_pitch - pixels.y * ORBIT_SENSITIVITY, deg_to_rad(-12.0), deg_to_rad(82.0))
 
 func zoom_camera(steps: float) -> void:

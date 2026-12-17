@@ -6,6 +6,8 @@
 
 [ext_resource type="Script" path="res://scripts/line_1/railway.gd" id="4_road"]
 
+[ext_resource type="Script" path="res://scripts/line_1/r62a.gd" id="5_train"]
+
 [sub_resource type="ProceduralSkyMaterial" id="Day"]
 sky_top_color = Color(0.34, 0.48, 0.64, 1)
 sky_horizon_color = Color(0.77, 0.846, 0.91, 1)
@@ -56,6 +58,9 @@ rotation_degrees = Vector3(0, -17.506, 0)
 [node name="Railway" type="Node3D" parent="."]
 script = ExtResource("4_road")
 
+[node name="R62A" type="Node3D" parent="."]
+script = ExtResource("5_train")
+
 [node name="Daylight" type="WorldEnvironment" parent="."]
 environment = SubResource("Light")
 
@@ -81,6 +86,7 @@ shape = SubResource("Base")
 [node name="Observer" type="CharacterBody3D" parent="."]
 position = Vector3(12.658, 1.094, 8.44)
 rotation_degrees = Vector3(0, 39, 0)
+collision_mask = 3
 script = ExtResource("3_ctrl")
 
 [node name="Collider" type="CollisionShape3D" parent="Observer"]

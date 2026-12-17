@@ -1,7 +1,9 @@
 extends CharacterBody3D
-## Line 1 starts on the platform. T enters a separate four-car route test.
-const TestRun = preload("res://scripts/line_1/test_run.gd")
-var ride: TestRun
+## View the stations on foot or take over the same train in either direction.
+const Train := preload("res://scripts/line_1/r62a.gd")
+const Hud := preload("res://scripts/line_1/ride_hud.gd")
+@onready var ride: Train = $"../R62A"
+var hud := Hud.new()
 
 @onready var south: Node3D = $"../SouthFerry"
 @onready var rector: Node3D = $"../RectorSt"
@@ -18,6 +20,9 @@ func _ready() -> void:
         var body := StaticBody3D.new()
         station.add_child(body)
         for obj: MeshInstance3D in station.get_node("Model").find_children("*", "MeshInstance3D", true, false):
+            if obj.name.begins_with("GEO-Direct fastening") or obj.name.begins_with("GEO-Insulator"):
+                obj.visibility_range_end = 105
+                obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
             var mesh := obj.mesh
             if not shapes.has(mesh):
                 shapes[mesh] = mesh.create_trimesh_shape()
@@ -25,15 +30,18 @@ func _ready() -> void:
             collider.shape = shapes[mesh]
             body.add_child(collider)
             collider.global_transform = obj.global_transform
+    var layer := CanvasLayer.new()
+    add_child(layer)
+    hud.train = ride
+    layer.add_child(hud)
     jump_to(1)
 
 func jump_to(index: int) -> void:
-    if is_instance_valid(ride):
+    if ride.active:
         camera.make_current()
-        ride.queue_free()
-        ride = null
+        ride.leave_controls()
     match index:
-        1: _pose(south, Vector3(1.76, 2.74, 17.73), -6, -5)
+        1: _pose(south, Vector3(6.43, 2.74, -82.2), -162, -9)
         2: _pose(rector, Vector3(5.14, 2.73, 2.09), -10, -4)
         3: _pose(south, Vector3(3.14, 2.74, 59.55), 200, -8)
         4: _pose(rector, Vector3(3.89, 2.73, -13.1), 16, -12)
@@ -62,21 +70,32 @@ func _pose(anchor: Node3D, eye: Vector3, yaw: float, pitch: float, fly := false)
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo:
         var k: Key = event.physical_keycode
+        if k == KEY_H:
+            hud.visible = not hud.visible
+            return
+        if k == KEY_F and ride.active and ride.speed == 0.0:
+            ride.open_cab()
+            var car := ride.cars[ride.lead_index()]
+            _pose(car, Vector3(.82, 2.754, -6.68), 180, -12)
+            camera.fov = 78
+            camera.make_current()
+            return
         if k == KEY_T:
-            if is_instance_valid(ride):
-                jump_to(2 if ride.nearer_rector() else 1)
-            else:
-                ride = TestRun.new()
-                ride.name = "R142TestRun"
-                get_parent().add_child(ride)
+            if not ride.active:
+                ride.take_controls()
+            elif ride.at_station():
+                jump_to(1 if ride.progress == ride.departure else 2)
             return
         if k >= KEY_1 and k <= KEY_9:
             jump_to(k - KEY_1 + 1)
         elif k == KEY_ESCAPE:
             Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-        elif is_instance_valid(ride):
-            if k == KEY_TAB: ride.focus_next_car()
-            if k == KEY_V: ride.switch_view()
+        elif ride.active:
+            match k:
+                KEY_TAB: ride.focus_next_car()
+                KEY_V: ride.switch_view()
+                KEY_E: ride.toggle_doors()
+                KEY_R: ride.change_ends()
             return
         elif k == KEY_F:
             flying = not flying
@@ -86,22 +105,22 @@ func _unhandled_input(event: InputEvent) -> void:
             MOUSE_BUTTON_LEFT: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
             MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
                 var steps := 1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1
-                if is_instance_valid(ride):
+                if ride.active:
                     ride.zoom_camera(steps)
                 else:
                     camera.fov = clampf(camera.fov + 3*steps, 24, 85)
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-        if is_instance_valid(ride):
+        if ride.active:
             ride.orbit_camera(event.screen_relative)
             return
-        rotate_y(-event.screen_relative.x * 0.002)
+        rotate_y(event.screen_relative.x * 0.002)
         camera.rotation.x = clampf(camera.rotation.x - event.screen_relative.y * 0.002, -PI * 0.5, PI * 0.5)
 
 func _axis(positive: Key, negative: Key) -> float:
     return float(Input.is_physical_key_pressed(positive)) - float(Input.is_physical_key_pressed(negative))
 
 func _physics_process(delta: float) -> void:
-    if is_instance_valid(ride): return
+    if ride.active: return
     var direction := Vector3(_axis(KEY_D, KEY_A), 0, _axis(KEY_S, KEY_W)).normalized()
     var fast := Input.is_physical_key_pressed(KEY_SHIFT)
     if flying:
@@ -114,6 +133,12 @@ func _physics_process(delta: float) -> void:
         velocity.y = maxf(-32.0, velocity.y - 16.0 * delta)
         if is_on_floor() and Input.is_physical_key_pressed(KEY_SPACE):
             velocity.y = 5.7
+        # The saloon floor is 19–35 mm above the platforms. Step onto the
+        # threshold only when the capsule fits above and beyond that lip.
+        if is_on_floor() and velocity.y <= 0 and walk.length_squared() > 0:
+            var step := Vector3.UP * 0.055
+            if test_move(global_transform, walk*delta) and not test_move(global_transform.translated(step), walk*delta):
+                global_position += step
         move_and_slide()
         if global_position.y < -10:
             jump_to(1)

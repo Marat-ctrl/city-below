@@ -124,6 +124,9 @@ func _instances(parent: Node3D, label: String, mesh: Mesh, poses: Array[Transfor
     var obj := MultiMeshInstance3D.new()
     obj.name = label
     obj.multimesh = batch
+    if mesh == fastener or mesh == bracket:
+        obj.visibility_range_end = 130.0
+        obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     parent.add_child(obj)
     poses.clear()
 
