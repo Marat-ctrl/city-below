@@ -15,6 +15,8 @@ func _filtered(tex: Texture2D, normal: bool) -> Texture2D:
 func _post_import(scene: Node) -> Object:
     var done := {}
     for obj: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+        if obj.name.begins_with("GEO-Walk slope"):
+            obj.visible = false
         var mesh := obj.mesh
         for i in mesh.get_surface_count():
             var mat := mesh.surface_get_material(i) as StandardMaterial3D

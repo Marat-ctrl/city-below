@@ -73,4 +73,10 @@ func _test() -> void:
         else:
             check(float(observer.flying), 1, "aerial %d" % i)
     print("Station checks: %d measurements, %d failures." % [measurements, failures])
+    await finish(world)
+
+func finish(scene: Node) -> void:
+    # Let the sound server retire the active Ogg playbacks before shutdown.
+    scene.queue_free()
+    for i in 6: await process_frame
     quit(1 if failures else 0)

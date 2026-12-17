@@ -1,6 +1,6 @@
 @tool
 extends Node3D
-## Static surface track. All profiles, fastenings, path curves and collision
+## Static line 1 track. All profiles, fastenings, path curves and collision
 ## share one set of samples. Regenerate on scene load, including the editor.
 const Alignment = preload("res://scripts/line_1/alignment.gd")
 const Extrusion = preload("res://scripts/line_1/extrusion.gd")

@@ -52,6 +52,13 @@ func _test() -> void:
     check(float(world.has_node("Tracks/Ride/Oval")),0,"old oval absent")
     for side: int in [-1,1]:
         var points: PackedVector3Array = layout.road(side)
+        # Sample the closed envelope from inside each running bore.
+        for i in range(1,points.size()-1,8):
+            var eye := points[i]+Vector3.UP*2.15
+            var roof := hit(world,eye,eye+Vector3.UP*2.5)
+            var wall := hit(world,eye,eye+layout.normals[i]*side*2.6)
+            check(roof.y,4.32,"tunnel ceiling",.003)
+            check(float(eye.distance_to(wall)>1.65 and eye.distance_to(wall)<2.21),1,"tunnel wall")
         var length := 0.0
         for i in range(1,points.size()):
             var v := points[i]-points[i-1]
@@ -129,6 +136,10 @@ func _test() -> void:
     check(float(not run.doors_open),1,"no boarding between stations")
     _drive(run)
     check(run.progress,run.arrival,"stopped at Rector")
+    run.set_view(run.View.EXTERIOR)
+    _check_look(viewer,"dolly beyond Rector stop")
+    check(float(run.cars[0].to_local(run.camera.global_position).z < -9),1,"outside lead car")
+    run.set_view(run.View.CAB)
     var rc: Node3D = world.get_node("RectorSt")
     for car in run.cars:
         var local := rc.to_local(car.global_position)
@@ -155,7 +166,7 @@ func _test() -> void:
     key(viewer,KEY_R)
     check(run.direction,1,"ready for another trip")
     print("Line 1: %d measurements, %d failures." % [measurements, failures])
-    quit(1 if failures else 0)
+    await finish(world)
 
 func _check_doors(run: Node3D, side: int) -> void:
     check(run.door_amount,1,"doors open")

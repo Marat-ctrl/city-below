@@ -5,6 +5,9 @@ const INK := Color(0.035, 0.05, 0.066, 0.93)
 const LIGHT := Color(0.8, 0.85, 0.89)
 const GREEN := Color(0.56, 0.91, 0.7)
 var train: Train
+var muted := false
+var location := ""
+var on_foot := ""
 var _state := ""
 var _font: Font
 var _panel := StyleBoxFlat.new()
@@ -20,7 +23,7 @@ func _ready() -> void:
     _keycap.set_corner_radius_all(4)
 
 func _process(_delta: float) -> void:
-    var next := str(train.speed == 0, train.active, train.direction, train.view, train.focus_car,
+    var next := str(location, on_foot, muted, Input.mouse_mode, train.speed == 0, train.active, train.direction, train.view, train.focus_car,
         roundi(train.remaining()), roundi(train.speed*3.6), train.doors_open,
         train.door_amount == 0, train.door_amount == 1, train.at_station())
     if next != _state:
@@ -46,6 +49,9 @@ func _draw() -> void:
             detail = "Прибытие"
         else:
             detail = "До %s  ·  %d м" % [destination, roundi(train.remaining())]
+    if not driving and not location.is_empty():
+        title = location
+        detail = on_foot
     var width := 314 if driving else 237
     draw_style_box(_panel, Rect2(20, 20, width, 72))
     draw_circle(Vector2(56, 56), 22, Color("e5322d"), true, -1, true)
@@ -71,6 +77,12 @@ func _draw() -> void:
             keys.append(["T", "На платформу"])
     elif not docked:
         keys = [["T", "Продолжить поездку"]]
+    if not driving:
+        keys.append(["WASD", "Идти"])
+    if muted:
+        keys.append(["M","Включить звук"])
+    elif Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+        keys.append(["Esc","Громкость"])
     var length := 12.0
     for pair in keys:
         length += _key_width(pair[0]) + _width(pair[1]) + 29

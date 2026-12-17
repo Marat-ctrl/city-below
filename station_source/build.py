@@ -13,6 +13,9 @@ from mathutils import Vector
 
 assert bpy.app.background
 BASE = Path(__file__).resolve().parent
+sys.path.insert(0, str(BASE))
+import architecture
+
 DST = BASE.parent / "assets" / "stations"
 DST.mkdir(exist_ok=True, parents=True)
 GAUGE = 1.435
@@ -21,6 +24,8 @@ FT = 0.3048
 INCH = 0.0254
 BOTH = (-1, 1)
 COLORS = {
+    "globe": "008846",
+    "canopy": "5b99ae",
     "rubber": "29282a",
     "steel": "a7a9a7",
     "running": "b8b7b0",
@@ -65,6 +70,7 @@ METALS = {
     "silver": (0.59, 0.32),
 }
 TILE = {
+    "paving": (4.8, 4.8),
     "rose": (1.2192, 1.2192),
     "porcelain": (1.8288, 1.8288),
     "enamel": (2.4384, 1.2192),
@@ -104,9 +110,13 @@ def material(key):
         rgb = tuple((v / 255.0) ** 2.2 for v in bytes.fromhex(COLORS[key])) + (1.0,)
         inp["Base Color"].default_value = rgb
         ma.diffuse_color = rgb
-        if key in ("blue", "lamp", "red"):
+        if key == "canopy":
+            inp["Alpha"].default_value = 0.30
+            ma.surface_render_method = 'BLENDED'
+            ma.use_backface_culling = False
+        if key in ("blue", "lamp", "red", "globe"):
             inp["Emission Color"].default_value = rgb
-            inp["Emission Strength"].default_value = 2.3 if key == "lamp" else 4.0
+            inp["Emission Strength"].default_value = {"globe": 0.62, "lamp": 2.3}.get(key,4.0)
     else:
 
         def img(name, loc):
@@ -181,6 +191,12 @@ def face(k, pts, w=1, h=1, u=0, v=0, reverse=False):
     mats.append(k)
     fc = list(range(idx, idx + len(pts)))
     tex = [(u, v), (u + w, v), (u + w, v + h), (u, v + h)] if len(pts) == 4 else [(0, 0)] * len(pts)
+    if len(pts) != 4:
+        # Project rod and rail end caps onto their own plane.
+        root = Vector(pts[0])
+        tangent = (Vector(pts[1])-root).normalized()
+        across = tangent.cross(Vector(pts[2])-root).cross(tangent).normalized()
+        tex = [((Vector(pt)-root).dot(tangent), (Vector(pt)-root).dot(across)) for pt in pts]
     if reverse:
         fc.reverse()
         tex.reverse()
@@ -454,7 +470,7 @@ def slabs():
             s = i * 1.524
             rect(
                 "nickel",
-                sign * edge + into * 0.012,
+                sign * edge + into * (board - 0.008),
                 s,
                 level - 0.249,
                 0.056,
@@ -473,29 +489,39 @@ def wayfinding(x, y, sign, key, w=1.79, h=0.39):
         box("steel", x + d * (w / 2 - 0.055), y, z + h * 0.5 + 0.038, 0.047, 0.085, 0.091)
 
 
-def stairs(x, start, sign, width, steps=17):
-    # Only the visible platform flight and its landing. No upper floor.
-    rise = 0.172
+def stairs(x, start, sign, width, steps, z=None, rise=0.172, landing=True):
     tread = 0.286
-    z = level
+    if z is None:
+        z = level
+    flush("Stair fixtures")
+    end = start + sign * steps * tread
+    # The capsule rides one plane instead of catching each individual nosing.
+    # Start slightly before the bottom riser, finish on the last tread.
+    a, b = start - sign * .235, end - sign * .235
+    left, right = x - width / 2, x + width / 2
+    top = z + rise * steps
+    face("dark", [(left,a,z),(right,a,z),(right,b,top),(left,b,top)], reverse=sign<0)
+    proxy = flush("Walk slope")
+    proxy.hide_render = True
+    proxy.display_type = "WIRE"
     for j in range(steps):
         cy = start + sign * (j + 0.5) * tread
         top = z + rise * (j + 1)
-        box("riser", x, cy, top - 0.058, width, tread + 0.008, 0.107 if sf else 0.174)
-        box("nickel" if sf else "concrete", x, cy, top - 0.012, width, tread, 0.026)
+        box("riser", x, cy, top - .092, width-.012, tread - .014, .124 if sf else rise-.017)
+        box("nickel" if sf else "concrete", x, cy, top - 0.012, width, tread-.001, 0.026)
         box(
             "yellow" if j in (0, steps - 1) else "rubber",
             x,
             cy - sign * 0.12,
             top + 0.001,
-            width,
+            width-.026,
             0.042,
             0.006,
         )
         for t in (0, 0.021, 0.042):
-            box("plinth", x, cy - sign * (0.066 - t), top + 0.003, width, 0.009, 0.005)
-    end = start + sign * steps * tread
-    box("iron", x, end + 0.38 * sign, z + steps * rise - 0.091, width, 0.79, 0.18)
+            box("plinth", x, cy - sign * (0.066 - t), top + 0.002, width-.03, 0.009, 0.006)
+    flush("Visual treads")
+    box("iron", x, end - .118 * sign, top - .050, width-.008, .236, .098)
     for s in BOTH:
         xx = x + s * (width * 0.5 - 0.045)
         beam("iron", (xx, start, z - 0.05), (xx, end, z + steps * rise - 0.05), 0.104, 0.197)
@@ -514,6 +540,8 @@ def stairs(x, start, sign, width, steps=17):
         for h in (0.126, 1.02) if sf else (0.28, 0.43, 0.58, 0.73, 1.02):
             rod("steel", (xx, start, z + h), (xx, end, z + steps * rise + h), 0.032 if h > 1 else 0.014)
         rod("steel", (xx, start, z + 1.02), (xx, start - 0.29 * sign, z + 1.02), 0.032)
+        if not landing:
+            continue
         rod(
             "steel",
             (xx, end, z + steps * rise + 1.02),
@@ -529,6 +557,7 @@ def stairs(x, start, sign, width, steps=17):
         if not sf:
             beam("paint", (xx, start, z + 0.31), (xx, end, z + steps * rise + 0.31), 0.12, 0.91)
         box("iron", xx, end + 0.56 * sign, z + steps * rise * 0.5, 0.135, 0.17, steps * rise)
+    flush("Stair railings")
 
 
 def door(x, y, sign, w=1.03):
@@ -715,11 +744,11 @@ def rector():
             wayfinding(xx, y, d, "rector" if d > 0 else "edgar")
             # Platform level control areas at both southern ends and at the NW end.
             if d < 0 or sign < 0:
-                iron_gate(sign * (wall - 0.87), d * 67.54)
-                for k in range(9):
-                    box("iron", sign * (edge + 0.952 + k * 0.11), d * 67.54, z + 1.05, 0.036, 0.047, 2.1)
-                box("blackgreen", sign * (edge + 1.407), d * 67.54, z + 2.06, 1.02, 0.079, 0.126)
-            stairs(sign * (wall - 1.025), (66.42 if d > 0 and sign > 0 else d * 68.93), d, 1.902, 17)
+                iron_gate(sign * (edge + 1.72), d * 67.54)
+                # Adjacent walk-through exit lane, clear of the rotor.
+                box("blackgreen", sign * (wall - .57), d * 67.54, z + 2.19, 1.14, .21, .19)
+                box("globe", sign * (wall - .56), d * 67.54, z + 2.092, .29, .16, .025)
+            stairs(sign * (wall - 1.025), (66.42 if d > 0 and sign > 0 else d * 68.93), d, 1.902, 21)
             if sign > 0 and d > 0:
                 # The north end neck beside utility rooms is only 38 inches.
                 x = sign * (edge + 38 * INCH)
@@ -751,10 +780,9 @@ def rector():
         if sign < 0:
             # Pair facing each other at the downtown-only central exit.
             for d in BOTH:
-                stairs(-wall + 0.831, 9.144 - d * 5.09, d, 1.53, 15)
-                wayfinding(-wall + 1.11, 9.144 - d * bay * 1.5, d, "rector" if d > 0 else "edgar")
-                box("iron", -wall + 1.11, 9.144 - d * bay * 1.5, z + 2.69, 2.24, 0.088, 0.117)
-            box("riser", -wall + 0.831, 9.144, z + 2.514, 1.53, 1.76, 0.134)
+                stairs(-wall + 0.831, 9.144 - d * 7.406, d, 1.53, 21, landing=False)
+                wayfinding(-wall + 1.11, 9.144 - d * 8.52, d, "rector" if d > 0 else "edgar")
+                box("iron", -wall + 1.11, 9.144 - d * 8.52, z + 2.69, 2.24, 0.088, 0.117)
         flush("Stairways and full height gates")
 
 
@@ -801,7 +829,7 @@ def ferry():
     flush("Stainless benches")
     layer("10 | Passenger circulation")
     for y, d in [(-52, -1), (-7, 1), (39, 1)]:
-        stairs(0, y, d, 2.334, 18)
+        stairs(0, y, d, 2.334, 22)
         for side in BOTH:
             x = side * 1.479
             box("china", x, y + d * 0.356, z + 1.617, 0.61, 0.725, 3.234)
@@ -1010,6 +1038,18 @@ def save_scene():
     print(
         title, len(bpy.context.scene.objects), sum(len(o.data.polygons) for o in bpy.context.scene.objects)
     )
+    for ob in bpy.context.scene.objects:
+        assert all(abs(n - 1) < 1e-5 for n in ob.scale)
+        assert not ob.data.validate(), ob.name
+    if "BLENDER_SKILLS" in __import__("os").environ:
+        skill_root = Path(__import__("os").environ["BLENDER_SKILLS"])
+        sys.path.extend([str(skill_root / s / "scripts") for s in ("blender-asset-qa", "blender-game-optimization")])
+        import mesh_stats, qa_check
+        names = [obj.name for obj in bpy.context.scene.objects if obj.name.startswith("GEO-")]
+        stats = mesh_stats.run(objects=names, budget="pc")
+        unique = {obj.data: obj.name for obj in bpy.context.scene.objects}
+        qa = qa_check.run(objects=list(unique.values()), profile="game", max_tris=300000, eps=.0002, tol=.022)
+        print(title, stats["total_tris"], "triangles; QA", len(qa["errors"]), qa["errors"], qa["warnings"][:2])
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(BASE / (title + ".blend")), compress=True)
     bpy.ops.export_scene.gltf(
@@ -1045,4 +1085,5 @@ for title, sf in [("south_ferry", True), ("rector_st", False)]:
     else:
         rector()
     details()
+    architecture.build(sys.modules[__name__])
     save_scene()

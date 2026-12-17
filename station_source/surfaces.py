@@ -282,3 +282,33 @@ label(im, (30, 236, 369, 46), "Please use the", ink)
 label(im, (30, 304, 285, 45), "litter bins.", ink)
 d.rectangle((22, 489, 426, 541), fill="#223957")
 save("trash", im)
+
+# Street level globe entrances and overhead station signs.
+tile("paving", (166, 162, 154), 4, 9, 0.6)
+for key, name, line in [
+    ("headhouse", "South Ferry", "Uptown & The Bronx"),
+    ("greenwich", "Rector St", "Uptown & The Bronx"),
+    ("southbound", "Rector St", "Downtown to South Ferry"),
+    ("exitonly", "Exit Only", "Rector St   /   No Entry"),
+]:
+    im = Image.new("RGB", (1024, 320), "#101315")
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 15, 1024, 21), "#fcfdfc")
+    label(im, (28, 42, 470 if key != "headhouse" else 566, 89), name)
+    label(im, (31, 188, 726, 62), line)
+    d.ellipse((795, 62, 993, 260), "#e52b29")
+    label(im, (858, 100, 54, 117), "1")
+    save(key, im)
+
+# Cast-in-place tunnel lining. U climbs the wall, V follows the chainage.
+n = 1024
+v,u = np.indices((n,n))
+cast = clouds(n, 12)*9 + clouds(n, 41)*6 + clouds(n, 275)*8 + rng.normal(size=(n,n))*6
+streak = np.asarray(Image.fromarray(rng.normal(size=(220,7)).astype("f")).resize((n,n),Image.Resampling.BICUBIC))
+joint = np.minimum(v % 256, 256-v % 256)
+panel = np.minimum(u % 128, 128-u % 128)
+ties = np.hypot((u+64)%128 - 48, (v+64)%128 - 45)
+cast += -46*np.exp(-joint/3) -22*np.exp(-panel/2) -58*np.exp(-ties/6)
+cast -= 27*np.maximum(0,streak) + 35*(np.abs(u-512)/512)**3
+img = byte(np.array([122,116,105]) + cast[:,:,None])
+img.save(out.parent.parent / 'materials' / 'lining.jpg',quality=91)

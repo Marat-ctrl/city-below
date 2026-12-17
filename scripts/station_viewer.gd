@@ -9,17 +9,32 @@ var hud := Hud.new()
 @onready var rector: Node3D = $"../RectorSt"
 @onready var camera: Camera3D = $Camera
 var flying := false
+var stairs: Array[Vector3] = []
 const EYE := 1.64
 
 func _ready() -> void:
-    get_viewport().scaling_3d_scale = 1.0
+    get_viewport().scaling_3d_scale = 0.94
     get_viewport().msaa_3d = Viewport.MSAA_2X
-    # Reuse a single shape per shared mesh. Collision is local to this inspection scene.
+    floor_snap_length = 0.18
+    floor_constant_speed = true
+    # Keep the treads visible and let the capsule ride their smooth proxy.
     var shapes := {}
     for station in [south, rector]:
         var body := StaticBody3D.new()
         station.add_child(body)
         for obj: MeshInstance3D in station.get_node("Model").find_children("*", "MeshInstance3D", true, false):
+            if obj.name.begins_with("GEO-Visual treads"):
+                continue
+            if obj.name.begins_with("GEO-Walk slope"):
+                # Locate the actual foot of each lower flight for the walking HUD.
+                var points: PackedVector3Array = obj.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+                var base := Vector3.ZERO
+                var count := 0
+                for point in points:
+                    if point.y < 1.2:
+                        base += obj.to_global(point)
+                        count += 1
+                if count: stairs.append(base/count)
             if obj.name.begins_with("GEO-Direct fastening") or obj.name.begins_with("GEO-Insulator"):
                 obj.visibility_range_end = 105
                 obj.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -45,17 +60,17 @@ func jump_to(index: int) -> void:
         2: _pose(rector, Vector3(5.14, 2.73, 2.09), -10, -4)
         3: _pose(south, Vector3(3.14, 2.74, 59.55), 200, -8)
         4: _pose(rector, Vector3(3.89, 2.73, -13.1), 16, -12)
-        5: _pose(south, Vector3(12, 14.7, 32), 19, -26, true)
-        6: _pose(rector, Vector3(9, 15, 26), 16, -30, true)
-        7: _pose(get_parent(), Vector3(-5, 755, -300), 0, -89.99, true)
-        8: _track_view(0.069, 13.0, 5.2)
-        9: _track_view(0.31, 16.0, -10.0)
+        5: _pose(south, Vector3(6, 10.96, 80), 22, -9, true)
+        6: _pose(rector, Vector3(11, 11.1, -92), 155, -13, true)
+        7: _pose(south, Vector3(0, 6.5, 0), 0, -5, true)
+        8: _track_view(0.108, 2.76, 0.0)
+        9: _track_view(0.31, 2.35, -1.95)
 
 func _track_view(fraction: float, height: float, lateral: float) -> void:
     var layout = $"../Railway".layout
     var i := roundi(layout.center.size() * fraction)
     var eye: Vector3 = layout.center[i] + Vector3.UP*height + layout.normals[i]*lateral
-    var direction: Vector3 = (layout.center[i+35]-eye).normalized()
+    var direction: Vector3 = (layout.center[i+25] + Vector3.UP*1.6 + layout.normals[i+25]*lateral - eye).normalized()
     _pose(get_parent(), eye, rad_to_deg(atan2(-direction.x, -direction.z)), rad_to_deg(asin(direction.y)), true)
 
 func _pose(anchor: Node3D, eye: Vector3, yaw: float, pitch: float, fly := false) -> void:
@@ -89,6 +104,7 @@ func _unhandled_input(event: InputEvent) -> void:
         if k >= KEY_1 and k <= KEY_9:
             jump_to(k - KEY_1 + 1)
         elif k == KEY_ESCAPE:
+            hud.visible = true
             Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
         elif ride.active:
             match k:
@@ -124,6 +140,7 @@ func _axis(positive: Key, negative: Key) -> float:
 
 func _physics_process(delta: float) -> void:
     if ride.active: return
+    _walking_hints()
     var direction := Vector3(_axis(KEY_D, KEY_A), 0, _axis(KEY_S, KEY_W)).normalized()
     var fast := Input.is_physical_key_pressed(KEY_SHIFT)
     if flying:
@@ -145,3 +162,26 @@ func _physics_process(delta: float) -> void:
         move_and_slide()
         if global_position.y < -10:
             jump_to(1)
+
+
+func _walking_hints() -> void:
+    hud.location = ""
+    if flying: return
+    var best := INF
+    var nearest := Vector3.ZERO
+    for foot in stairs:
+        # The two Rector platforms have separate fare control.
+        if foot.z < -400 and rector.to_local(foot).x*rector.to_local(global_position).x < 0:
+            continue
+        var distance := foot.distance_to(global_position)
+        if distance < best:
+            best = distance
+            nearest = foot
+    if best>90: return
+    hud.location = "South Ferry" if nearest.z > -400 else "Rector St"
+    if global_position.y > 8.38:
+        hud.on_foot = "На поверхности"
+    elif global_position.y > 1.4:
+        hud.on_foot = "Выход на улицу"
+    else:
+        hud.on_foot = "Лестница  ·  %d м" % ceili(best)

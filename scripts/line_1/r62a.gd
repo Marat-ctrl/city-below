@@ -24,7 +24,8 @@ var view := View.CAB
 var focus_car := 0
 var yaw := 0.0
 var pitch := 0.0
-var orbit_distance := 16.0
+var orbit_distance := 4.65
+var platform_side := -1
 var cab_fov := 73.0
 var cab_open := false
 var cab_amount := 0.0
@@ -161,8 +162,9 @@ func set_view(which: View) -> void:
     yaw = 0
     pitch = 0
     if view == View.EXTERIOR:
-        yaw = deg_to_rad((-7 if progress == departure else -19)*direction)
-        pitch = deg_to_rad(17)
+        platform_side = -1 if progress-departure < arrival-progress else 1
+        yaw = 0.53*platform_side*direction
+        pitch = .29
     if view == View.CAB:
         focus_car = lead_index()
     _place_camera()
@@ -180,8 +182,8 @@ func focus_next_car() -> void:
 func orbit_camera(pixels: Vector2) -> void:
     if view == View.EXTERIOR:
         # The orbit moves the eye around the target, opposite to turning the head.
-        yaw = wrapf(yaw + pixels.x*0.004, -PI, PI)
-        pitch = clampf(pitch + pixels.y*0.004, -0.3, 1.35)
+        yaw = clampf(yaw + pixels.x*.004, -1.46, 1.46)
+        pitch = clampf(pitch + pixels.y*0.004, -.57, .78)
     else:
         yaw -= pixels.x*0.0025
         yaw = clampf(yaw, -1.34, 1.34) if view == View.CAB else wrapf(yaw, -PI, PI)
@@ -190,7 +192,7 @@ func orbit_camera(pixels: Vector2) -> void:
 
 func zoom_camera(steps: int) -> void:
     if view == View.EXTERIOR:
-        orbit_distance = clampf(orbit_distance * exp(steps * 0.16), 9, 155)
+        orbit_distance = clampf(orbit_distance * exp(steps * 0.16), 1.75, 7.2)
     else:
         cab_fov = clampf(cab_fov + 3*steps, 34, 86)
     _place_camera()
@@ -205,18 +207,31 @@ func _place_camera() -> void:
         View.SALOON:
             camera.global_transform = pose * Transform3D(Basis.from_euler(Vector3(pitch-0.095, yaw, 0)), Vector3(-0.315, 2.61, 5.04))
         View.EXTERIOR:
-            camera.fov = 52.0
-            var center := pose.origin + Vector3.UP*1.74
-            var track_offset := progress + ((cars.size()-1)*0.5 - focus_car)*PITCH
-            var to_platform := minf(absf(track_offset-departure),absf(track_offset-arrival))
-            # Lift the orbit above the side walls only while close to a station.
-            var station_weight := 1.0 - smoothstep(90.0, 122.0, to_platform)
-            var side := sin(yaw)*direction
-            var wall_angle := atan(absf(side) * (2.25 if side > 0 else 1.05))
-            var elevation := lerpf(pitch, maxf(pitch, wall_angle+0.04), station_weight)
-            center -= pose.basis.z * car.facing * direction * minf(3.4, orbit_distance*0.2) * cos(yaw)
-            var radial := (-pose.basis.z*cos(yaw) + pose.basis.x*sin(yaw)) * car.facing * direction
-            var eye := center + orbit_distance*(radial*cos(elevation)+Vector3.UP*sin(elevation))
-            eye.y = maxf(eye.y, 0.44)
-            camera.global_position = eye
-            camera.look_at(center)
+            _outside(pose, car.facing)
+
+func _outside(pose: Transform3D, facing: int) -> void:
+    # Fit the dolly to the track envelope, including the narrower bore walls.
+    # Sample the track at the eye, not at the car centre, on tight curves.
+    var offset := progress + ((cars.size()-1)*0.5 - focus_car)*PITCH
+    var lead := focus_car == lead_index()
+    var ahead := direction*(7.95 + orbit_distance*cos(yaw)) if lead else -platform_side*orbit_distance*sin(yaw)
+    var at := offset+ahead
+    var sample_at := clampf(at,0.0,route.get_baked_length())
+    var along := (route.sample_baked(sample_at+.25)-route.sample_baked(sample_at-.25)).normalized()
+    var eye := route.sample_baked(at)
+    # Curve3D ends immediately after the Rector stop.
+    eye += along*maxf(0,at-route.get_baked_length())
+    var side: float = signf(yaw)*direction if lead else platform_side
+    var sf := 1.0-smoothstep(82,91,absf(at-departure)) if side<0 else 0.0
+    sf *= lerpf(1.0,.48,smoothstep(60,65,absf(at-departure)))
+    var rc := 1.0-smoothstep(73,78,absf(at-arrival)) if side>0 else 0.0
+    var width := 1.55+sf*1.52+rc*.58
+    var x := width*sin(yaw)*direction if lead else width*platform_side
+    var target := pose.origin+Vector3.UP*2.08
+    if lead:
+        target -= pose.basis.z*facing*direction*7.52
+    else:
+        target += pose.basis.x*facing*platform_side*1.12
+    camera.fov = 62 if lead else 81
+    camera.global_position = eye+along.cross(Vector3.UP)*x+Vector3.UP*(2.19+pitch*1.49)
+    camera.look_at(target)
