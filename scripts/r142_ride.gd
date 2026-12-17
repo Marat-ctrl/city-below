@@ -32,6 +32,13 @@ func _ready() -> void:
     oval = OVAL.new()
     oval.name = "Oval"
     add_child(oval)
+    _create_consist()
+    _place_cars()
+    var lead_bounds: AABB = cars[0].transform * cars[0].body_bounds
+    var tail_bounds: AABB = cars[3].transform * cars[3].body_bounds
+    oval.build(tail_bounds.position.z, lead_bounds.end.z)
+
+func _create_consist() -> void:
     for i in 4:
         var cab := i == 0 or i == 3
         var car := (CAB_CAR if cab else INTERMEDIATE).instantiate() as Node3D
@@ -46,10 +53,6 @@ func _ready() -> void:
     camera.fov = 64.0
     camera.far = 185.0
     add_child(camera)
-    _place_cars()
-    var lead_bounds: AABB = cars[0].transform * cars[0].body_bounds
-    var tail_bounds: AABB = cars[3].transform * cars[3].body_bounds
-    oval.build(tail_bounds.position.z, lead_bounds.end.z)
 
 func use_cab(walker: CharacterBody3D) -> bool:
     if active:
@@ -133,9 +136,12 @@ func _place_cars() -> void:
         _set_bogie_pose(front, front_pose, front_rest.y)
         _set_bogie_pose(rear, rear_pose, rear_rest.y)
 
+func _track_point(distance: float) -> Vector3:
+    return oval.sample(distance)
+
 func _bogie_pose(distance: float, facing: float) -> Transform3D:
-    var a: Vector3 = oval.sample(distance - HALF_AXLE_SPACING)
-    var b: Vector3 = oval.sample(distance + HALF_AXLE_SPACING)
+    var a: Vector3 = _track_point(distance - HALF_AXLE_SPACING)
+    var b: Vector3 = _track_point(distance + HALF_AXLE_SPACING)
     var forward := (b - a).normalized() * facing
     return Transform3D(Basis(Vector3.UP.cross(forward), Vector3.UP, forward), (a + b) * 0.5)
 
