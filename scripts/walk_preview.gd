@@ -56,7 +56,7 @@ func _input(event: InputEvent) -> void:
             refresh_help()
             get_viewport().set_input_as_handled()
     elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-        rotate_y(event.screen_relative.x * LOOK_SPEED)
+        rotate_y(-event.screen_relative.x * LOOK_SPEED)
         camera.rotation.x = clampf(camera.rotation.x - event.screen_relative.y * LOOK_SPEED, -1.50, 1.50)
 
 func _toggle_nearest_door() -> String:

@@ -18,6 +18,20 @@ func check_section(node: Node3D, p: Vector3, r: Vector3) -> void:
         contacts.append(hit(node,centre+lateral*0.694,centre+lateral*0.74))
     check(contacts[0].distance_to(contacts[1]),1.435,"gauge %s" % p)
 
+func _check_look(viewer: Node3D, mode: String) -> void:
+    var camera := root.get_camera_3d()
+    var start := camera.global_basis
+    for sign_x in [-1, 1]:
+        viewer.look(Vector2(30*sign_x, 0))
+        var forward := -camera.global_basis.z
+        check(float(forward.dot(start.x)*sign_x > 0.01),1,mode+" horizontal")
+        viewer.look(Vector2(-30*sign_x, 0))
+        viewer.look(Vector2(0, 20*sign_x))
+        forward = -camera.global_basis.z
+        check(float(forward.dot(start.y)*sign_x < -0.01),1,mode+" vertical")
+        viewer.look(Vector2(0, -20*sign_x))
+    check(start.z.distance_to(camera.global_basis.z),0,mode+" recenter",0.0001)
+
 func _test() -> void:
     check(Engine.max_fps,30,"City Below FPS lock")
     var entry: String = ProjectSettings.get_setting("application/run/main_scene")
@@ -32,6 +46,7 @@ func _test() -> void:
     var layout = rail.layout
     for f in range(10): await physics_frame
     check(float(viewer.is_on_floor()),1,"initial spawn")
+    _check_look(viewer,"platform")
     var pos: Vector3 = world.get_node("SouthFerry").to_local(viewer.global_position)
     check(pos.distance_to(Vector3(6.43,1.0922,-82.2)),0,"on South Ferry island",0.005)
     check(float(world.has_node("Tracks/Ride/Oval")),0,"old oval absent")
@@ -77,19 +92,21 @@ func _test() -> void:
     check(float(viewer.flying),1,"scissors overview")
     key(viewer,KEY_9)
     check(float(viewer.flying),1,"curve overview")
+    _check_look(viewer,"curve overview")
     key(viewer,KEY_T)
     check(float(run.active and run.camera.current),1,"driver takes controls")
     check(run.view,run.View.CAB,"starts in cab")
-    run.orbit_camera(Vector2(30, 20))
-    check(float(run.yaw > 0 and run.pitch < 0),1,"horizontal inversion only")
+    _check_look(viewer,"cab")
     await _walk_out(viewer,run)
     for tick in 45: run.drive_step(1.0/60,0,false)
     key(viewer,KEY_V)
     check(run.view,run.View.EXTERIOR,"exterior view")
+    _check_look(viewer,"exterior view")
     key(viewer,KEY_TAB)
     check(run.focus_car,1,"camera swap")
     key(viewer,KEY_V)
     check(run.view,run.View.SALOON,"saloon")
+    _check_look(viewer,"saloon")
     key(viewer,KEY_V)
     check(run.focus_car,0,"returns to driving cab")
     key(viewer,KEY_E)
@@ -126,6 +143,7 @@ func _test() -> void:
     key(viewer,KEY_T)
     key(viewer,KEY_R)
     check(run.focus_car,9,"opposite cab for return")
+    _check_look(viewer,"opposite cab for return")
     await _walk_out(viewer,run)
     check(run.direction,-1,"southbound")
     check(float(run.gauges.get_parent()==run.cars[-1]),1,"instruments in new cab")

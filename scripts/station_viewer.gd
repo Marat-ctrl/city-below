@@ -110,11 +110,14 @@ func _unhandled_input(event: InputEvent) -> void:
                 else:
                     camera.fov = clampf(camera.fov + 3*steps, 24, 85)
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-        if ride.active:
-            ride.orbit_camera(event.screen_relative)
-            return
-        rotate_y(event.screen_relative.x * 0.002)
-        camera.rotation.x = clampf(camera.rotation.x - event.screen_relative.y * 0.002, -PI * 0.5, PI * 0.5)
+        look(event.screen_relative)
+
+func look(pixels: Vector2) -> void:
+    if ride.active:
+        ride.orbit_camera(pixels)
+        return
+    rotate_y(-pixels.x * 0.002)
+    camera.rotation.x = clampf(camera.rotation.x - pixels.y * 0.002, -PI * 0.5, PI * 0.5)
 
 func _axis(positive: Key, negative: Key) -> float:
     return float(Input.is_physical_key_pressed(positive)) - float(Input.is_physical_key_pressed(negative))

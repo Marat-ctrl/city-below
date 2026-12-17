@@ -178,13 +178,14 @@ func focus_next_car() -> void:
         _place_camera()
 
 func orbit_camera(pixels: Vector2) -> void:
-    var rate := 0.004 if view == View.EXTERIOR else 0.0025
-    yaw = wrapf(yaw + pixels.x*rate, -PI, PI)
-    pitch = clampf(pitch - pixels.y*rate, -1.25, 1.35)
     if view == View.EXTERIOR:
-        pitch = maxf(pitch, -0.3)
-    if view == View.CAB:
-        yaw = clampf(yaw, -1.34, 1.34)
+        # The orbit moves the eye around the target, opposite to turning the head.
+        yaw = wrapf(yaw + pixels.x*0.004, -PI, PI)
+        pitch = clampf(pitch + pixels.y*0.004, -0.3, 1.35)
+    else:
+        yaw -= pixels.x*0.0025
+        yaw = clampf(yaw, -1.34, 1.34) if view == View.CAB else wrapf(yaw, -PI, PI)
+        pitch = clampf(pitch - pixels.y*0.0025, -1.25, 1.35)
     _place_camera()
 
 func zoom_camera(steps: int) -> void:
