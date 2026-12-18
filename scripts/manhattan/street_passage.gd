@@ -2,6 +2,18 @@ extends "res://scripts/manhattan/transfer_kit.gd"
 ## Stairs can rise more steeply than the default walking ramp. Preserve the
 ## full turn and self-intersection checks in the shared passage planner.
 var steps := false
+var enclosed_parts: Array[Node3D] = []
+
+
+func set_enclosed_visible(enabled: bool) -> void:
+    for part: Node3D in enclosed_parts:
+        part.visible = enabled
+        part.process_mode = Node.PROCESS_MODE_INHERIT if enabled else Node.PROCESS_MODE_DISABLED
+
+
+func _capture_enclosed() -> void:
+    for part in get_children():
+        if part is Node3D: enclosed_parts.append(part)
 
 func _usable_route_length(path: PackedVector3Array) -> float:
     var length := super._usable_route_length(path)

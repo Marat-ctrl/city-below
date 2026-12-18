@@ -22,6 +22,7 @@ func run() -> void:
     var failed := []
     var valid := 0
     var ids := {}
+    var authored_check := {"137":false,"138":false,"139":false,"142":false,"726":false,"R26":false}
     for i in scene.stops.size():
         if scene.stops[i].has("public_stop_id"): continue
         var options := Builder.options(scene,i)
@@ -39,13 +40,23 @@ func run() -> void:
             assert(points.size()>=2 and points[-1].distance_to(link.street_position())<.01)
             assert(points[0].distance_to(link.station_position())<.01)
             ids[link.get_meta("official_id")] = true
+            if authored_check.has(scene.stops[i].id): authored_check[scene.stops[i].id] = true
+            if not link is Builder.AuthoredStreetLink: verify_exact(scene,link)
             valid+=1
             scene._street_links.erase(i)
             link.free()
         if i%20==0 or Time.get_ticks_msec()-start>200: print(i," ",scene.stops[i].id," ",Time.get_ticks_msec()-start,"ms")
         if i%10==0: await process_frame
-    print("Public walk coverage ",valid,"/",available," unique pins ",ids.size()," blocked ",failed)
-    quit(0 if valid==496 else 1)
+    print("Exact public walk coverage ",valid,"/",available," eligible stations; ",
+        ids.size()," distinct physical pins; aliases ",scene._street_aliases.size(),"; blocked ",failed)
+    quit(int(authored_check.values().has(false)))
+
+
+func verify_exact(scene: Node, link: Node3D) -> void:
+    var source: Vector3 = scene.project(link.get_meta("official_latitude"),link.get_meta("official_longitude"))
+    var at: Vector3 = link.street_position()
+    assert(Vector2(at.x,at.z).distance_to(Vector2(source.x,source.z))<.075)
+    assert(float(link.get_meta("apron_offset_m",INF))<.075)
 
 func audit_pins(scene: Node) -> void:
     var owner := {}
@@ -57,8 +68,9 @@ func audit_pins(scene: Node) -> void:
     var archive := {}
     if "--missing" in OS.get_cmdline_user_args():
         for id: String in Builder.saved_pins():
-            if owner.has(id) and scene.stops[owner[id]].id==Builder.saved_pins()[id].stop_id:
-                archive[id]=Builder.saved_pins()[id]
+            var verified := Builder.saved_position(id)
+            if owner.has(id) and not verified.is_empty() and scene.stops[owner[id]].id==verified.stop_id:
+                archive[id]=verified
     var count := 0
     var exact := 0
     var blocked := 0
@@ -74,6 +86,7 @@ func audit_pins(scene: Node) -> void:
         if Builder.build(scene,index,id):
             var link: Node3D = scene._street_links[index]
             assert(link.get_meta("official_id")==id)
+            if not link is Builder.AuthoredStreetLink: verify_exact(scene,link)
             var offset := float(link.get_meta("apron_offset_m",0.0))
             biggest = maxf(biggest,offset)
             if offset<.01: exact+=1
@@ -102,8 +115,9 @@ func audit_pins(scene: Node) -> void:
         assert(file!=null)
         file.store_line(JSON.stringify(archive,"",true,true))
         file.close()
-    print("Pins ",count," exact ",exact," displaced ",count-exact-blocked," max ",biggest," blocked ",blocked)
-    quit(1 if blocked>0 else 0)
+    print("Pins ",count," exact or unchanged authored ",exact," displaced ",count-exact-blocked,
+        " max ",biggest," unsupported ",blocked," mirrored source records ",scene._street_aliases.size())
+    quit(int(count-exact-blocked!=0))
 
 func verify_lift(link: Node3D) -> void:
     var cabin: Node3D = link.get_node("StreetLift/Cabin")

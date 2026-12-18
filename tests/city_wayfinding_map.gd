@@ -53,6 +53,16 @@ func run() -> void:
     expect(travel_calls==0 and map.opened,"click and activation never call old world movement")
     expect(not map._entrance_travel_button.is_visible_in_tree(),"main map has no travel button")
     expect(map._minimap.chart.goal.is_equal_approx(entry.point),"selected entrance remains a waypoint")
+    map._entrance_references.button_pressed = true
+    expect(map._surface.entrances.size()==2,"MTA overlay exposes both official points on request")
+    var shown_ref: Variant = map._surface.entrances.filter(func(dot): return dot.row.id=="unbuilt")[0]
+    expect(shown_ref.row.not_modeled and "не смоделирован" in map._surface.entrance_caption(shown_ref),
+        "the MTA reference is explicitly marked unmodeled")
+    map._map_entrance_picked(shown_ref)
+    expect(map._entrance_focus_button.disabled and not map._minimap.chart.goal.is_finite()
+        and travel_calls==0,"reference-only point cannot guide or move the player")
+    map._entrance_references.button_pressed = false
+    click_map(map._surface,entry.point)
     map.set_open(false)
     await process_frame
     var chart = map._minimap.chart

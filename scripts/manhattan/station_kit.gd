@@ -4,6 +4,8 @@ extends Node3D
 const ChambersMezzanine := preload("res://scripts/manhattan/chambers_mezzanine.gd")
 const LineOneArt := preload("res://scripts/manhattan/line_one_station_art.gd")
 const VarickArt := preload("res://scripts/manhattan/varick_station_art.gd")
+const GreenwichArt := preload("res://scripts/manhattan/greenwich_station_art.gd")
+const City := preload("res://scripts/manhattan/city_scope.gd")
 
 const TRACK_X := 1.905
 const PLATFORM_Y := 1.0922
@@ -14,6 +16,10 @@ const ARCHER_MEZZANINE_RISE := 3.489325 # MTA public escalator asset inventory E
 const ARCHER_EXIT_Z := -18.0
 const ARCHER_EXIT_HALF := 1.26
 const ARCHER_EXIT_RUN := 10.02
+const JAMAICA_BRANCH_X := 11.60
+const JAMAICA_SHAFT_TOP_Z := -31.0
+const JAMAICA_SHAFT_BOTTOM_Z := -65.0
+
 
 
 const TRACK_SLAB_TOP := -.48
@@ -132,6 +138,8 @@ var _style := "irt"
 var _setting := "subway"
 var _form := "side"
 var _brighton_tracks := false
+var _fourth_tracks := false
+var _fourth_upper := false
 var _platform_shift := 0.0
 var _edge_x := EDGE_X
 var _wall_x := WALL_X
@@ -140,6 +148,7 @@ var _track_offset := 1.905
 var _continuous_band := true
 var _crosswalk := false
 var _archer_deck := 0
+var _jamaica_mezzanine := false
 var _connector_open := true
 var _column_free := false
 var _length := 167.0
@@ -185,10 +194,11 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     _setting = _deck_setting(station, profile)
     _form = str(profile.get("form", "side"))
     _brighton_tracks = bool(profile.get("brighton_tracks",false))
+    _fourth_tracks = bool(profile.get("fourth_tracks",false))
     _platform_shift = float(profile.get("platform_shift",0.0))
     _edge_x = EDGE_X+_platform_shift
     _wall_x = WALL_X+_platform_shift
-    _landing_x = LANDING_X+_platform_shift
+    _landing_x = LANDING_X if _fourth_tracks else LANDING_X+_platform_shift
     _track_offset = float(profile.get("through_offset",1.905))
     _continuous_band = bool(profile.get("continuous_band",true))
     _connector_open = bool(profile.get("connector_open",true))
@@ -198,8 +208,10 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     if _style == "elevated" and not _brighton_tracks:
         _form = "side"
     set_meta("stair_bounds",[])
-    _crosswalk = _connector_open and profile.get("city_walk",false)
+    _fourth_upper = _fourth_tracks and _form=="dual" and _connector_open
+    _crosswalk = _connector_open and profile.get("city_walk",false) and not _fourth_upper
     _archer_deck = int(profile.get("archer_deck",0))
+    _jamaica_mezzanine = bool(profile.get("jamaica_mezzanine",false))
     var nominal := 166.0 if _is_numbered() else 182.0
     _length = clampf(float(profile.get("platform_m", profile.get("length", station.get("platform_m", nominal)))), 145.0, 187.0)
     _choose_palette(station, profile, id)
@@ -230,6 +242,7 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
         else:
             _landing = Vector3.INF
     if _crosswalk: _platform_subway()
+    if _fourth_upper: _fourth_mezzanine()
     if _crosswalk and _stop_id == LineOneArt.CHAMBERS:
         ChambersMezzanine.build(self,PLATFORM_Y)
     if _stop_id == "138" and _connector_open and _crosswalk and _length*.5>CORTLANDT_WEST_Z+2.0:
@@ -259,6 +272,10 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
         set_meta("station_art","franklin_terrazzo_and_tiles")
     elif id == VarickArt.CANAL:
         set_meta("station_art","canal_glazed_tile_and_chapel")
+    elif id == GreenwichArt.HOUSTON:
+        set_meta("station_art","houston_h_tiles")
+    elif id == GreenwichArt.STONEWALL:
+        set_meta("station_art","stonewall_heritage_tiles")
     elif has_meta("station_art"):
         remove_meta("station_art")
 
@@ -410,19 +427,36 @@ func transfer_landing() -> Vector3:
     return _landing
 
 
+func archer_z_sign() -> float:
+    return jamaica_z_sign(global_basis) if _jamaica_mezzanine else 1.0
+
+
+static func jamaica_z_sign(frame: Basis) -> float:
+    return 1.0 if frame.z.x>=0.0 else -1.0
+
+
 func archer_transfer_landing() -> Vector3:
+    if _jamaica_mezzanine:
+        var facing := archer_z_sign()
+        if _archer_deck > 0:
+            return Vector3(JAMAICA_BRANCH_X,PLATFORM_Y+City.JAMAICA_E_TO_MEZZANINE,(ARCHER_EXIT_Z-ARCHER_EXIT_HALF)*facing)
+        return Vector3(0,PLATFORM_Y,JAMAICA_SHAFT_BOTTOM_Z*facing)
     return Vector3(0,PLATFORM_Y,ARCHER_TOP_Z if _archer_deck > 0 else ARCHER_BOTTOM_Z)
 
 
 func _archer_shaft_guards() -> void:
-    var span := ARCHER_TOP_Z-ARCHER_BOTTOM_Z
+    var aperture := _archer_aperture()
+    var span := aperture.size.y
     var rails := Color("#6a747a")
-    var z := (ARCHER_TOP_Z+ARCHER_BOTTOM_Z)*.5
+    var z := aperture.get_center().y
     for side: float in [-1,1]:
         var x := side*(ARCHER_SHAFT_EDGE+.064)
         _box("metal",Vector3(x,PLATFORM_Y+.485,z),Vector3(.138,.97,span),rails,true)
-    _box("metal",Vector3(0,PLATFORM_Y+.485,ARCHER_BOTTOM_Z-.066),
+    _box("metal",Vector3(0,PLATFORM_Y+.485,aperture.position.y-.066),
         Vector3(ARCHER_SHAFT_EDGE*2+.24,.97,.132),rails,true)
+    if _jamaica_mezzanine:
+        _box("metal",Vector3(0,PLATFORM_Y+.485,aperture.end.y+.066),
+            Vector3(ARCHER_SHAFT_EDGE*2+.24,.97,.132),rails,true)
 
 
 func _shaft_slab(kind: String, at: Vector3, size: Vector3, tint: Color, solid: bool,
@@ -444,7 +478,10 @@ func _shaft_slab(kind: String, at: Vector3, size: Vector3, tint: Color, solid: b
 
 
 func _archer_aperture() -> Rect2:
-    return Rect2(-ARCHER_SHAFT_EDGE,ARCHER_BOTTOM_Z,ARCHER_SHAFT_EDGE*2,ARCHER_TOP_Z-ARCHER_BOTTOM_Z)
+    var facing := archer_z_sign()
+    var start := JAMAICA_SHAFT_BOTTOM_Z*facing if _jamaica_mezzanine else ARCHER_BOTTOM_Z
+    var finish := JAMAICA_SHAFT_TOP_Z*facing if _jamaica_mezzanine else ARCHER_TOP_Z
+    return Rect2(-ARCHER_SHAFT_EDGE,minf(start,finish),ARCHER_SHAFT_EDGE*2,absf(finish-start))
 
 
 func _station_slab(kind: String, at: Vector3, size: Vector3, tint: Color, solid: bool) -> void:
@@ -455,43 +492,76 @@ func _station_slab(kind: String, at: Vector3, size: Vector3, tint: Color, solid:
 
 
 func _ceiling_slab(kind: String, at: Vector3, size: Vector3, tint: Color) -> void:
-    if _archer_deck < 0:
+    if _fourth_upper:
+        var z := passage_z(_stop_id)-HALL_HALF-.13
+        _shaft_slab(kind,at,size,tint,false,Rect2(-WALL_X-.55,z,2.0*WALL_X+1.10,2.0*HALL_HALF+RUN+.26))
+    elif _archer_deck < 0:
         _shaft_slab(kind,at,size,tint,false,_archer_aperture())
     elif _archer_deck > 0:
-        var cut := Rect2(-ARCHER_EXIT_HALF-.13,ARCHER_EXIT_Z-.16,2*ARCHER_EXIT_HALF+.26,ARCHER_EXIT_RUN+1.86)
-        _shaft_slab(kind,at,size,tint,false,cut)
+        var facing := archer_z_sign()
+        var a := (ARCHER_EXIT_Z-.16)*facing
+        var b := (ARCHER_EXIT_Z+ARCHER_EXIT_RUN+1.70)*facing
+        var cut := Rect2(-ARCHER_EXIT_HALF-.13,minf(a,b),2*ARCHER_EXIT_HALF+.26,absf(b-a))
+        if _jamaica_mezzanine:
+            var shaft := _archer_aperture()
+            var split := (JAMAICA_SHAFT_TOP_Z+ARCHER_EXIT_Z)*facing*.5
+            _clip_ceiling(kind,at,size,tint,-INF,split,shaft if facing>0 else cut)
+            _clip_ceiling(kind,at,size,tint,split,INF,cut if facing>0 else shaft)
+        else:
+            _shaft_slab(kind,at,size,tint,false,cut)
     else:
         _box(kind,at,size,tint)
 
 
-static func archer_street_landing() -> Vector3:
-    return Vector3(LANDING_X,PLATFORM_Y+ARCHER_MEZZANINE_RISE,ARCHER_EXIT_Z)
+func _clip_ceiling(kind: String, at: Vector3, size: Vector3, tint: Color,
+        from: float, to: float, opening: Rect2) -> void:
+    var low := maxf(at.z-size.z*.5,from)
+    var high := minf(at.z+size.z*.5,to)
+    if high-low<=.002: return
+    _shaft_slab(kind,Vector3(at.x,at.y,(low+high)*.5),Vector3(size.x,size.y,high-low),tint,false,opening)
+
+
+static func archer_street_landing(jamaica := false, facing := 1.0) -> Vector3:
+    var rise := City.JAMAICA_E_TO_MEZZANINE if jamaica else ARCHER_MEZZANINE_RISE
+    return Vector3(LANDING_X,PLATFORM_Y+rise,ARCHER_EXIT_Z*facing)
 
 
 func _archer_mezzanine() -> void:
-    _landing = archer_street_landing()
+    var facing := archer_z_sign()
+    _landing = archer_street_landing(_jamaica_mezzanine,facing)
     var high := _landing.y
-    var upper_z := ARCHER_EXIT_Z+ARCHER_EXIT_HALF
-    var lower_z := upper_z+ARCHER_EXIT_RUN
+    var rise := high-PLATFORM_Y
+    var upper_z := (ARCHER_EXIT_Z+ARCHER_EXIT_HALF)*facing
+    var lower_z := upper_z+ARCHER_EXIT_RUN*facing
     var width := ARCHER_EXIT_HALF*2.0
-    var step_count := ceili(ARCHER_MEZZANINE_RISE/.16)
+    var step_count := ceili(rise/.16)
     for step in step_count:
         var t := (float(step)+.5)/step_count
         var at := Vector3(0,lerpf(high,PLATFORM_Y,t),lerpf(upper_z,lower_z,t))
         _box("structure",at-Vector3.UP*.083,Vector3(width,.166,ARCHER_EXIT_RUN/step_count+.005),_stone)
-        _box("metal",at+Vector3(0,.006,ARCHER_EXIT_RUN/step_count*.36),Vector3(width-.11,.010,.030),Color("#cba64a"))
-    var angle := atan2(ARCHER_MEZZANINE_RISE,ARCHER_EXIT_RUN)
+        _box("metal",at+Vector3(0,.006,ARCHER_EXIT_RUN/step_count*.36*facing),Vector3(width-.11,.010,.030),Color("#cba64a"))
+    var angle := atan2(rise,ARCHER_EXIT_RUN)*facing
     var basis := Basis(Vector3.RIGHT,angle)
     var ramp := Vector3(0,(high+PLATFORM_Y)*.5,(upper_z+lower_z)*.5)
-    _solid(ramp-basis.y*.072,Vector3(width,.144,Vector2(ARCHER_EXIT_RUN,ARCHER_MEZZANINE_RISE).length()+.03))
+    _solid(ramp-basis.y*.072,Vector3(width,.144,Vector2(ARCHER_EXIT_RUN,rise).length()+.03))
     (_physics.get_child(-1) as CollisionShape3D).basis = basis
     var landing_x := LANDING_X
     var span := landing_x+ARCHER_EXIT_HALF
     var middle := (landing_x-ARCHER_EXIT_HALF)*.5
-    _box("floor",Vector3(middle,high-.115,ARCHER_EXIT_Z),Vector3(span,.23,width),_stone,true)
-    _box("structure",Vector3(middle,high+2.67,ARCHER_EXIT_Z),Vector3(span,.162,width+.26),_stone)
-    _box("tile",Vector3(middle,high+1.29,ARCHER_EXIT_Z-ARCHER_EXIT_HALF-.055),Vector3(span,2.58,.11),_finish,true)
-    _box("tile",Vector3((landing_x+ARCHER_EXIT_HALF)*.5,high+1.29,upper_z+.055),
+    _box("floor",Vector3(middle,high-.115,_landing.z),Vector3(span,.23,width),_stone,true)
+    _box("structure",Vector3(middle,high+2.67,_landing.z),Vector3(span,.162,width+.26),_stone)
+    var far_wall := (ARCHER_EXIT_Z-ARCHER_EXIT_HALF-.055)*facing
+    if _jamaica_mezzanine:
+        # Keep a separate doorway from the same paid hall for J/Z and the street.
+        var left := JAMAICA_BRANCH_X-1.49
+        var right := JAMAICA_BRANCH_X+1.49
+        _box("tile",Vector3((left-ARCHER_EXIT_HALF)*.5,high+1.29,far_wall),
+            Vector3(left+ARCHER_EXIT_HALF,2.58,.11),_finish,true)
+        _box("tile",Vector3((right+landing_x)*.5,high+1.29,far_wall),
+            Vector3(landing_x-right,2.58,.11),_finish,true)
+    else:
+        _box("tile",Vector3(middle,high+1.29,far_wall),Vector3(span,2.58,.11),_finish,true)
+    _box("tile",Vector3((landing_x+ARCHER_EXIT_HALF)*.5,high+1.29,upper_z+.055*facing),
         Vector3(landing_x-ARCHER_EXIT_HALF,2.58,.11),_finish,true)
     for side: float in [-1,1]:
         var x := side*(ARCHER_EXIT_HALF+.047)
@@ -500,9 +570,68 @@ func _archer_mezzanine() -> void:
             Vector3(.094,height,ARCHER_EXIT_RUN),_finish,true)
         _box("metal",Vector3(x-side*.088,ramp.y+.922,ramp.z),Vector3(.048,.052,ARCHER_EXIT_RUN),_girder)
     for x: float in [1.12,4.52,8.94,12.62]:
-        _box("diffuser",Vector3(x,high+2.56,ARCHER_EXIT_Z),Vector3(.66,.035,.23),Color("#fff5df"))
-        _fixture_points.append(Vector3(x,high+2.37,ARCHER_EXIT_Z))
+        _box("diffuser",Vector3(x,high+2.56,_landing.z),Vector3(.66,.035,.23),Color("#fff5df"))
+        _fixture_points.append(Vector3(x,high+2.37,_landing.z))
 
+
+
+func _fourth_mezzanine() -> void:
+    const HIGH := 4.77
+    const EAST := 9.91
+    const EXIT_STAIR_END := 13.42
+    var berth := (EDGE_X+WALL_X)*.5
+    var z := passage_z(_stop_id)
+    var hall_width := 2.0*HALL_HALF
+    var finish_y := PLATFORM_Y+LANDING_RISE
+    _landing = Vector3(LANDING_X,finish_y,z)
+    set_meta("public_mezzanine_height_m",HIGH)
+    var west := -berth-WELL_HALF-.14
+    _box("floor",Vector3((west+EAST)*.5,HIGH-.106,z),Vector3(EAST-west+.025,.212,hall_width),_stone,true)
+    _box("floor",Vector3((EXIT_STAIR_END+LANDING_X)*.5,finish_y-.106,z),
+        Vector3(LANDING_X-EXIT_STAIR_END+.023,.212,hall_width),_stone,true)
+    for side: float in [-1.0,1.0]:
+        var x := side*berth
+        _fourth_stair(Vector3(x,PLATFORM_Y,z+HALL_HALF+RUN),Vector3(x,HIGH,z+HALL_HALF),2.0*WELL_HALF)
+    _fourth_stair(Vector3(EXIT_STAIR_END,finish_y,z),Vector3(EAST,HIGH,z),hall_width)
+    var top := HIGH+2.52
+    _box("structure",Vector3((west+LANDING_X)*.5,top+.11,z),
+        Vector3(LANDING_X-west+.12,.22,hall_width+.18),_stone)
+    _box("tile",Vector3((west+LANDING_X)*.5,(HIGH+top)*.5,z-HALL_HALF-.06),
+        Vector3(LANDING_X-west,top-HIGH,.12),_finish,true)
+    var gaps := PackedVector2Array([Vector2(west,-berth-WELL_HALF),Vector2(-berth+WELL_HALF,berth-WELL_HALF),
+        Vector2(berth+WELL_HALF,EAST)])
+    for span in gaps:
+        _box("metal",Vector3((span.x+span.y)*.5,HIGH+.51,z+HALL_HALF+.05),
+            Vector3(span.y-span.x,1.02,.1),_girder,true)
+    for x: float in [-3.8,0.0,3.8,7.6,11.3]:
+        _box("diffuser",Vector3(x,top-.037,z),Vector3(.93,.048,.22),Color("#fff1d2"))
+        _fixture_points.append(Vector3(x,top-.20,z))
+    _box("tile",Vector3(west-.06,HIGH+1.15,z),Vector3(.12,2.30,hall_width),_finish,true)
+    _sign(Vector3(EAST-.3,HIGH+1.95,z),-1,"Exit / Transfer",[],false)
+
+
+func _fourth_stair(low: Vector3, high: Vector3, width: float) -> void:
+    var incline := high-low
+    var forward := Vector3(incline.x,0.0,incline.z).normalized()
+    var across := Vector3.UP.cross(forward)
+    var distance := Vector2(incline.x,incline.z).length()
+    var steps := ceili(incline.y/.164)
+    var horizontal := Basis(across,Vector3.UP,forward)
+    for i in steps:
+        var foot := low.lerp(high,(float(i)+.5)/steps)
+        _instance("structure",foot-Vector3.UP*.082,horizontal.scaled_local(Vector3(width,.164,distance/steps+.005)),_stone)
+        _instance("metal",foot-forward*(distance/steps*.39)+Vector3.UP*.006,
+            horizontal.scaled_local(Vector3(width-.08,.012,.034)),Color("#cba64a"))
+    var along := incline.normalized()
+    var ramp := Basis(across,along.cross(across),along)
+    _solid((low+high)*.5-ramp.y*.07,Vector3(width,.14,incline.length()+.017))
+    (_physics.get_child(-1) as CollisionShape3D).basis = ramp
+    for side: float in [-1.0,1.0]:
+        var x := across*side*(width*.5+.047)
+        var at := (low+high)*.5+x+Vector3.UP*.49
+        _solid(at,Vector3(.094,1.03,incline.length()))
+        (_physics.get_child(-1) as CollisionShape3D).basis = ramp
+        _instance("metal",at+Vector3.UP*.47,ramp.scaled_local(Vector3(.092,.065,incline.length())),_girder)
 
 
 func _normalize_routes(raw: Variant) -> Array[String]:
@@ -616,6 +745,12 @@ func _choose_palette(station: Dictionary, profile: Dictionary, id: String) -> vo
     elif id == VarickArt.CANAL:
         _stone = Color("#8c8375")
         _girder = VarickArt.CANAL_STEEL
+    elif id == GreenwichArt.HOUSTON:
+        _girder = GreenwichArt.HOUSTON_STEEL
+        _stone = Color("#89877e")
+    elif id == GreenwichArt.STONEWALL:
+        _girder = GreenwichArt.STONEWALL_STEEL
+        _stone = Color("#81776d")
 
 
 # The same openings are cut in the finish, structural slab and collision.
@@ -748,6 +883,7 @@ func _platform(side: int) -> void:
             var h := lamp_y - PLATFORM_Y + .22
             var px := outer - side * .48
             _box("column", Vector3(px, cy, z), Vector3(.30, h, .263), _girder, true)
+            GreenwichArt.column_face(self,_stop_id,side,px,cy,z,j)
             if _stop_id == "D43":
                 var base := cy + h*.5
                 var cap := _stillwell_shed_height(px) - .095
@@ -792,8 +928,10 @@ func _island() -> void:
         for j in range(-floori(_length/12.2),floori(_length/12.2)+1):
             var z := j*6.10+2.8
             if absf(z-passage_z(_stop_id))<2.9 or (_crosswalk and _hall_z()-3 < z and z < _hall_z()+13): continue
-            if _archer_deck != 0 and z > ARCHER_BOTTOM_Z-3.5 and z < ARCHER_TOP_Z+3.5: continue
-            if _archer_deck > 0 and z > ARCHER_EXIT_Z-2.0 and z < ARCHER_EXIT_Z+ARCHER_EXIT_RUN+3.1: continue
+            var shaft := _archer_aperture()
+            if _archer_deck != 0 and z > shaft.position.y-3.5 and z < shaft.end.y+3.5: continue
+            var hall_z := z*archer_z_sign()
+            if _archer_deck > 0 and hall_z > ARCHER_EXIT_Z-2.0 and hall_z < ARCHER_EXIT_Z+ARCHER_EXIT_RUN+3.1: continue
             if not _column_free and side==1:
                 _box("metal_column",Vector3(.04,2.41,z+.12),Vector3(.253,2.64,.261),_girder,j%2==0)
             var fixture := Vector3(side * 1.275, 3.55, z)
@@ -804,7 +942,8 @@ func _island() -> void:
             _fixture_points.append(fixture - Vector3.UP * .21)
         _sign(Vector3(.19*side,2.52,5.25),side,_name,_routes,false)
     for z: float in [-39.4,-25.1,14.2,45.1]:
-        if _archer_deck != 0 and z > ARCHER_BOTTOM_Z-1.6 and z < ARCHER_TOP_Z+4.0: continue
+        var shaft := _archer_aperture()
+        if _archer_deck != 0 and z > shaft.position.y-1.6 and z < shaft.end.y+4.0: continue
         _seat(.45,z,1)
     _help_point(.48,24.5,1)
 
@@ -816,10 +955,11 @@ func _outer_tracks(count: int) -> void:
         var center := (WALL_X+1.42)*side
         var outer := (WALL_X+2.91)*side
         _box("structure",Vector3(center,-.33,0),Vector3(2.61,.146,_length),Color("#57534e"),true)
-        for lip: int in [-1,1]:
-            _box("metal",Vector3(center+lip*.752425,-.086,0),Vector3(.06985,.172,_length),Color("#777973"))
-        for j in range(-floori(_length/1.82),floori(_length/1.82)+1):
-            _box("structure",Vector3(center,-.21,j*.91),Vector3(2.39,.06,.22),Color("#58514b"))
+        if not _fourth_tracks:
+            for lip: int in [-1,1]:
+                _box("metal",Vector3(center+lip*.752425,-.086,0),Vector3(.06985,.172,_length),Color("#777973"))
+            for j in range(-floori(_length/1.82),floori(_length/1.82)+1):
+                _box("structure",Vector3(center,-.21,j*.91),Vector3(2.39,.06,.22),Color("#58514b"))
         _box("tile",Vector3(outer,2.06,0),Vector3(.18,4.12,_length),_finish,true)
         if _stop_id == LineOneArt.CHAMBERS:
             LineOneArt.chambers_wall(self,side,outer,_length)
@@ -841,7 +981,7 @@ func _track_tray(count: int) -> void:
     const OUTER_HALF_WIDTH := 1.42
     const SILL := -.53
 
-    var reach := WALL_X + (2.98 if _form == "dual" else .18)
+    var reach := _wall_x + (2.98 if _form == "dual" else .18)
     var bed := Color("#494540")
     var liner := bed.darkened(.24)
     var portals: Array[Vector2] = [
@@ -853,10 +993,13 @@ func _track_tray(count: int) -> void:
         portals.append(Vector2(outer, OUTER_HALF_WIDTH))
         if clampi(count - 2, 1, 2) == 2:
             portals.push_front(Vector2(-outer, OUTER_HALF_WIDTH))
+    elif _fourth_tracks:
+        portals.insert(1,Vector2(-TRACK_X,RUNNING_HALF_WIDTH))
+        portals.insert(2,Vector2(TRACK_X,RUNNING_HALF_WIDTH))
 
     _track_floor(reach, _length + THROAT_LENGTH*2.0, bed)
     for side: int in [-1, 1]:
-        var wall_x := WALL_X + (2.91 if _form == "dual" and (side > 0 or count >= 4) else 0.0)
+        var wall_x := _wall_x + (2.91 if _form == "dual" and (side > 0 or count >= 4) else 0.0)
         _box("structure", Vector3(side * wall_x, -.229, 0),
             Vector3(.18, .552, _length + .205), bed, true)
     for end: int in [-1, 1]:
@@ -896,7 +1039,7 @@ func _concrete_finish() -> Color:
     return Color("#686762")
 
 func _wall_segment(side: int, a: float, b: float, y: float, span: float) -> void:
-    var x := WALL_X * side
+    var x := _wall_x * side
     var z := (a + b) * .5
     var band := 2.36 if _style == "vault" else span - .55
     _box("structure", Vector3(x + side * .041, y, z), Vector3(.163, span, b - a), _finish.darkened(.27), true)
@@ -905,6 +1048,9 @@ func _wall_segment(side: int, a: float, b: float, y: float, span: float) -> void
         return
     if VarickArt.supports(_stop_id):
         VarickArt.wall(self,_stop_id,side,x,y,span,a,b,PLATFORM_Y)
+        return
+    if GreenwichArt.supports(_stop_id):
+        GreenwichArt.wall(self,_stop_id,side,x,y,span,a,b,PLATFORM_Y)
         return
     if _style == "vault":
         _box("tile", Vector3(x - side * .047, (PLATFORM_Y + band) / 2.0, z),
@@ -956,7 +1102,7 @@ func _liner(side: int) -> void:
     _wall_segment(side, -depth, front, top * .5, top)
     _wall_segment(side, back, depth, top * .5, top)
     var low := PLATFORM_Y + 2.20
-    _box("tile", Vector3(WALL_X, (low + top) * .5, passage_z(_stop_id)),
+    _box("tile", Vector3(_wall_x, (low + top) * .5, passage_z(_stop_id)),
         Vector3(.209, top - low, PASSAGE_WIDTH + .03), _finish, true)
 
 
@@ -1015,17 +1161,17 @@ func _roof() -> void:
             _box("structure",Vector3((span.x+span.y)*.5,4.101,(start+finish)*.5),
                 Vector3(span.y-span.x,.24,finish-start),Color("#686762"))
     else:
-        _ceiling_slab("structure", Vector3(0, 4.101, 0), Vector3(WALL_X * 2.1, .24, length), Color("#686762"))
+        _ceiling_slab("structure", Vector3(0, 4.101, 0), Vector3(_wall_x * 2.1, .24, length), Color("#686762"))
     for i in range(-floori(_length / 9.75), floori(_length / 9.75) + 1):
         var z := i * 4.877
         if _stop_id == LineOneArt.CHAMBERS and _crosswalk \
                 and z >= ChambersMezzanine.STAIR_TOP-.14 and z <= ChambersMezzanine.STAIR_BOTTOM+.14:
             continue
-        _ceiling_slab("structure", Vector3(0, 3.936, z), Vector3(WALL_X * 2.03, .183, .144), _girder)
-        if _archer_deck == 0:
-            _detail_box("metal", Vector3(0, 3.834, z), Vector3(WALL_X * 2.03, .028, .267), _girder.lightened(.107))
+        _ceiling_slab("structure", Vector3(0, 3.936, z), Vector3(_wall_x * 2.03, .183, .144), _girder)
+        if _archer_deck == 0 and not _fourth_upper:
+            _detail_box("metal", Vector3(0, 3.834, z), Vector3(_wall_x * 2.03, .028, .267), _girder.lightened(.107))
         else:
-            _ceiling_slab("metal", Vector3(0, 3.834, z), Vector3(WALL_X * 2.03, .028, .267), _girder.lightened(.107))
+            _ceiling_slab("metal", Vector3(0, 3.834, z), Vector3(_wall_x * 2.03, .028, .267), _girder.lightened(.107))
         if i % 3 == 1:
             if _form != "island": _box("column", Vector3(0, 1.781, z), Vector3(.226, 4.081, .287), _girder, true)
 
@@ -1203,6 +1349,7 @@ func _concourse() -> void:
     _box("structure", Vector3((_wall_x+end_x)*.5, ceiling+.063, passage_z(_stop_id)),
         Vector3(end_x-_wall_x+.16, .163, access+.252), _stone)
     for dx in [1.12, 3.81, 6.08]:
+        if _wall_x+dx>end_x-.35: continue
         _box("diffuser", Vector3(_wall_x + dx, ceiling - .029, passage_z(_stop_id)),
             Vector3(.574, .039, .359), Color("#fff4db"))
         _fixture_points.append(Vector3(_wall_x + dx, ceiling - .19, passage_z(_stop_id)))
@@ -1236,7 +1383,7 @@ func _help_point(x: float, z: float, side: int) -> void:
 func _add_public_fixtures() -> void:
     if _form == "island":
         for z in [-8.5, 8.5]:
-            if (_crosswalk or _archer_deck > 0) and z < 0: continue
+            if (_crosswalk and z<0) or (_archer_deck>0 and z*archer_z_sign()<0): continue
             var face := Basis(Vector3.UP, PI if z > 0 else 0.0)
             var center := Vector3(0, PLATFORM_Y + 1.59, z)
             _notice_supports(center,face)

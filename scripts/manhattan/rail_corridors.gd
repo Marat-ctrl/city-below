@@ -1,6 +1,7 @@
 extends RefCounted
 ## Horizontal midlines from MTA Track LRS. Heights use separate, documented anchors.
 
+const Fourth := preload("res://scripts/manhattan/fourth_avenue_tracks.gd")
 const Brighton := preload("res://scripts/manhattan/brighton_tracks.gd")
 const ARCHIVE := "res://data/mta_rail_corridors.json"
 const PLATFORM_DEPTH_FT := {"138":20.0,"726":125.0}
@@ -57,6 +58,7 @@ func configure(lines: Array, stops: Array, project: Callable, ground: Dictionary
         _platform_marks[route] = corridor.distance_at(_xz(station.lat,station.lon))
         _railheads[route] = float(ground[id])-float(PLATFORM_DEPTH_FT[id])*.3048-platform_height
     var brighton: Variant = JSON.parse_string(FileAccess.get_file_as_string(Brighton.BRIGHTON_MIDLINE))
+    var fourth: Variant = JSON.parse_string(FileAccess.get_file_as_string(Fourth.ARCHIVE))
     for line: Dictionary in lines:
         var route := _physical_route(String(line.id))
         var paths: Array = line.get("paths",[])
@@ -67,6 +69,9 @@ func configure(lines: Array, stops: Array, project: Callable, ground: Dictionary
                 paths[i] = _join(paths[i],sections[route])
             elif route in ["B","Q"] and brighton is Dictionary:
                 paths[i] = _join(paths[i],brighton)
+            elif route in Fourth.ROUTES and fourth is Dictionary:
+                paths[i] = _join(paths[i],fourth.sections.R31)
+                if route!="D": paths[i] = _join(paths[i],fourth.sections.R36)
             if route == "N" and variant == "late_night_whitehall":
                 paths[i] = _canal_local(paths[i])
             elif sections.has("canal_bridge") and is_canal_bridge(route,variant):

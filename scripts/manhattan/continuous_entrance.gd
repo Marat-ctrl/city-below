@@ -19,6 +19,7 @@ var _street := Vector3.ZERO
 var _street_out := Vector3.ZERO
 var _path := PackedVector3Array()
 var _street_hole_depth := 0.0
+var _route: Node3D
 
 
 func build(station_mouth: Vector3, station_heading: Vector3, entry: Dictionary,
@@ -60,6 +61,7 @@ func build(station_mouth: Vector3, station_heading: Vector3, entry: Dictionary,
                 heading,flight,station_name,keepouts,rail_blocked)
         _path = route.walk_points()
         if not _path.is_empty():
+            _route = route
             _street_out = heading
             break
         remove_child(route)
@@ -78,6 +80,10 @@ func build(station_mouth: Vector3, station_heading: Vector3, entry: Dictionary,
     set_meta("step_free_verified",false)
     _build_street_mouth(station_name,kind,entry)
     return true
+
+
+func set_interior_visible(enabled: bool) -> void:
+    if _route!=null: _route.set_enclosed_visible(enabled)
 
 
 func walk_points() -> PackedVector3Array:
@@ -149,7 +155,7 @@ func _build_street_mouth(station_name: String, kind: String, entry: Dictionary) 
     var across := Vector3.UP.cross(_street_out)
     mouth.global_transform = Transform3D(Basis(across,Vector3.UP,_street_out),_street)
     var width := Passage.HALF_WIDTH
-    _box(mouth,Vector3(0,-.116,APRON*.5-.025),Vector3(width*2.0,.22,APRON+.05),CONCRETE,true)
+    _box(mouth,Vector3(0,-.116,APRON*.5-.025),Vector3(width*2.0,.22,APRON+.05),CONCRETE,true,false)
     _box(mouth,Vector3(0,-.006,.41),Vector3(width*1.94,.008,.075),STEEL,false)
     var art := StreetArt.style(entry)
     if not art.is_empty():
@@ -188,18 +194,19 @@ func _build_street_mouth(station_name: String, kind: String, entry: Dictionary) 
     mouth.add_child(label)
 
 
-func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color, solid: bool) -> void:
-    var box := BoxMesh.new()
-    box.size = size
-    var finish := StandardMaterial3D.new()
-    finish.albedo_color = color
-    finish.roughness = .86
-    box.material = finish
-    var visual := MeshInstance3D.new()
-    visual.mesh = box
-    visual.position = at
-    visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    parent.add_child(visual)
+func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color, solid: bool, draw := true) -> void:
+    if draw:
+        var box := BoxMesh.new()
+        box.size = size
+        var finish := StandardMaterial3D.new()
+        finish.albedo_color = color
+        finish.roughness = .86
+        box.material = finish
+        var visual := MeshInstance3D.new()
+        visual.mesh = box
+        visual.position = at
+        visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        parent.add_child(visual)
     if not solid: return
     var body := StaticBody3D.new()
     body.collision_layer = 1

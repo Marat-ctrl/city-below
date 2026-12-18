@@ -51,7 +51,7 @@ func _run() -> void:
         _press(KEY_ESCAPE)
         _expect(not borough_map.opened,"Escape restores the loaded city platform")
     _check_graph(scene)
-    _expect(scene.stops.size()==498 and scene.by_id.has("S31"),"496 public stations include SIR, plus two separate deck records")
+    _expect(scene.stops.size()==499 and scene.by_id.has("S31"),"496 public stations include SIR, plus three separate deck records")
     if scene.by_id.has("S31"):
         _expect(scene.available_transfers(scene.by_id["S31"]).is_empty(),"no fake paid subway tunnel at Staten Island ferry terminal")
     var pairs := _walk_choices()

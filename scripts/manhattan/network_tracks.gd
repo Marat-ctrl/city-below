@@ -148,7 +148,7 @@ func build(lines: Array, project: Callable, elevation: Callable = Callable(),
             var route_id := String(line.get("id",""))
             var paths: Array = line.get("paths",[])
             for index in paths.size():
-                _add_path(paths[index],route_id,project,elevation_for_path(elevation,line,index))
+                _add_path(paths[index],route_id,project,elevation_for_path(elevation,line,index),path_variant(line,index))
     set_meta("raw_length_m",_raw_length)
     set_meta("retained_length_m",_track_length)
     set_meta("modeled_track_length_m",2.0*_track_length)
@@ -249,13 +249,15 @@ static func align_path(points: PackedVector3Array, alignment: Callable, family: 
     return fitted
 
 
-static func width_at(source: Callable, point: Vector3, family: String, route: String) -> float:
+static func width_at(source: Callable, point: Vector3, family: String, route: String, variant := "") -> float:
     if not source.is_valid(): return TRACK_OFFSET
-    if source.get_argument_count()>=3: return maxf(TRACK_OFFSET,float(source.call(point,family,route)))
+    var arguments := source.get_argument_count()
+    if arguments>=4: return maxf(TRACK_OFFSET,float(source.call(point,family,route,variant)))
+    if arguments>=3: return maxf(TRACK_OFFSET,float(source.call(point,family,route)))
     return maxf(TRACK_OFFSET,float(source.call(point,family)))
 
 
-func _add_path(path: Array, route_id: String, project: Callable, elevation: Callable) -> void:
+func _add_path(path: Array, route_id: String, project: Callable, elevation: Callable, variant := "") -> void:
     var vertices := _sample_path(path,route_id,project,elevation)
     if vertices.size()<2:
         return
@@ -275,7 +277,7 @@ func _add_path(path: Array, route_id: String, project: Callable, elevation: Call
     var widths := PackedFloat32Array()
     if _spacing_at.is_valid() and _spacing_at.get_argument_count()>=3:
         widths.resize(vertices.size())
-        for i in vertices.size(): widths[i] = width_at(_spacing_at,vertices[i],family,route_id)
+        for i in vertices.size(): widths[i] = width_at(_spacing_at,vertices[i],family,route_id,variant)
     var mileage := 0.
     for i in range(1,vertices.size()):
         var origin := vertices[i-1]
@@ -335,9 +337,12 @@ static func _rail_frame_position(points: PackedVector3Array, marks: PackedFloat6
 
 static func elevation_for_path(elevation: Callable, line: Dictionary, index: int) -> Callable:
     if not elevation.is_valid() or elevation.get_argument_count() < 4: return elevation
+    return elevation.bind(path_variant(line,index))
+
+
+static func path_variant(line: Dictionary, index: int) -> String:
     var variants: Array = line.get("path_variants",[])
-    var variant := String(variants[index].get("id","")) if index<variants.size() else ""
-    return elevation.bind(variant)
+    return String(variants[index].get("id","")) if index<variants.size() else ""
 
 
 func _sample_path(path: Array, route_id: String, project: Callable, elevation: Callable) -> PackedVector3Array:

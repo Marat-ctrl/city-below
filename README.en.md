@@ -4,7 +4,7 @@ City Below is a Godot subway sandbox set in New York City. Drive an R62A between
 
 [![R62A at Rector Street](docs/images/manhattan/rector-minimap.jpg)](README.md#скриншоты)
 
-[Русский](README.md) · [Current screenshots](README.md#скриншоты) · [Roadmap (RU)](docs/roadmap.md)
+[Русский](README.md) · [Current screenshots](README.md#скриншоты) · [December 18 development screenshots](docs/2026-12-18-progress.md) · [Roadmap (RU)](docs/roadmap.md)
 
 ## Play
 
@@ -13,7 +13,7 @@ Open `project.godot` in **Godot 4.7.2**, wait for the assets to import, and pres
 - **Line 1:** The R62A already leaves South Ferry when the player spawns. It stops, opens its doors, waits and reverses automatically between South Ferry and Rector St. Press **T** to take that same train’s controls. Press **F2** to visit any of the line’s 38 stops on foot. Through service beyond the demo is not drivable.
 - **Manhattan:** Press **F3** from the Line 1 demo to open the Manhattan map. The preview has 153 station records across 121 station complexes, with explorable platforms, schematic transfers and public exits. Walk on terrain made from NYC elevation and street data, without modeled buildings.
 - **Citywide 3D preview:** Press **F4**. The map lists 475 subway station records and 21 stops on the separate Staten Island Railway; not every street entrance or transfer has walkable geometry. All 28 subway designations and the SIR use simulated service, with departure boards for the available directions. Walk straight through an open door of a stopped train. Walk out through an open door at the platform when the train stops. Nearby trains show the original R62A body, interior, glass and sliding doors; distant trains use lighter models. Platforms, grades, tracks and passages remain schematic outside the detailed demo.
-- **Map:** Press **M** for the full map. The bottom-left minimap follows you. The **Вся сеть** toggle in the Manhattan preview shows a citywide 2D overview; the F4 map also includes Staten Island Railway. **Tab** opens a context-specific controls card, and **F2 → Линии** opens the line reader. In the main city, click an entrance marker or list item to mark a destination without moving the player. The full map stays north-up; the minimap turns with the player. Colored diamonds are simulated trains, not live MTA positions.
+- **Map:** Press **M** for the full map. The bottom-left minimap follows you. The **Вся сеть** toggle in the Manhattan preview shows a citywide 2D overview; the F4 map also includes Staten Island Railway. **Tab** opens a context-specific controls card, and **F2 → Линии** opens the line reader. In the main city, click a walkable entrance marker or list item to mark a destination without moving the player. An optional map layer shows gray reference-only MTA entrance pins; these are not walkable destinations. The full map stays north-up; the minimap turns with the player. Colored diamonds are simulated trains, not live MTA positions.
 
 | Mode | Controls |
 | --- | --- |

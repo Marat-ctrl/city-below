@@ -3,7 +3,7 @@ extends SceneTree
 const SCENE := preload("res://scenes/city_preview.tscn")
 const Passenger := preload("res://scripts/manhattan/passenger_ride.gd")
 const Original := preload("res://scripts/manhattan/authored_line_one.gd")
-const RECORDS := 498
+const RECORDS := 499
 const Station := preload("res://scripts/manhattan/station_kit.gd")
 
 var checks := 0
@@ -43,7 +43,7 @@ func run() -> void:
             deck[id]=model.boarding_geometry()
             continue
         var finish: Dictionary = scene._finish(station)
-        if bool(finish.get("brighton_tracks",false)):
+        if bool(finish.get("brighton_tracks",false)) or bool(finish.get("fourth_tracks",false)):
             var model: Node3D = scene._build_station_model(i,scene)
             deck[id]=model.boarding_geometry()
             model.free()

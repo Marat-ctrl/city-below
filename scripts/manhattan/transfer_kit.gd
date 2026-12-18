@@ -17,6 +17,7 @@ const APPROACH := 4.75
 const MAX_FLIGHT_GRADE := .44
 const WALL_TOE := .105
 const END_RECESS := .74
+const PEEK_TAIL := 5.40
 const LEVELS := {
     # Western mezzanines and public escalators, MTA asset inventory.
     "127|725": ["127","split","escalator"],
@@ -173,7 +174,13 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
         if last_stub: route.append(last_anchor)
     set_meta("continuous_world",continuous)
     var spans := PackedFloat32Array()
-    if continuous and route.size()==6 and route[2].y < minf(first_anchor.y,last_anchor.y)-.5 and route[2].y == route[3].y:
+    var jamaica_mezzanine := continuous and bool(recipe.get("jamaica_mezzanine",false))
+    if jamaica_mezzanine:
+        set_meta("level_order","documented_order")
+        set_meta("level_variant","jamaica_mezzanine")
+        set_meta("level_source",recipe.get("source",""))
+        set_meta("approximate_geometry",true)
+    elif continuous and route.size()==6 and route[2].y < minf(first_anchor.y,last_anchor.y)-.5 and route[2].y == route[3].y:
         _profile.clear()
         set_meta("level_order","modeled underpass")
     elif _profile.is_empty():
@@ -200,7 +207,7 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
         if i + 1 < route.size() - 1:
             exit -= direction * HALF_WIDTH
         if spans.is_empty() or spans[i] <= 0.0:
-            _leg(entry, exit, i == 0, i == route.size() - 2)
+            _leg(entry, exit, i == 0, i == route.size() - 2,"escalator" if jamaica_mezzanine else "stairs")
         else:
             _profile_leg(entry,exit,travelled,spans[i])
             travelled += spans[i]
@@ -307,6 +314,27 @@ func plan_archer_flight(upper: Vector3, lower: Vector3, from_id: String, to_id: 
     _choose_profile(upper.y,lower.y,recipe,from_id,to_id)
     if _profile.is_empty() or room < _required_run() or not _screen_route(route,[],rail_blocked):
         return PackedVector3Array()
+    return route
+
+
+func plan_jamaica_mezzanine(frame: Transform3D, upper: Vector3, lower: Vector3,
+        rail_blocked: Callable) -> PackedVector3Array:
+    var at := frame.affine_inverse() * upper
+    var foot := frame.affine_inverse() * lower
+    var facing := StationSigns.jamaica_z_sign(frame.basis)
+    var top_z := StationSigns.JAMAICA_SHAFT_TOP_Z*facing
+    var route := PackedVector3Array([upper,frame*Vector3(at.x,at.y,top_z),
+        frame*Vector3(0,at.y,top_z),frame*Vector3(0,foot.y,foot.z+4.1*facing),lower])
+    if _usable_route_length(route)<0.0: return PackedVector3Array()
+    for i in range(1,route.size()):
+        var from := route[i-1]
+        var to := route[i]
+        var run := Vector2(from.x-to.x,from.z-to.z).length() - 2.0*HALF_WIDTH
+        if absf(from.y-to.y)>MAX_FLIGHT_GRADE*run: return PackedVector3Array()
+        if not rail_blocked.is_valid(): continue
+        var samples := maxi(1,ceili(from.distance_to(to)/.75))
+        for cut in range(1,samples+1):
+            if rail_blocked.call(from.lerp(to,float(cut)/samples)): return PackedVector3Array()
     return route
 
 
@@ -426,23 +454,19 @@ static func blocked_by_rails(point: Vector3, tracks: Node3D) -> bool:
     if tracks == null: return false
     var p := Vector2(point.x,point.z)
     var cell := Vector2i(floori(p.x/tracks.MESH_CELL),floori(p.y/tracks.MESH_CELL))
+    var margin := HALF_WIDTH+1.82
     for x in range(-1,2):
         for z in range(-1,2):
             for span in tracks._render_grid.get(cell+Vector2i(x,z),[]):
-                if p.distance_squared_to(span.middle())>81.0: continue
-                var a: Vector3 = span.begin
-                var b: Vector3 = span.end
-                if point.y > maxf(a.y,b.y)+4.27 or point.y+HEIGHT < minf(a.y,b.y)-.54: continue
-                var width := 1.905
-                if tracks._spacing_at.is_valid():
-                    width = float(tracks._spacing_at.call(a,span.family))
-                for lane: int in [-1,1]:
-                    var from := a+(span.right_begin as Vector3)*width*lane
-                    var to := b+(span.right_end as Vector3)*width*lane
-                    var closest := Geometry2D.get_closest_point_to_segment(p,
-                        Vector2(from.x,from.z),Vector2(to.x,to.z))
-                    if closest.distance_squared_to(p)<pow(HALF_WIDTH+1.82,2):
-                        return true
+                var reach: float = maxf(span.spacing.x,span.spacing.y)+float(span.length_xy)*.5+margin
+                if p.distance_squared_to(span.middle())>reach*reach: continue
+                if point.y>maxf(span.begin.y,span.end.y)+4.27 or point.y+HEIGHT<minf(span.begin.y,span.end.y)-.54:
+                    continue
+                for lane in tracks._lane_sources(span):
+                    var a := Vector2(lane.begin.x,lane.begin.z)
+                    var b := Vector2(lane.end.x,lane.end.z)
+                    var closest := Geometry2D.get_closest_point_to_segment(p,a,b)
+                    if closest.distance_squared_to(p)<margin*margin: return true
     return false
 
 
@@ -482,6 +506,7 @@ func build_public_walk(station: Vector3, station_out: Vector3, street: Vector3,
     _grade_route(route,true,true)
     _deck_origin = a
     _deck_heading = station_out
+    var peek_leg := _street_peek_leg(route)
     for i in range(1,route.size()):
         var from := route[i-1]
         var to := route[i]
@@ -492,10 +517,23 @@ func build_public_walk(station: Vector3, station_out: Vector3, street: Vector3,
             _points.append(from+_world_origin)
         _points.append(to+_world_origin)
         var stepped := flight if absf(from.y-to.y) > .18 else ""
+        if i==peek_leg:
+            var length := Vector2(from.x-to.x,from.z-to.z).length()
+            if length>PEEK_TAIL+.85:
+                var joint := from.lerp(to,1.0-PEEK_TAIL/length)
+                _segment(from,joint,stepped)
+                _flight_lamps(from,joint)
+                _seal_floor_joint(joint,to)
+                from = joint
+            _wayfinding(a,route[1],"Exit",station_name,[],[])
+            _finish_meshes()
+            _capture_enclosed()
         _segment(from,to,stepped)
         _flight_lamps(from,to)
         if i < route.size()-1:
             _corner(route[i-1],route[i],route[i+1])
+    if peek_leg<0: _wayfinding(a,route[1],"Exit",station_name,[],[])
+    _wayfinding(throat,route[-2],station_name,"Exit",[],[])
     if flight == "lift":
         _points[-1] = throat+_world_origin
     else:
@@ -503,11 +541,28 @@ func build_public_walk(station: Vector3, station_out: Vector3, street: Vector3,
     _street_flight(sill,b,b.y,"")
     _points.append(sill+_world_origin)
     _points.append(street)
-    _wayfinding(a,route[1],"Exit",station_name,[],[])
-    _wayfinding(throat,route[-2],station_name,"Exit",[],[])
     set_meta("layout","Schematic public street connection")
     _finish_meshes()
     return open_run if gap < -.35 or flight == "lift" else 0.0
+
+
+# Do not leave a straight sightline from the sidewalk to an unrendered void.
+# Keep the physical liner to the second pronounced bend where there is one.
+func _street_peek_leg(route: PackedVector3Array) -> int:
+    var junction := -1
+    var bends := 0
+    for i in range(route.size()-2,1,-1):
+        var incoming := _flat_heading(route[i-1],route[i])
+        var onward := _flat_heading(route[i],route[i+1])
+        if incoming.dot(onward)>.70: continue
+        junction = i
+        bends += 1
+        if bends==2: break
+    return junction
+
+
+func _capture_enclosed() -> void:
+    pass
 
 
 func _street_flight_clear(a: Vector3, b: Vector3,
@@ -768,7 +823,7 @@ func _flat_heading(a: Vector3, b: Vector3) -> Vector3:
     return heading.normalized()
 
 
-func _leg(a: Vector3, b: Vector3, first: bool, last: bool) -> void:
+func _leg(a: Vector3, b: Vector3, first: bool, last: bool, flight := "stairs") -> void:
     var dir := _flat_heading(a, b)
     var length := Vector2(a.x - b.x, a.z - b.z).length()
     if length < .01:
@@ -787,7 +842,7 @@ func _leg(a: Vector3, b: Vector3, first: bool, last: bool) -> void:
         if _points.is_empty() or _points[-1].distance_to(from + _world_origin) > .001:
             _points.append(from + _world_origin)
         _points.append(to + _world_origin)
-        _segment(from, to,"stairs" if absf(from.y-to.y)>span*GRADE else "")
+        _segment(from, to,flight if absf(from.y-to.y)>span*GRADE else "")
         _flight_lamps(from, to)
 
 

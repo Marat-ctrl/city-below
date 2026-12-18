@@ -26,3 +26,14 @@ The Chambers model retains the existing four-track game envelope. It does not re
 - [The West Side Line station archive](https://nycsubway.org/wiki/IRT_West_Side_Line#Canal_Street) identifies the “C” tablets and St. John's Chapel plaques. The [historical description held by the Library of Congress](https://tile.loc.gov/storage-services/public/gdcmassbookdig/pictureofnewyork01rugg/pictureofnewyork01rugg.pdf#page=182) describes the chapel's four-column portico, pediment and tall spire. The game draws that motif as a small original relief in the tile band, not as a building on the street.
 
 These are finishes for the current City Below station shells. They do not model Franklin's historic crossover restrictions or Canal's actual offset platform geometry; the update does not edit entrances, track or walkable collision.
+
+## Houston St · 1
+
+- [MTA Arts & Design](https://www.mta.info/agency/arts-design/collection/platform-diving) documents Deborah Brown's 1994 *Platform Diving* glass mosaics. The game uses no image or copy of the artwork.
+- [GeneralPunger's northbound platform photograph](https://commons.wikimedia.org/wiki/File:IRT_Broadway-Seventh_Houston_Street_Northbound_Platform.jpg) and the [West Side Line station archive](https://nycsubway.org/wiki/IRT_West_Side_Line#Houston_Street) show the ochre steel, white wall tiles, blue and green trim, blue H plaques and gold-lettered station-name tablets. The finishes and letters are built in game. The existing rail and circulation geometry do not change.
+
+## Christopher St-Stonewall · 1
+
+- [MTA's subway map](https://www.mta.info/map/5256) and [MTA's June 2024 unveiling photograph](https://www.flickr.com/photos/mtaphotos/53822589025/) use the current name. The older lettering is shown only in the heritage ceramics, not as the station's name in maps, menus or overhead wayfinding.
+- [Village Preservation's station photographs](https://villagepreservation.org/2023/11/30/three-stops-on-christopher-street/) record the period ceramic shields depicting Newgate. The [Landmarks Preservation Commission's district history](https://www.nyc.gov/html/records/pdf/govpub/2371gv.ext.final.pdf#page=10) identifies the former prison by the Hudson. The game uses a small original relief in the tile band, not the historic artwork or a street building.
+- [MTA's cooling equipment record](https://www.mta.info/document/189086#page=3) confirms platform fans at this station; the fan housings' exact placements are illustrative. [MTA Arts & Design](https://www.mta.info/agency/arts-design/collection/the-greenwich-village-murals) credits Lee Brozgol and the P.S. 41 student collaboration; the contemporary murals are not reproduced.

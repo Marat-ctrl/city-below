@@ -31,7 +31,7 @@ func run() -> void:
         station.free()
     var station := Kit.new()
     root.add_child(station)
-    station.build({"id":"134","name":"Houston St","routes":["1"]})
+    station.build({"id":"control","name":"Neighboring Station","routes":["1"]})
     expect(not station.has_meta("station_art"),"neighboring stations do not inherit custom finishes")
     station.free()
     print("Line 1 station finishes: %d checks, %d failures." % [checks,failures])

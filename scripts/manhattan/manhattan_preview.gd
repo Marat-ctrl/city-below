@@ -30,6 +30,7 @@ const StreetSurface := preload("res://scripts/manhattan/street_surface.gd")
 const WALK_VIEW := 1800.0
 const NETWORK := "res://data/manhattan_network.json"
 const RailCrossings := preload("res://scripts/manhattan/rail_crossings.gd")
+const Fourth := preload("res://scripts/manhattan/fourth_avenue_tracks.gd")
 const Brighton := preload("res://scripts/manhattan/brighton_tracks.gd")
 const RailCorridors := preload("res://scripts/manhattan/rail_corridors.gd")
 const SharedRail := preload("res://scripts/manhattan/shared_platform_rails.gd")
@@ -88,6 +89,7 @@ var _wait_message_until := 0
 var _wait_shown := ""
 var _wait_available := false
 var city_heights: Dictionary = {}
+var fourth := Fourth.new()
 var brighton := Brighton.new()
 var _brighton_north := Vector3.INF
 var rail_corridors := RailCorridors.new()
@@ -280,6 +282,7 @@ func _load_network() -> void:
         evidence.add_city_entrances(CityScope.entrances())
         evidence.add_city_profiles(stops)
         rail_corridors.configure(lines,stops,project,evidence.ground_by_station,StationKit.PLATFORM_Y)
+        fourth.configure(stops,project)
         _prepare_city_heights()
     if citywide_mode:
         for entry: Dictionary in evidence.entries:
@@ -367,6 +370,7 @@ func _render_station_trains(delta: float) -> void:
     var stop: Dictionary = stops[current_index]
     var routes: Array = stop.routes.duplicate()
     if citywide_mode and stop.id in Brighton.LOCAL_STOPS: routes.append("B")
+    if citywide_mode and stop.id in Fourth.LOCAL_STOPS and "D" not in routes: routes.append("D")
     var radius := 2600.0 if citywide_mode else WALK_VIEW
     var view := fly_camera if fly_camera.current else camera
     if citywide_mode: track_mesh.stream_view(view.global_position,3)
@@ -658,6 +662,9 @@ func route_level(lat: float, lon: float, route_id: String) -> float:
     if route_id=="B" and _brighton_north.is_finite():
         var shared_level := Brighton.matched_height(point,_brighton_north)
         if shared_level>0.0: level = lerpf(level,_base_city_route_level(lat,lon,"Q"),shared_level)
+    if route_id in ["D","N"]:
+        var shared_level := fourth.corridor_weight(point)
+        if shared_level>0.0: level = lerpf(level,_base_city_route_level(lat,lon,"R"),shared_level)
     return shared_rail.crossing_149_height(point,route_id,level) + RailCrossings.offset(point,route_id)
 
 
@@ -699,6 +706,8 @@ func _rail_level(lat: float, lon: float, route_id: String, variant := "") -> flo
         base += RailCrossings.canal_bridge_offset(project(lat,lon))
     if shared_rail.corrections.has(route_id):
         base = shared_rail.level(project(lat,lon),route_id,base)
+    if route_id in ["E","J","Z"] and variant!="jamaica_179_peak" and by_id.has(CityScope.JAMAICA_LOWER):
+        base = _archer_elevation(project(lat,lon),route_id,base)
     var deck := ""
     if CityScope.uses_lexington_express(route_id,variant):
         deck = CityScope.LEXINGTON_EXPRESS
@@ -710,6 +719,25 @@ func _rail_level(lat: float, lon: float, route_id: String, variant := "") -> flo
         var distance := Vector2(position.x-anchor.x,position.z-anchor.z).length()
         return lerpf(base,anchor.y,1.0-smoothstep(108.0,490.0,distance))
     return base
+
+
+func _archer_elevation(point: Vector3, route: String, base: float) -> float:
+    var west := placements[by_id[CityScope.SUTPHIN_UPPER]].origin
+    var east := placements[by_id[CityScope.JAMAICA_UPPER]].origin
+    var axis := Vector2(east.x-west.x,east.z-west.z)
+    var run := axis.length()
+    if run<320.0: return base
+    var direction := axis/run
+    var offset := Vector2(point.x-west.x,point.z-west.z)
+    var along := offset.dot(direction)
+    var lateral := absf(offset.cross(direction))
+    var amount := smoothstep(-286.0,-102.0,along)*(1.0-smoothstep(run+102.0,run+286.0,along))
+    amount *= 1.0-smoothstep(29.0,62.0,lateral)
+    if amount<=.0: return base
+    var blend := smoothstep(108.0,run-108.0,along)
+    var top := lerpf(west.y,east.y,blend)
+    var rise := lerpf(CityScope.SUTPHIN_RISE,CityScope.JAMAICA_RISE,blend)
+    return lerpf(base,top if route=="E" else top-rise,amount)
 
 
 func _locate_stations() -> void:
@@ -757,7 +785,7 @@ func _locate_stations() -> void:
         var baseline := route_level(station["lat"],station["lon"],chosen_route)
         if citywide_mode and id == "Q01":
             baseline += RailCrossings.canal_bridge_offset(position)
-        if citywide_mode and id in [CityScope.SUTPHIN_UPPER,CityScope.SUTPHIN_LOWER]:
+        if citywide_mode and CityScope.is_archer_deck(id):
             var grade: float = terrain.ground_at(position.x,position.z)
             if is_finite(grade):
                 baseline = grade-9.0+float(station.get("rail_level_offset",0.0))
@@ -778,8 +806,8 @@ func _locate_stations() -> void:
             nearest.x = position.x
             nearest.z = position.z
         var frame := Transform3D(Basis(forward.cross(Vector3.UP),Vector3.UP,-forward),nearest)
-        if citywide_mode and id == CityScope.SUTPHIN_LOWER:
-            frame.basis = placements[by_id[CityScope.SUTPHIN_UPPER]].basis
+        if citywide_mode and id in [CityScope.SUTPHIN_LOWER,CityScope.JAMAICA_LOWER]:
+            frame.basis = placements[by_id[String(station.public_stop_id)]].basis
         if citywide_mode and id == CityScope.LEXINGTON_EXPRESS:
             frame.basis = placements[by_id[CityScope.LEXINGTON_LOCAL]].basis
         if _authored_entries.has(id):
@@ -840,6 +868,7 @@ func _put_widenings_in_cells() -> void:
             if citywide_mode else [track_mesh._family(route)]
         var id := String(station.id)
         if citywide_mode and (Brighton.four_tracks(id) or id=="D26"): families.append("Brighton")
+        if citywide_mode and Fourth.has_station(id): families.append("Fourth Avenue")
         var rule := [transform,families,is_island,half,baseline,id]
         for x in range(-1,2):
             for z in range(-1,2):
@@ -887,7 +916,14 @@ func _line_one_right(route: String, point: Vector3, fallback: Vector3) -> Vector
     return _authored_link.right_at(point,fallback)
 
 
-func _local_spacing(point: Vector3, family: String, route := "") -> float:
+func _local_spacing(point: Vector3, family: String, route := "", variant := "") -> float:
+    if citywide_mode and route in Fourth.ROUTES:
+        var fourth_rule := _nearest_rule(point,"Fourth Avenue",7.0,183.0,true)
+        var stop := String(fourth_rule[5]) if not fourth_rule.is_empty() else ""
+        var local: Vector3 = fourth_rule[1] if not fourth_rule.is_empty() else Vector3.INF
+        var half := float(fourth_rule[3]) if not fourth_rule.is_empty() else 0.0
+        var width := fourth.width(point,route,variant,stop,absf(local.z),half)
+        if is_finite(width): return width
     if citywide_mode and route=="Q":
         var brighton_rule := _nearest_rule(point,"Brighton",7.0,183.0,true)
         var stop := String(brighton_rule[5]) if not brighton_rule.is_empty() else ""
@@ -920,6 +956,8 @@ func _platform_axis(point: Vector3, family: String, route := "", heading := Vect
     var other_level := "415" if citywide_mode and route == "5" else ""
     if not citywide_mode: heading = Vector3.ZERO
     var rule := _nearest_rule(point,"Brighton",37.0,174.0,false,"",heading) if citywide_mode and route in ["B","Q"] else []
+    if rule.is_empty() and citywide_mode and route in Fourth.ROUTES:
+        rule = _nearest_rule(point,"Fourth Avenue",37.0,174.0,false,"",heading)
     if rule.is_empty(): rule = _nearest_rule(point,family,48.0 if family == "GS" else 37.0,174.0,false,other_level,heading)
     if rule.is_empty(): return point
     var transform: Transform3D = rule[0]
@@ -1399,11 +1437,13 @@ var _last_street_scan := Vector3.INF
 var _street_choices: Array[Dictionary] = []
 var _street_failed := {}
 var _street_index := {}
+var _street_aliases: Dictionary[String,String] = {}
+var _street_records: Dictionary[String,Dictionary] = {}
 var _street_timer := 0.0
 
-func _build_street_entrance(index: int, official_id := "") -> bool:
+func _build_street_entrance(index: int, official_id := "", held_mouth: Node3D = null) -> bool:
     _prepare_street_paving()
-    return StreetBuilder.build(self,index,official_id)
+    return StreetBuilder.build(self,index,official_id,held_mouth)
 
 
 func _sync_street_links() -> void:
@@ -1415,6 +1455,8 @@ func _sync_street_links() -> void:
             or ((index == current_index or at_chambers) and not is_instance_valid(active_passage))
         link.visible = enabled
         link.process_mode = Node.PROCESS_MODE_INHERIT if enabled else Node.PROCESS_MODE_DISABLED
+        if link is ContinuousEntrance:
+            link.set_interior_visible(enabled and not street_active and not fly_camera.current)
     for index: int in transfer_portals:
         var portal: Node3D = transfer_portals[index]
         var shared := not _is_archer_deck(index) and _street_links.has(index) and not _street_links[index] is AuthoredStreetLink
@@ -1422,7 +1464,7 @@ func _sync_street_links() -> void:
         portal.visible = not opened
         portal.process_mode = Node.PROCESS_MODE_DISABLED if opened else Node.PROCESS_MODE_INHERIT
     if is_instance_valid(_archer_exit_portal):
-        var upper: int = by_id[CityScope.SUTPHIN_UPPER]
+        var upper: int = _archer_exit_portal.get_parent().get_meta("flight_floor_station",-1)
         var hide_exit := upper in [_world_passage_from,_world_passage_to] or (current_index==upper and _street_links.has(upper))
         _archer_exit_portal.visible = not hide_exit
         _archer_exit_portal.process_mode = Node.PROCESS_MODE_DISABLED if hide_exit else Node.PROCESS_MODE_INHERIT
@@ -1442,20 +1484,50 @@ func _use_street_link(index: int) -> void:
 
 
 func _index_street_pins() -> void:
+    _street_aliases.clear()
+    _street_records.clear()
+    _street_index.clear()
     var owner := {}
     for i in stops.size():
         for entry in StreetBuilder.options(self,i):
-            if not entry.get("entry_allowed",true): continue
-            if not owner.has(entry.id) or str(stops[i].id) == str(entry.stop_id):
+            if not owner.has(entry.id) or str(stops[i].id)==str(entry.stop_id):
                 owner[entry.id] = [i,entry]
-    for pair: Array in owner.values():
-        var record := StreetBuilder.saved_position(pair[1].id)
-        if not record.is_empty():
-            pair[1].point = Vector3(record.position[0],record.position[1],record.position[2])
-        var p: Vector3 = pair[1].point
-        var cell := Vector2i(floori(p.x/96),floori(p.z/96))
+    var ordered := owner.values()
+    ordered.sort_custom(func(a: Array,b: Array) -> bool:
+        return _street_priority(a[1],b[1]))
+    var same_door := {}
+    for pair: Array in ordered:
+        var entry: Dictionary = pair[1]
+        var official := String(entry.id)
+        # One published doorway can be listed under two station complexes.
+        # Retaining one mouth does not create a connection between their platforms.
+        var key := "%.7f/%.7f/%s/%s/%s" % [entry.lat,entry.lon,entry.kind,
+            entry.entry_allowed,entry.exit_allowed]
+        if same_door.has(key):
+            _street_aliases[official] = same_door[key]
+            continue
+        same_door[key] = official
+        _street_records[official] = entry
+        if not entry.entry_allowed: continue
+        var point: Vector3 = entry.point
+        var cell := Vector2i(floori(point.x/96),floori(point.z/96))
         if not _street_index.has(cell): _street_index[cell] = []
         _street_index[cell].append(pair)
+
+
+func _street_priority(a: Dictionary,b: Dictionary) -> bool:
+    var a_source := _street_pin_rank(a)
+    var b_source := _street_pin_rank(b)
+    return a_source > b_source if a_source != b_source else String(a.id)<String(b.id)
+
+
+func _street_pin_rank(entry: Dictionary) -> int:
+    var id := String(entry.id)
+    var stop := String(entry.stop_id)
+    if stop in ["139","142"]: return 4
+    if not preload("res://scripts/manhattan/street_entrance_art.gd").style(entry).is_empty(): return 3
+    if not StreetBuilder.saved_position(id).is_empty(): return 2
+    return 1
 
 
 # A station has one active underground branch. Other nearby mouths have
@@ -1479,9 +1551,12 @@ func _activate_mouth(key: int) -> int:
 
 
 func _load_nearby_mouth(index: int, id: String) -> bool:
+    if _street_aliases.has(id): return false
+    for link: Node3D in _street_links.values():
+        if link.get_meta("official_id","")==id: return true
     var active := _street_links.get(index) as Node3D
     _street_links.erase(index)
-    var ok := _build_street_entrance(index,id)
+    var ok := _build_street_entrance(index,id,active)
     if active != null:
         if ok:
             _street_links[_spare_key] = _street_links[index]
@@ -1513,17 +1588,27 @@ func _stream_sidewalk(at: Vector3) -> void:
             changed = true
         else:
             seen[link.get_meta("official_id")] = true
+    var nearby: Array[Array] = []
+    var nearest := Vector3.INF
     for x in range(-1,2):
         for z in range(-1,2):
             for pair: Array in _street_index.get(cell+Vector2i(x,z),[]):
                 var entry: Dictionary = pair[1]
                 if seen.has(entry.id) or _street_failed.has(entry.id): continue
-                var p: Vector3 = entry.point
-                var distance := Vector2(p.x-at.x,p.z-at.z).length()
-                if distance > 55 or distance >= best: continue
-                selected = pair[0]
-                best = distance
-                pin = entry.id
+                var point: Vector3 = entry.point
+                var distance := Vector2(point.x-at.x,point.z-at.z).length()
+                if distance>55.0: continue
+                nearby.append(pair)
+                if distance<best:
+                    nearest = point
+                    best = distance
+    # Nearby openings are tried in the same order from either approach.
+    var cluster := nearby.filter(func(pair: Array) -> bool:
+        return (pair[1].point as Vector3).distance_squared_to(nearest)<169.0)
+    if not cluster.is_empty():
+        cluster.sort_custom(func(a: Array,b: Array) -> bool: return _street_priority(a[1],b[1]))
+        selected = cluster[0][0]
+        pin = cluster[0][1].id
     if selected >= 0:
         if _load_nearby_mouth(selected,pin):
             changed = true
@@ -1536,18 +1621,7 @@ func _stream_sidewalk(at: Vector3) -> void:
 
 
 func _map_entries() -> Array:
-    var entries := []
-    for entry: Dictionary in evidence.entries:
-        var record := StreetBuilder.saved_position(entry.id)
-        if record.get("offset_m",0.0) < .01:
-            entries.append(entry)
-            continue
-        var mapped := entry.duplicate()
-        mapped.lat = CAPE.x-float(record.position[2])/111047.0
-        mapped.lon = CAPE.y+float(record.position[0])/(111320.0*cos(deg_to_rad(CAPE.x)))
-        mapped["offset_m"] = record.offset_m
-        entries.append(mapped)
-    return entries
+    return evidence.entries.duplicate()
 
 
 func _choose_street_path(entry: Dictionary) -> void:
@@ -1613,9 +1687,8 @@ func _publish_street_entrances() -> void:
     var eye := fly_camera.global_position if fly_camera.current else body.global_position
     holes.sort_custom(func(a: Array,b: Array) -> bool: return eye.distance_squared_to(a[0]) < eye.distance_squared_to(b[0]))
     terrain.set_street_holes(holes)
-    var archive := StreetBuilder.saved_pins()
-    for pin: String in archive:
-        if StreetBuilder.is_surface_pin(pin) and not _street_failed.has(pin) and pin not in ids:
+    for pin: String in _street_records:
+        if not _street_failed.has(pin) and pin not in ids and not StreetBuilder.saved_position(pin).is_empty():
             ids.append(pin)
     borough_map.set_walkable_entrance_ids(ids)
 
@@ -1809,7 +1882,7 @@ func _walk_surface(delta: float, wish: Vector2, jumping: bool, sprinting := fals
     if citywide_mode and not jumping:
         for index in _street_links:
             var entry: Node3D = _street_links[index]
-            if entry.entered_from_street(at,at+movement):
+            if entry.visible and entry.entered_from_street(at,at+movement):
                 _enter_city_entrance(_activate_mouth(index))
                 return
     var ground: float = _city_street_height(at,target) if citywide_mode else terrain.ground_at(target.x,target.y)
@@ -1831,6 +1904,7 @@ func _walk_surface(delta: float, wish: Vector2, jumping: bool, sprinting := fals
 
 func _city_street_height(feet: Vector3, at: Vector2) -> float:
     for entry: Node3D in _street_links.values():
+        if not entry.visible: continue
         var pin: Vector3 = entry.street_position()
         var outward: Vector3 = entry.street_out()
         var axis := Vector3.UP.cross(outward)
@@ -1901,8 +1975,9 @@ func _build_station_model(index: int, parent: Node3D) -> Node3D:
     if citywide_mode:
         finish["city_walk"] = true
         finish["connector_open"] = neighbors.has(index) or not StreetBuilder.options(self,index).is_empty()
-        if id in [CityScope.SUTPHIN_UPPER,CityScope.SUTPHIN_LOWER]:
-            finish["archer_deck"] = 1 if id==CityScope.SUTPHIN_UPPER else -1
+        if CityScope.is_archer_deck(id):
+            finish["archer_deck"] = -1 if station.has("public_stop_id") else 1
+            finish["jamaica_mezzanine"] = id in [CityScope.JAMAICA_UPPER,CityScope.JAMAICA_LOWER]
             finish["city_walk"] = false
     if authored: finish["linked_street_art"] = _authored_entries.has(id)
     model.build(station,finish)
@@ -1924,6 +1999,10 @@ static func _transfer_key_pair(a: String, b: String) -> String:
 
 static func _world_transfer_recipe(a: String, b: String, recipe: Dictionary) -> Dictionary:
     var profile := recipe.duplicate()
+    if _transfer_key_pair(a,b) == "G05|G05-JZ":
+        profile["source"] = CityScope.JAMAICA_TRANSFER_SOURCE
+        profile["title"] = "Jamaica Center · 153 St mezzanine"
+        profile["jamaica_mezzanine"] = true
     if _transfer_key_pair(a,b) == "G06|G06-JZ":
         profile["alignment"] = "documented_order"
         profile["source"] = CityScope.SUTPHIN_TRANSFER_SOURCE
@@ -1963,6 +2042,9 @@ func _plan_world_transfers(roster: Array[int]) -> void:
             var path: PackedVector3Array
             if transfer_layouts.get(Vector2i(index,target)) == "shared_platform":
                 path = PackedVector3Array([_landing(origin),_landing(destination)])
+            elif recipe.get("jamaica_mezzanine",false):
+                path = planner.plan_jamaica_mezzanine(origin.global_transform,origin.to_global(origin.archer_transfer_landing()),
+                    destination.to_global(destination.archer_transfer_landing()),rail_blocked)
             elif _is_archer_deck(index) and _is_archer_deck(target):
                 path = planner.plan_archer_flight(origin.to_global(origin.archer_transfer_landing()),
                     destination.to_global(destination.archer_transfer_landing()),a_id,b_id,recipe,rail_blocked)
@@ -2012,6 +2094,12 @@ func _finish(station: Dictionary) -> Dictionary:
         result["brighton_tracks"] = true
         result["platform_shift"] = Brighton.platform_shift(id)
         result["form"] = "dual" if id in Brighton.EXPRESS_STOPS else "side"
+    if citywide_mode and Fourth.has_station(id):
+        result["fourth_tracks"] = true
+        result["platform_shift"] = Fourth.deck_shift(id)
+        result["through_offset"] = Fourth.INNER_OFFSET+Fourth.deck_shift(id)
+        result["form"] = "dual" if id in Fourth.EXPRESS_STOPS else "side"
+        result["tracks"] = 4
     return result
 
 func _attach_station_evidence(model: Node3D, station: Dictionary) -> void:
@@ -2046,7 +2134,7 @@ func available_transfers(index: int) -> Array[int]:
     return results
 
 func _is_archer_deck(index: int) -> bool:
-    return citywide_mode and index>=0 and stops[index].id in [CityScope.SUTPHIN_UPPER,CityScope.SUTPHIN_LOWER]
+    return citywide_mode and index>=0 and CityScope.is_archer_deck(String(stops[index].id))
 
 
 func _make_transfer_portal(index: int) -> void:
@@ -2067,9 +2155,9 @@ func _make_transfer_portal(index: int) -> void:
     if compact or (citywide_mode and stops[index].id == "142"): portal.rotation.y = PI*.5
     var sign := "Exit" if routes.is_empty() else ("Same platform" if shares_deck else "Transfer")
     if _is_archer_deck(index):
-        var is_upper: bool = stops[index].id == CityScope.SUTPHIN_UPPER
+        var is_upper: bool = not stops[index].has("public_stop_id")
         portal.position = model.archer_transfer_landing()
-        portal.rotation.y = PI*.5 if is_upper else -PI*.5
+        portal.rotation.y = (PI*.5 if is_upper else -PI*.5)*model.archer_z_sign()
         sign = "Lower level" if is_upper else "Upper level"
         if is_upper:
             _archer_exit_portal = TransferPortal.new()
@@ -2093,7 +2181,7 @@ static func _crossed_portal(a: Vector3, b: Vector3, point: Vector3, forward: Vec
 
 func _walk_station_portal(a: Vector3, b: Vector3) -> bool:
     if controls_blocked() or not transfer_portals.has(current_index): return false
-    if citywide_mode and stops[current_index].id == CityScope.SUTPHIN_UPPER and is_instance_valid(_archer_exit_portal):
+    if _is_archer_deck(current_index) and not stops[current_index].has("public_stop_id") and is_instance_valid(_archer_exit_portal):
         var exit := _archer_exit_portal
         if exit.visible and _crossed_portal(a,b,exit.trigger_point(),exit.approach_direction(),exit.trigger_half_width()):
             _open_transfer_choices([])
@@ -2295,7 +2383,8 @@ func _open_transfer_choices(destinations: Array[int]) -> void:
     _street_choices.clear()
     if citywide_mode and not AuthoredLineOne.supports(stops[current_index].id):
         for entry in StreetBuilder.options(self,current_index):
-            if entry.get("exit_allowed",true) and not _street_failed.has(entry.id): _street_choices.append(entry)
+            if entry.get("exit_allowed",true) and not _street_failed.has(entry.id):
+                _street_choices.append(entry)
     if destinations.is_empty() and _street_choices.is_empty(): return
     transfer_targets = destinations
     prior_mouse = Input.mouse_mode

@@ -16,8 +16,8 @@ func _run() -> void:
     var deadline := Time.get_ticks_msec() + 45000
     while not city.get("network_built") and Time.get_ticks_msec() < deadline:
         await process_frame
-    if not city.get("network_built") or city.get("stops").size() != 498:
-        push_error("Main city did not load 498 decks for 496 public stations")
+    if not city.get("network_built") or city.get("stops").size() != 499:
+        push_error("Main city did not load 499 decks for 496 public stations")
         quit(1)
         return
     var event := InputEventKey.new()

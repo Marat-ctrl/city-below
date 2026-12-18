@@ -119,7 +119,7 @@ static func direct_walk_entries(station: Dictionary, entries: Array, project: Ca
     var walks: Array[Dictionary] = []
     var anchors := {}
     for option: Dictionary in candidates:
-        var anchor := "%.6f/%.6f" % [float(option["lat"]),float(option["lon"])]
+        var anchor := "%.7f/%.7f/%s" % [float(option["lat"]),float(option["lon"]),option["kind"]]
         if anchors.has(anchor): continue
         anchors[anchor] = true
         walks.append(option)

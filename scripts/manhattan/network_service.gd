@@ -46,6 +46,7 @@ const TERMINAL_STOPS := {
 
 class Corridor:
     var route: String
+    var variant: String
     var color: String
     var family: String
     var index: int
@@ -112,6 +113,7 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
         for index: int in paths.size():
             var corridor := Corridor.new()
             corridor.route = route
+            corridor.variant = Rails.path_variant(line,index)
             corridor.color = String(line.get("color","808183")).trim_prefix("#")
             corridor.family = sampler._family(route)
             corridor.index = index
@@ -703,7 +705,7 @@ func _mark_distances(corridor: Corridor, allows_span: Callable) -> void:
             corridor.track_rights[i] = _guide_right.call(corridor.route,corridor.points[i],corridor.track_rights[i])
     corridor.track_widths.resize(corridor.points.size())
     for i in corridor.points.size():
-        corridor.track_widths[i] = Rails.width_at(_spacing_at,corridor.points[i],corridor.family,corridor.route)
+        corridor.track_widths[i] = Rails.width_at(_spacing_at,corridor.points[i],corridor.family,corridor.route,corridor.variant)
 
 
 func _trim_tail(corridor: Corridor, until: float, allows_span: Callable) -> void:

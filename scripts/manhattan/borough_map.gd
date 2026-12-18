@@ -781,6 +781,8 @@ class MapSurface extends Control:
 	func entrance_caption(dot: EntranceDot, compact := false) -> String:
 		var kind := entrance_kind(dot.kind)
 		var title := dot.name + " · " + kind if not compact and not dot.name.is_empty() else kind
+		if dot.row.get("not_modeled",false):
+			title += " · не смоделирован"
 		if dot.row.get("entry_allowed",true) == false:
 			title += " · только выход"
 		elif dot.row.get("exit_allowed",true) == false:
@@ -935,7 +937,9 @@ class MapSurface extends Control:
 						continue
 					for dot: EntranceDot in _entrance_cells[bin]:
 						var distance := screen.distance_to(project(dot.point))
-						if distance < exit_distance:
+						var same_point := exit_pick!=null and dot.point.distance_squared_to(exit_pick.point)<.00000001
+						var prefer_modeled: bool = same_point and exit_pick.row.get("not_modeled",false) and not dot.row.get("not_modeled",false)
+						if distance < exit_distance or prefer_modeled:
 							exit_pick = dot
 							exit_distance = distance
 			if exit_pick != null:
@@ -1145,14 +1149,19 @@ class MapSurface extends Control:
 				draw_circle(screen, 6.0 * ui_scale, Color.WHITE, false, 1.3, true)
 			draw_circle(screen, 3.1 * ui_scale, FRAME, true, -1.0, true)
 			draw_circle(screen, 1.8 * ui_scale, STATION, true, -1.0, true)
-		for dot in visible_entrances():
+		var dots := visible_entrances()
+		dots.sort_custom(func(a: EntranceDot,b: EntranceDot) -> bool:
+			return bool(a.row.get("not_modeled",false)) and not bool(b.row.get("not_modeled",false)))
+		for dot in dots:
 			var at := project(dot.point)
-			if dot in _nearby:
+			var reference := bool(dot.row.get("not_modeled",false))
+			if dot in _nearby and not reference:
 				draw_circle(at, 4.5 * ui_scale, ENTRANCE, false, 1.15, true)
 			var extent := (3.2 if _scale() > 200.0 * ui_scale else 2.1) * ui_scale
 			if selected_entrance == dot:
 				draw_circle(at, 8.0 * ui_scale, Color.WHITE, false, 1.45, true)
-			draw_circle(at, extent, ENTRANCE if dot.accessible else Color(ENTRANCE, 0.78), true, -1.0, true)
+			var color := MUTED if reference else ENTRANCE if dot.accessible else Color(ENTRANCE,.78)
+			draw_circle(at,extent,color,true,-1.0,true)
 		var font := ThemeDB.get_fallback_font()
 		if show_entrances and not entrances.is_empty():
 			var help := entrance_title + (": открой список или приблизь карту" if _scale() < MIN_ENTRANCE_SCALE * ui_scale else "")
@@ -1260,6 +1269,7 @@ var _shorelines: Array[ShoreRing] = []
 var _entrance_dock: PanelContainer
 var _entrance_list_toggle: Button
 var _entrance_filter: CheckButton
+var _entrance_references: CheckButton
 var _entrance_search: LineEdit
 var _entrance_list: ItemList
 var _entrance_count: Label
@@ -1269,6 +1279,7 @@ var _entrance_focus_button: Button
 var _selected_entrance: EntranceDot
 var _entrance_travel: Callable
 var _wayfinding_only := false
+var _show_reference_entrances := false
 var _walkable_entrance_ids: Dictionary[String,bool] = {}
 var _heading: Callable
 var _ui_scale := 1.0
@@ -1303,6 +1314,7 @@ func set_wayfinding_only(enabled: bool) -> void:
 	_wayfinding_only = enabled
 	if is_instance_valid(_entrance_travel_button):
 		_entrance_travel_button.visible = not enabled
+		_entrance_references.visible = enabled
 		_load_evidence()
 
 
@@ -1339,7 +1351,7 @@ func set_walkable_entrance_ids(ids: Array) -> void:
 
 
 func _entrance_title() -> String:
-	return "Игровые входы" if _wayfinding_only else "Входы MTA"
+	return "Игровые входы" if _wayfinding_only and not _show_reference_entrances else "Входы MTA"
 
 
 func set_street_archive(path: String) -> void:
@@ -1669,13 +1681,20 @@ func _load_evidence() -> void:
 	var retained_id := str(_selected_entrance.row.get("id", "")) if _selected_entrance != null else ""
 	var displayed := _entrances
 	if _wayfinding_only:
-		displayed = _entrances.filter(func(row: Variant) -> bool:
-			return row is Dictionary and _walkable_entrance_ids.has(str(row.get("id", "")))
-		)
+		displayed = []
+		for row: Variant in _entrances:
+			if not row is Dictionary: continue
+			var playable := _walkable_entrance_ids.has(String(row.get("id","")))
+			if playable:
+				displayed.append(row)
+			elif _show_reference_entrances:
+				var reference: Dictionary = row.duplicate()
+				reference["not_modeled"] = true
+				displayed.append(reference)
 	_surface.entrance_title = _entrance_title()
 	_surface.load_entrances(displayed)
 	_entrance_toggle.visible = not _surface.entrances.is_empty()
-	_entrance_toggle.tooltip_text = "Показать только входы, доступные пешком в игре" if _wayfinding_only else "Показать официальные точки входов при приближении карты"
+	_entrance_toggle.tooltip_text = "Игровые входы отмечены цветом, справочные точки MTA серым" if _wayfinding_only else "Показать официальные точки входов при приближении карты"
 	_entrance_list_toggle.visible = _wayfinding_only or _entrance_toggle.visible
 	_entrance_list_toggle.text = "%s · %d" % [_entrance_title(), _surface.entrances.size()]
 	_selected_entrance = null
@@ -1685,7 +1704,7 @@ func _load_evidence() -> void:
 				_selected_entrance = dot
 				_surface.selected_entrance = dot
 				break
-		if _selected_entrance == null and _wayfinding_only:
+		if _wayfinding_only and (_selected_entrance == null or _selected_entrance.row.get("not_modeled",false)):
 			_minimap.chart.set_goal(Vector2.INF)
 	_filter_entrance_list(true)
 	_update_evidence_card()
@@ -1722,6 +1741,12 @@ func _build_entrance_dock(body: HBoxContainer) -> void:
 	_set_font(_entrance_filter, 14)
 	_entrance_filter.toggled.connect(func(_only_station: bool): _filter_entrance_list())
 	stack.add_child(_entrance_filter)
+	_entrance_references = CheckButton.new()
+	_entrance_references.text = "Несмоделированные точки MTA"
+	_entrance_references.visible = _wayfinding_only
+	_set_font(_entrance_references,14)
+	_entrance_references.toggled.connect(_show_mta_reference_entrances)
+	stack.add_child(_entrance_references)
 	_entrance_list = ItemList.new()
 	_entrance_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_set_font(_entrance_list, 14)
@@ -1742,6 +1767,11 @@ func _build_entrance_dock(body: HBoxContainer) -> void:
 	_entrance_travel_button.visible = not _wayfinding_only
 	_entrance_dock.hide()
 	_place_minimap()
+
+func _show_mta_reference_entrances(visible: bool) -> void:
+	_show_reference_entrances = visible
+	_load_evidence()
+
 
 func _toggle_entrance_dock() -> void:
 	_entrance_dock.visible = not _entrance_dock.visible
@@ -1791,6 +1821,8 @@ MTA · %s" %
 func _entrance_list_select(index: int) -> void:
 	_selected_entrance = _entrance_list.get_item_metadata(index) as EntranceDot
 	_surface.selected_entrance = _selected_entrance
+	if _wayfinding_only and _selected_entrance.row.get("not_modeled",false):
+		_minimap.chart.set_goal(Vector2.INF)
 	_surface.queue_redraw()
 	_update_entrance_details()
 
@@ -1803,14 +1835,17 @@ func _entrance_list_click(index: int, _at: Vector2, mouse_button: int) -> void:
 		_entrance_list_use(index)
 
 func _map_entrance_picked(dot: EntranceDot) -> void:
-	if _wayfinding_only and not _walkable_entrance_ids.has(str(dot.row.get("id", ""))): return
 	_selected_entrance = dot
 	if _wayfinding_only:
 		_entrance_dock.show()
 		_entrance_filter.set_pressed_no_signal(false)
 		_entrance_search.text = ""
 		_filter_entrance_list(true)
-		_use_entrance(dot)
+		if dot.row.get("not_modeled",false):
+			_minimap.chart.set_goal(Vector2.INF)
+			_update_entrance_details()
+		else:
+			_use_entrance(dot)
 		return
 	if not _entrance_travel.is_valid():
 		_update_entrance_details()
@@ -1823,7 +1858,7 @@ func _map_entrance_picked(dot: EntranceDot) -> void:
 	_use_entrance(dot)
 
 func _update_entrance_details() -> void:
-	_entrance_focus_button.disabled = _selected_entrance == null
+	_entrance_focus_button.disabled = _selected_entrance == null or _selected_entrance.row.get("not_modeled",false)
 	_entrance_travel_button.disabled = _selected_entrance == null or not _entrance_travel.is_valid()
 	if _selected_entrance == null:
 		_entrance_description.tooltip_text = ""
@@ -1839,8 +1874,6 @@ func _update_entrance_details() -> void:
 	if _wayfinding_only and _surface.position_dot.show_player:
 		var metres := dot.point.distance_to(_surface.position_dot.map_position)*1000.0
 		_entrance_description.text += "\n%d м по прямой" % roundi(metres)
-	if dot.row.has("offset_m"):
-		_entrance_description.text += "\nВ игре на %.1f м от точки MTA" % float(dot.row.offset_m)
 	_entrance_description.tooltip_text = "Запись MTA · " + str(dot.row.get("id", ""))
 	if is_finite(dot.ground): _entrance_description.tooltip_text += "\nРельеф %.1f м NAVD88" % dot.ground
 
