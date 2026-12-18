@@ -57,27 +57,40 @@ func _ferry_plaza() -> void:
         _box(south,item[0]-Vector3.UP*1.22,Vector3(.1,2.36,.1),Color("#344148"))
 
 func _street_elevator() -> void:
-    # MTA surface anchor only. Behind these doors the elevator is not simulated.
     var at := south.to_local(Vector3(55.8,PLAZA_Y,26.9))
     var tower := StaticBody3D.new()
+    tower.name = "StreetLiftCabin"
     south.add_child(tower)
     tower.position = at
-    var shape := BoxShape3D.new()
-    shape.size = Vector3(2.55,3.1,2.24)
-    var collider := CollisionShape3D.new()
-    collider.shape = shape
-    collider.position.y = 1.55
-    tower.add_child(collider)
-    _box(tower,Vector3(0,.10,0),Vector3(2.67,.20,2.37),Color("#807f77"))
-    _box(tower,Vector3(0,3.04,0),Vector3(2.72,.18,2.46),Color("#babdbb"))
+    _lift_shell(tower,Vector3(0,.026,0),Vector3(2.66,.08,2.38),Color("#807f77"))
+    _lift_shell(tower,Vector3(0,2.94,0),Vector3(2.72,.18,2.46),Color("#babdbb"))
     for side in [-1,1]:
         var x: float = side*1.245
         for z in [-1.075,1.075]:
             _box(tower,Vector3(x,1.56,z),Vector3(.09,2.95,.09),Color("#6d7475"))
-        _box(tower,Vector3(x,1.49,0),Vector3(.041,2.79,2.15),Color("#5c7881"))
-        _box(tower,Vector3(side*.365,1.20,1.12),Vector3(.70,2.2,.085),Color("#a7acac"))
-    _box(tower,Vector3(0,1.55,-1.10),Vector3(2.48,2.87,.055),Color("#5c7881"))
+        _lift_shell(tower,Vector3(x,1.49,0),Vector3(.047,2.79,2.15),Color("#5c7881"))
+        _lift_shell(tower,Vector3(side*.958,1.18,1.07),Vector3(.58,2.22,.13),Color("#70878c"))
+        var leaf := _box(tower,Vector3(side*.323,1.10,1.049),
+            Vector3(.641,2.11,.055),Color("#a3adad"))
+        leaf.name = "GEO-InteractiveDoor__lift_plaza__%s" % ("SL" if side < 0 else "SR")
+    _lift_shell(tower,Vector3(0,1.55,-1.10),Vector3(2.48,2.87,.055),Color("#5c7881"))
+    _lift_shell(tower,Vector3(0,2.50,1.09),Vector3(2.48,.70,.095),Color("#5c7881"))
+    _box(tower,Vector3(0,2.74,0),Vector3(1.43,.04,.45),Color("#eceade"))
+    var lamp := OmniLight3D.new()
+    lamp.position = Vector3(0,2.55,0)
+    lamp.omni_range = 2.8
+    lamp.light_energy = 0.5
+    tower.add_child(lamp)
     _board(tower,Vector3(0,2.65,1.17),"Elevator","South Ferry   1",0,2.05)
+
+func _lift_shell(parent: StaticBody3D, at: Vector3, size: Vector3, color: Color) -> void:
+    _box(parent,at,size,color)
+    var collider := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = size
+    collider.shape = shape
+    collider.position = at
+    parent.add_child(collider)
 
 func _apply_street_plan(station: Node3D) -> void:
     for node in station.get_node("Model").find_children("GEO-Plaza*", "MeshInstance3D", true, false):
@@ -109,7 +122,7 @@ func _board(parent: Node3D, at: Vector3, main: String, detail: String, yaw: floa
         text.rotation_degrees.y = 180.0 if side < 0 else 0.0
         post.add_child(text)
 
-func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
+func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
     var slab := BoxMesh.new()
     slab.size = size
     var material := StandardMaterial3D.new()
@@ -121,3 +134,4 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
     mesh.position = at
     mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     parent.add_child(mesh)
+    return mesh

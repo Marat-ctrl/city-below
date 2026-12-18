@@ -1,5 +1,7 @@
 """Waist-high subway turnstile and staffed booth meshes, in station-local metres."""
 
+import service_rooms
+
 
 def _case(b, mat, x, s, z, width, length, low, high, corner):
     """Bevel the four vertical corners without stacking intersecting boxes."""
@@ -62,14 +64,14 @@ def turnstile(b, x, s, z, d, arms=True):
 
 def booth(b, x, s, z, d, poster):
     """Add a stainless-steel service booth and its public-facing notice."""
-    _case(b, "plinth", x, s, z, 1.26, 1.91, 0, .101, .024)
-    _case(b, "silver", x, s, z, 1.237, 1.884, .088, 1.016, .026)
+    b.box("plinth", x, s, z + .012, 1.252, 1.85, .024)
+    b.box("silver", x, s - .920 * d, z + .520, 1.22, .075, .999)
+    b.box("steel", x, s - .920 * d, z + 1.002, 1.23, .070, .073)
 
     for side in (-1, 1):
         px = x + side * .595
-        py = s + side * .920
+        b.box("silver", px, s, z + .520, .069, 1.84, .999)
         b.box("steel", px, s, z + 1.010, .066, 1.924, .075)
-        b.box("steel", x, py, z + 1.002, 1.23, .070, .073)
         for hand in (-1, 1):
             b.box("nickel", px, s + hand * .909, z + 1.625, .060, .065, 1.211)
         for dy in (-.466, 0, .466):
@@ -97,17 +99,14 @@ def booth(b, x, s, z, d, poster):
         b.box("blackgreen", x + .324, s - .933 * d, z + 1.595, .330, .025, .468)
         b.rect(poster, x + .324, s - .949 * d, z + 1.595, .295, .431, looking)
 
-    b.rect("canopy", x, back, z + 1.616, 1.168, 1.150, "N" if d > 0 else "S")
-    for dx in (-.314, .314):
-        b.box("nickel", x + dx, back, z + 1.620, .049, .053, 1.204)
-    b.rod("steel", (x + .234, s + .954 * d, z + 1.061),
-          (x + .234, s + .954 * d, z + 1.212), .017, 8)
-    for h in (1.068, 1.203):
-        b.box("steel", x + .234, s + .938 * d, z + h, .042, .063, .043)
+    width, height = .80, 2.06
+    for side in (-1, 1):
+        b.box("nickel", x + side * .502, back, z + 1.098, .204, .072, 2.196)
+    b.box("nickel", x, back, z + 2.133, 1.21, .075, .142)
 
     # The equipment is visible through the tinted panes.
     b.box("blackgreen", x, s - .662 * d, z + 1.109, 1.107, .445, .068)
-    b.box("nickel", x + .377, s + .492 * d, z + 1.199, .321, .340, .386)
+    b.box("nickel", x + .377, s - .388 * d, z + 1.199, .321, .298, .386)
     b.box("black", x + .133, s - .561 * d, z + 1.356, .354, .090, .257)
     b.box("teal", x + .133, s - .509 * d, z + 1.356, .310, .020, .201)
     b.box("iron", x + .133, s - .546 * d, z + 1.193, .081, .075, .119)
@@ -116,3 +115,7 @@ def booth(b, x, s, z, d, poster):
     _case(b, "steel", x, s, z, 1.317, 1.996, 2.426, 2.480, .038)
     for ax in (-.368, .368):
         b.box("lamp", x + ax, s, z + 2.198, .049, 1.503, .030)
+
+    section = "North" if s > 20 else "South" if s < -20 else "Middle"
+    service_rooms.leaf(b, f"SF_Booth_{section}", (x - width / 2, back, z),
+                       0, -d, width, height, window=True)

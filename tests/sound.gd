@@ -29,6 +29,7 @@ func _test() -> void:
     var mute := InputEventKey.new()
     mute.pressed = true
     mute.physical_keycode = KEY_M
+    mute.shift_pressed = true
     root.push_input(mute)
     check(float(AudioServer.is_bus_mute(bus)),1,"M mutes")
     slider.value = 64

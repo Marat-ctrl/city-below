@@ -8,6 +8,8 @@ var train: Train
 var muted := false
 var location := ""
 var on_foot := ""
+var door_action := ""
+var route_walk := false
 var _state := ""
 var _font: Font
 var _panel := StyleBoxFlat.new()
@@ -23,7 +25,7 @@ func _ready() -> void:
     _keycap.set_corner_radius_all(4)
 
 func _process(_delta: float) -> void:
-    var next := str(location, on_foot, muted, Input.mouse_mode, train.speed == 0, train.active, train.direction, train.view, train.focus_car,
+    var next := str(location, on_foot, door_action, route_walk, muted, Input.mouse_mode, train.speed == 0, train.active, train.direction, train.view, train.focus_car,
         roundi(train.remaining()), roundi(train.speed*3.6), train.doors_open,
         train.door_amount == 0, train.door_amount == 1, train.at_station())
     if next != _state:
@@ -52,7 +54,7 @@ func _draw() -> void:
     if not driving and not location.is_empty():
         title = location
         detail = on_foot
-    var width := 314 if driving else 237
+    var width: float = 314.0 if driving else maxf(237, 93 + _width(title)*1.5 + 15)
     draw_style_box(_panel, Rect2(20, 20, width, 72))
     draw_circle(Vector2(56, 56), 22, Color("e5322d"), true, -1, true)
     _text(Vector2(47.5, 66), "1", 27)
@@ -62,7 +64,7 @@ func _draw() -> void:
         draw_line(Vector2(247, 34), Vector2(247, 78), Color(1,1,1,0.23))
         draw_string(_font, Vector2(251,56), str(roundi(train.speed*3.6)), HORIZONTAL_ALIGNMENT_CENTER, 77, 25)
         _text(Vector2(273, 75), "км/ч", 13, LIGHT)
-    var keys := [["T", "За пульт R62A"]]
+    var keys: Array = [] if route_walk else [["T", "За пульт R62A"]]
     if driving:
         keys = [["W", "Тяга"], ["S", "Тормоз"]]
         if train.remaining() == 0:
@@ -75,12 +77,16 @@ func _draw() -> void:
         keys.append(["Tab", "Вагон"])
         if docked:
             keys.append(["T", "На платформу"])
-    elif not docked:
+    elif not docked and not route_walk:
         keys = [["T", "Продолжить поездку"]]
     if not driving:
+        if not door_action.is_empty():
+            keys.append(["E", door_action])
         keys.append(["WASD", "Идти"])
+        keys.append(["F3", "Манхэттен"])
+        keys.append(["M", "Карта"])
     if muted:
-        keys.append(["M","Включить звук"])
+        keys.append(["⇧M","Включить звук"])
     elif Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
         keys.append(["Esc","Громкость"])
     var length := 12.0

@@ -1,0 +1,632 @@
+{
+  "profiles": {
+    "112|A09": {
+      "alignment": "documented_order",
+      "detail": "A/C → пересадочный вестибюль → глубокий лифт → пассажирский мостик над платформами 1. У каждого из четырёх лифтов паспортный перепад 78 ft 6¼ in (23,93 м); это не глубина станции.",
+      "features": [
+        "paid_passage",
+        "elevator",
+        "overpass",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: EL111–EL114, EL139–EL141",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=605",
+      "title": "168 St · 1 ↔ A/C"
+    },
+    "125|A24": {
+      "alignment": "documented_order",
+      "detail": "Платформы 1 выше IND. С uptown 1 есть лифт прямо на остров uptown A/B/C/D; для downtown связь идёт через общий вестибюль. Средний остров IND не использовать как посадочную платформу.",
+      "features": [
+        "paid_passage",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: EL277–EL279, EL622; уровни — NYTM",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=614",
+      "title": "Columbus Circle · 1 ↔ A/B/C/D"
+    },
+    "127|725": {
+      "alignment": "documented_order",
+      "detail": "Платформы 1/2/3 → пересадочный вестибюль → глубокий остров 7. У двух документированных эскалаторов между верхним вестибюлем и 7 перепад 37 ft (11,28 м); это не общий перепад от 1/2/3.",
+      "features": [
+        "paid_passage",
+        "intermediate_mezzanine",
+        "escalator",
+        "stairs"
+      ],
+      "label": "MTA: ES216–ES218; схема NYC/MTA",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=611",
+      "title": "Times Sq · 1/2/3 ↔ 7"
+    },
+    "127|902": {
+      "alignment": "public_reference",
+      "detail": "Переход внутри комплекса к отдельной платформе шаттла. Схема не даёт современного маршрута по каждому лестничному маршу и не подтверждает прямой ход до Grand Central.",
+      "features": [
+        "paid_passage"
+      ],
+      "label": "MTA: 42 St Shuttle и пересадки",
+      "source": "https://www.mta.info/document/9531#page=1",
+      "title": "Times Sq · 1/2/3 ↔ S"
+    },
+    "127|A27": {
+      "alignment": "documented_order",
+      "detail": "Из зоны Seventh Avenue идти на запад по существующему проходу нижнего вестибюля к Eighth Avenue и платформам A/C/E. Вход в автобусный терминал не часть оплаченного метро. На схеме использовать только существующий проход, не проектные лестницы.",
+      "features": [
+        "paid_passage",
+        "intermediate_mezzanine"
+      ],
+      "label": "NYC / NYCT: существующий проход, рис. 7",
+      "source": "https://www.nyc.gov/assets/manhattancb4/downloads/pdf/no-7-subway-secaucus-extension-april2013.pdf#page=33",
+      "title": "Times Sq · 1/2/3 ↔ Port Authority A/C/E"
+    },
+    "127|R16": {
+      "alignment": "public_reference",
+      "detail": "Две группы платформ с пересадкой через общий комплекс. Паспорт подтверждает лифт между вестибюлем и островом uptown N/Q/R/W, но не задаёт конкретную лестницу от каждой платформы 1/2/3.",
+      "features": [
+        "paid_passage",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: EL230, общий вестибюль",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=611",
+      "title": "Times Sq · 1/2/3 ↔ N/Q/R/W"
+    },
+    "132|D19": {
+      "alignment": "documented_order",
+      "detail": "Платформы Seventh Avenue → собственный вестибюль → оплаченный проход на восток к Sixth Avenue → спуск на F/M. У линий отдельные лифты из своих уровней.",
+      "features": [
+        "paid_passage",
+        "stairs",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "NYC Planning: проход 7 Av → 6 Av; MTA EL613–EL617",
+      "source": "https://www.nyc.gov/assets/planning/download/pdf/plans/west-chelsea/wc_chap17_transitpeds_feis.pdf#page=7",
+      "title": "14 St · 1/2/3 ↔ Sixth Avenue F/M"
+    },
+    "132|L02": {
+      "alignment": "documented_order",
+      "detail": "От платформ 1/2/3 через их вестибюль и оплаченный проход на Sixth Avenue, затем с нижнего вестибюля на остров L. У L два лифта между нижним вестибюлем и платформой.",
+      "features": [
+        "paid_passage",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: EL609/610 и EL615–EL617",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=601",
+      "title": "14 St / 6 Av · 1/2/3 ↔ L"
+    },
+    "142|R27": {
+      "alignment": "documented_order",
+      "detail": "С платформы 1 по эскалатору в общий верхний оплаченный вестибюль (8,03 м). Далее внутри оплаты на нижний вестибюль Whitehall (эскалатор ES311, 22 ft = 6,71 м), затем к R/W. Паром находится за турникетом, на площади.",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: ES371/372 и ES311/351",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=635",
+      "title": "South Ferry / Whitehall · 1 ↔ R/W"
+    },
+    "228|A36": {
+      "alignment": "public_reference",
+      "detail": "Остров 2/3 под Park Place подключён к оплаченным платформам A/C в комплексе Chambers/WTC. Точная последовательность коротких лестниц не подтверждена; это не Chambers St линии 1.",
+      "features": [
+        "paid_passage"
+      ],
+      "label": "NY Transit Museum и карта MTA",
+      "source": "https://www.nytransitmuseum.org/wp-content/uploads/2026/03/DEEP-DIVE-REVISED-IND-100-years-3-22-26.pdf#page=3",
+      "title": "Park Place / Chambers St · 2/3 ↔ A/C"
+    },
+    "228|E01": {
+      "alignment": "public_reference",
+      "detail": "Из глубокой станции Park Place к группе A/C/E внутри общего оплаченного комплекса. Эскалаторы Park Place к выходному вестибюлю подтверждены, но их не выдаём за прямой эскалатор к E.",
+      "features": [
+        "paid_passage"
+      ],
+      "label": "MTA: ES301/302; карта связей комплекса",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=624",
+      "title": "Park Place / World Trade Center · 2/3 ↔ E"
+    },
+    "228|R25": {
+      "alignment": "public_reference",
+      "detail": "Через оплаченный комплекс Park Place/Chambers/WTC к Cortlandt St линии Broadway. Не переводить через турникеты отдельного WTC Cortlandt линии 1 и не использовать PATH.",
+      "features": [
+        "paid_passage"
+      ],
+      "label": "MTA: общий оплаченный комплекс",
+      "source": "https://www.mta.info/map/5256",
+      "title": "Park Place / Cortlandt · 2/3 ↔ Broadway"
+    },
+    "229|418": {
+      "alignment": "public_reference",
+      "detail": "От восточной ветви 2/3 идти через оплаченные распределительные уровни A/C/J/Z в сторону Fulton Center и платформ 4/5 под Broadway. Dey Street к Oculus вне оплаты и не служит этой пересадкой.",
+      "features": [
+        "paid_passage",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: EL721/732, ES365X, EL716, EL729X",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=628",
+      "title": "Fulton St · 2/3 ↔ 4/5"
+    },
+    "229|A38": {
+      "alignment": "documented_order",
+      "detail": "Платформа 2/3 под William St → её вестибюль → пересадочный уровень A/C/J/Z, затем на остров A/C. Лифт EL721 ведёт из вестибюля 2/3 к A/C; эскалаторы между вестибюлями имеют перепад 17 ft 2 in (5,23 м).",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: EL721/732, ES367/368",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=628",
+      "title": "Fulton St · 2/3 ↔ A/C"
+    },
+    "229|M22": {
+      "alignment": "documented_order",
+      "detail": "От вестибюля 2/3 под William St по ES367 к общему пересадочному уровню A/C и J/Z в сторону Broad Street. Для J/Z в сторону Brooklyn используется другая ветвь; направления J/Z не на одном посадочном ярусе.",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: ES367/368, EL719/720",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=628",
+      "title": "Fulton St · 2/3 ↔ J/Z"
+    },
+    "418|A38": {
+      "alignment": "documented_order",
+      "detail": "Платформы 4/5 → западный распределитель Fulton Center → A/C/J/Z и нижний остров A/C. У ES364 от нижнего вестибюля до downtown 4/5 паспортный перепад 20 ft 2⅕ in (6,15 м).",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: ES364/365X, EL716/729X",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=628",
+      "title": "Fulton St · 4/5 ↔ A/C"
+    },
+    "418|M22": {
+      "alignment": "documented_order",
+      "detail": "От Fulton Center есть связь с uptown 4/5 и ветвью J/Z в сторону Brooklyn. Вторая ветвь J/Z в сторону Broad Street имеет отдельную связь с нижним островом A/C; не рисовать обе платформы на одном уровне.",
+      "features": [
+        "paid_passage",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: EL716, EL719/720",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=628",
+      "title": "Fulton St · 4/5 ↔ J/Z"
+    },
+    "629|B08": {
+      "alignment": "public_reference",
+      "detail": "Выйти на улицу у Lexington Avenue, пройти до другой станции и снова пройти через турникет. Это пересадка вне системы оплаты; сквозного подземного прохода нет.",
+      "features": [
+        "street_walk",
+        "separate_fare_control"
+      ],
+      "label": "MTA: условный знак выхода на улицу",
+      "source": "https://www.mta.info/map/5341#page=1",
+      "title": "Lexington Av / 59–63 St · 4/5/6 и 63 St"
+    },
+    "629|R11": {
+      "alignment": "documented_order",
+      "detail": "Местные 6 находятся выше поперечного острова Broadway; экспресс 4/5 ниже. Эскалаторы связывают пересадочный вестибюль N/R/W с местными платформами 6; отдельные эскалаторы идут между 4/5 и 6.",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: ES211–ES215",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=613",
+      "title": "Lexington Av / 59 St · 4/5/6 ↔ N/R/W"
+    },
+    "630|F11": {
+      "alignment": "documented_order",
+      "detail": "Обе платформы 6 связаны нижним переходом; к более глубокой платформе E/F идут эскалаторы и лифт из пересадочного вестибюля. У ES269 документированный перепад 56 ft (17,07 м).",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "elevator",
+        "intermediate_mezzanine",
+        "underpass"
+      ],
+      "label": "MTA: EL201/202, EL245, ES269",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=612",
+      "title": "51 St / Lexington Av–53 St · 6 ↔ E/F"
+    },
+    "631|723": {
+      "alignment": "documented_order",
+      "detail": "С платформ Lexington спуститься к глубокому острову 7 через наклонный проход и лестницы. В 2025 MTA открыла новый соединяющий участок; западный маршрут также имеет два отдельных эскалаторных подъёма через западный вестибюль.",
+      "features": [
+        "paid_passage",
+        "sloped_passage",
+        "stairs",
+        "escalator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: открытие 2025; MTA ES207–ES210",
+      "source": "https://www.mta.info/document/192116#page=22",
+      "title": "Grand Central · 4/5/6 ↔ 7"
+    },
+    "631|901": {
+      "alignment": "documented_order",
+      "detail": "Платформы 4/5/6 → выше в общий центральный вестибюль метро → отдельная зона S. Главный зал железнодорожного вокзала вне оплаченной зоны метро.",
+      "features": [
+        "paid_passage",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA FEIS: существующий порядок уровней",
+      "source": "https://www.mta.info/document/22126#page=8",
+      "title": "Grand Central · 4/5/6 ↔ S"
+    },
+    "635|L03": {
+      "alignment": "documented_order",
+      "detail": "Из зоны Lexington выйти в пересадочный вестибюль и спуститься к острову L. Пассажирский эскалатор из L выходит в вестибюль для 4/5/6 и Broadway; лифт на L не означает доступность боковой ветви Lexington.",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: ES219, EL218",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=602",
+      "title": "Union Sq · 4/5/6 ↔ L"
+    },
+    "635|R20": {
+      "alignment": "public_reference",
+      "detail": "Внутри оплаченного комплекса ветви Lexington и Broadway расходятся из общего уровня переходов; на Broadway есть отдельные лифты к посадочным островам.",
+      "features": [
+        "paid_passage",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: ES258X, EL219–EL220; Lexington/Broadway",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=602",
+      "title": "Union Sq · 4/5/6 ↔ N/Q/R/W"
+    },
+    "637|D21": {
+      "alignment": "documented_order",
+      "detail": "Из острова B/D/F/M uptown прямой эскалатор ведёт к uptown 6. Для downtown 6 предусмотрена другая пересадочная ветвь через вестибюль с лифтами к платформам IND.",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: фотографии открытия; ES300, EL329/330",
+      "source": "https://www.flickr.com/photos/mtaphotos/sets/72157631621402719/",
+      "title": "Bleecker St / Broadway–Lafayette · 6 ↔ B/D/F/M"
+    },
+    "639|M20": {
+      "alignment": "public_reference",
+      "detail": "Оплаченная связь между группами платформ: Lafayette и Centre Street. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок.",
+      "features": [
+        "paid_passage"
+      ],
+      "label": "NYC Planning FEIS: существующие линии Canal St",
+      "source": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20",
+      "title": "Canal St · 6 ↔ J/Z"
+    },
+    "639|Q01": {
+      "alignment": "public_reference",
+      "detail": "Оплаченная связь между группами платформ: Lafayette Street и отдельный участок под Canal Street к Manhattan Bridge. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок.",
+      "features": [
+        "paid_passage"
+      ],
+      "label": "NYC Planning FEIS: существующие линии Canal St",
+      "source": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20",
+      "title": "Canal St · 6 ↔ N/Q"
+    },
+    "639|R23": {
+      "alignment": "public_reference",
+      "detail": "Оплаченная связь между группами платформ: Lafayette Street и Broadway. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок.",
+      "features": [
+        "paid_passage"
+      ],
+      "label": "NYC Planning FEIS: существующие линии Canal St",
+      "source": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20",
+      "title": "Canal St · 6 ↔ Broadway"
+    },
+    "640|M21": {
+      "alignment": "documented_order",
+      "detail": "От платформ Lexington через общий вестибюль, затем к платформе J/Z нужного направления. Инвентарь подтверждает отдельные пассажирские лифты из вестибюля на каждую ветвь.",
+      "features": [
+        "paid_passage",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: EL314–EL316 и EL742/743",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=622",
+      "title": "Brooklyn Bridge–City Hall / Chambers · 4/5/6 ↔ J/Z"
+    },
+    "723|901": {
+      "alignment": "documented_order",
+      "detail": "Глубокий остров 7 → западный промежуточный вестибюль → главный вестибюль метро → S. Два последовательных эскалатора на западном варианте документированы; это не эскалаторы к LIRR.",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: ES207–ES210, маршрут через западный вестибюль",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=610",
+      "title": "Grand Central · 7 ↔ S"
+    },
+    "724|902": {
+      "alignment": "public_reference",
+      "detail": "С платформы S в Times Square пройти по восточному коридору до Bryant Park, затем по связи Bryant Park / 5 Av к 7. Это не отдельный прямой коридор из S к 7 на Fifth Avenue.",
+      "features": [
+        "paid_passage",
+        "intermediate_mezzanine",
+        "stairs"
+      ],
+      "label": "Архитектор коннектора; MTA: EL287X/EL294X/EL295X",
+      "source": "https://ddp-ny.com/projects/42nd-street-connector/",
+      "title": "42 St Connector · Times Sq S ↔ 5 Av 7"
+    },
+    "724|D16": {
+      "alignment": "documented_order",
+      "detail": "Вестибюль Sixth Avenue → общественный переход к 7 → платформа Flushing. Документ подтверждает лестницы у IND; новые лифты в проекте 2025 года не считать автоматически открытыми.",
+      "features": [
+        "paid_passage",
+        "stairs",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA C&D: существующие уровни и лестницы",
+      "source": "https://www.mta.info/document/163616#page=2",
+      "title": "Bryant Park / 5 Av · 7 ↔ B/D/F/M"
+    },
+    "725|902": {
+      "alignment": "documented_order",
+      "detail": "Глубокий остров 7 → верхний пересадочный вестибюль по эскалатору → зона шаттла S. Это переход внутри Times Square, а не пеший маршрут до Grand Central.",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: ES216–ES218, выход к остальному комплексу",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=611",
+      "title": "Times Sq · 7 ↔ S"
+    },
+    "725|A27": {
+      "alignment": "documented_order",
+      "detail": "От глубокого острова 7 подняться к пересадочным уровням Times Square и выйти на западный оплаченный проход в сторону Eighth Avenue. Схема показывает существующий западный коридор; новые проёмы на ней проектные.",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "intermediate_mezzanine"
+      ],
+      "label": "NYC / NYCT: существующий проход, рис. 7; MTA ES216–218",
+      "source": "https://www.nyc.gov/assets/manhattancb4/downloads/pdf/no-7-subway-secaucus-extension-april2013.pdf#page=33",
+      "title": "Times Sq · 7 ↔ Port Authority A/C/E"
+    },
+    "725|R16": {
+      "alignment": "documented_order",
+      "detail": "Остров 7 → вестибюль пересадки → более мелкие платформы Broadway. Пассажирские эскалаторы документированы от 7 к верхнему вестибюлю; лифт из вестибюля обслуживает uptown N/Q/R/W.",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: ES216–ES218 и EL230",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=611",
+      "title": "Times Sq · 7 ↔ N/Q/R/W"
+    },
+    "902|A27": {
+      "alignment": "public_reference",
+      "detail": "Шаттл S → зона Times Square → западный оплаченный коридор к Eighth Avenue. Это пересадка между платформами, а не вход в автобусный терминал.",
+      "features": [
+        "paid_passage",
+        "intermediate_mezzanine"
+      ],
+      "label": "NYC / NYCT: западный коридор; MTA: пересадка S",
+      "source": "https://www.nyc.gov/assets/manhattancb4/downloads/pdf/no-7-subway-secaucus-extension-april2013.pdf#page=33",
+      "title": "Times Sq · S ↔ Port Authority A/C/E"
+    },
+    "902|D16": {
+      "alignment": "documented_order",
+      "detail": "У восточного конца платформы шаттла в Times Square начинается отдельный оплаченный проход на восток к Sixth Avenue. У Bryant Park есть лестницы к платформам; отделка включает полосы керамической плитки. Проход не следует считать круглосуточным или полностью безбарьерным без отдельной проверки.",
+      "features": [
+        "paid_passage",
+        "stairs",
+        "tiled_bands"
+      ],
+      "label": "di Domenico + Partners: построенный проход и фотографии",
+      "source": "https://ddp-ny.com/projects/42nd-street-connector/",
+      "title": "42 St Connector · S ↔ Bryant Park B/D/F/M"
+    },
+    "902|R16": {
+      "alignment": "public_reference",
+      "detail": "Шаттл S связан с платформами Broadway через общественные уровни Times Square без повторного турникета. Точный порядок всех коротких лестниц не установлен.",
+      "features": [
+        "paid_passage"
+      ],
+      "label": "MTA: 42 St Shuttle и пересадки",
+      "source": "https://www.mta.info/document/9531#page=1",
+      "title": "Times Sq · S ↔ N/Q/R/W"
+    },
+    "A12|D13": {
+      "alignment": "documented_order",
+      "detail": "Четырёхпутный пассажирский уровень A/C выше трёхпутного B/D. У северной платформы B/D документированы подъёмы в вестибюль на 27 и 39 ft (8,23 и 11,89 м); это два устройства, а не габарит станции.",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "intermediate_mezzanine"
+      ],
+      "label": "NY Transit Museum: два уровня; MTA ES115/116",
+      "source": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=10",
+      "title": "145 St · A/C ↔ B/D"
+    },
+    "A27|R16": {
+      "alignment": "public_reference",
+      "detail": "От A/C/E идти по существующему оплачиваемому коридору на восток через нижний уровень Times Square, затем к Broadway. Не подменять его рампами и лифтами автобусного терминала.",
+      "features": [
+        "paid_passage",
+        "intermediate_mezzanine"
+      ],
+      "label": "NYC / NYCT: существующий проход, рис. 7",
+      "source": "https://www.nyc.gov/assets/manhattancb4/downloads/pdf/no-7-subway-secaucus-extension-april2013.pdf#page=33",
+      "title": "Times Sq · Port Authority A/C/E ↔ N/Q/R/W"
+    },
+    "A31|L01": {
+      "alignment": "documented_order",
+      "detail": "Под общим вестибюлем находятся два острова A/C/E; ниже располагается остров конечной L. Есть отдельные лифты к обоим островам A/C/E и к L. Это не тот же комплекс, что 14 St/6 Av.",
+      "features": [
+        "paid_passage",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: EL221–EL224; этажи — NYC Planning",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=618",
+      "title": "14 St / 8 Av · A/C/E ↔ L"
+    },
+    "A32|D20": {
+      "alignment": "documented_order",
+      "detail": "A/C/E наверху, B/D/F/M внизу, между ними пересадочный вестибюль. Есть прямые эскалаторы снизу вверх на платформу того же направления и трёхостановочные лифты через промежуточный уровень.",
+      "features": [
+        "paid_passage",
+        "intermediate_mezzanine",
+        "escalator",
+        "elevator"
+      ],
+      "label": "MTA: ES325/326, EL334/335",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=167",
+      "title": "West 4 St · A/C/E ↔ B/D/F/M"
+    },
+    "A36|E01": {
+      "alignment": "public_reference",
+      "detail": "Соседние пассажирские платформы IND внутри оплаченного узла. Это терминал E, а не независимый платный участок PATH или WTC Cortlandt линии 1.",
+      "features": [
+        "paid_passage"
+      ],
+      "label": "NY Transit Museum: фотографии и станция Chambers/WTC",
+      "source": "https://www.nytransitmuseum.org/wp-content/uploads/2026/03/DEEP-DIVE-REVISED-IND-100-years-3-22-26.pdf#page=3",
+      "title": "Chambers / World Trade Center · A/C ↔ E"
+    },
+    "A36|R25": {
+      "alignment": "public_reference",
+      "detail": "Пассажирская связь в пределах оплаченной группы WTC; положение отдельного лестничного марша из A/C не подтверждено. Не прокладывать маршрут через незаплаченный Oculus.",
+      "features": [
+        "paid_passage"
+      ],
+      "label": "MTA: комплекс WTC/Chambers/Park Place/Cortlandt",
+      "source": "https://www.mta.info/map/5256",
+      "title": "Chambers / Cortlandt · A/C ↔ Broadway"
+    },
+    "A38|M22": {
+      "alignment": "documented_order",
+      "detail": "От острова A/C вверх к одной из двух разных ветвей J/Z. EL719 идёт к Nassau St / Broad St-bound J/Z, EL720 к вестибюлю Brooklyn-bound J/Z.",
+      "features": [
+        "paid_passage",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: EL719 и EL720",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=628",
+      "title": "Fulton St · A/C ↔ J/Z"
+    },
+    "B08|R11": {
+      "alignment": "public_reference",
+      "detail": "Выйти на улицу у Lexington Avenue, пройти до другой станции и снова пройти через турникет. Это пересадка вне системы оплаты; сквозного подземного прохода нет.",
+      "features": [
+        "street_walk",
+        "separate_fare_control"
+      ],
+      "label": "MTA: условный знак выхода на улицу",
+      "source": "https://www.mta.info/map/5341#page=1",
+      "title": "Lexington Av / 59–63 St · N/R/W и 63 St"
+    },
+    "D17|R17": {
+      "alignment": "documented_order",
+      "detail": "От уровня Broadway через пересадочный вестибюль к более глубоким островам Sixth Avenue. У отдельных пролётов эскалаторов перепад 28–30 ft (8,53–9,14 м). PATH оплачивается отдельно.",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: ES229–ES236, EL209–EL212",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=607",
+      "title": "Herald Sq · B/D/F/M ↔ N/Q/R/W"
+    },
+    "D19|L02": {
+      "alignment": "documented_order",
+      "detail": "От платформ F/M через вестибюли соответствующих направлений Sixth Avenue к нижнему вестибюлю L и на платформу. Общественные лифты к F/M и L документированы отдельно.",
+      "features": [
+        "paid_passage",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: EL609–EL614",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=601",
+      "title": "14 St / 6 Av · F/M ↔ L"
+    },
+    "E01|R25": {
+      "alignment": "public_reference",
+      "detail": "Между E и Broadway есть пассажирское соединение; активные лифты документируют доступ от E к downtown R/W. Общедоступные балконы Oculus и внутренний оплаченный маршрут не одно и то же.",
+      "features": [
+        "paid_passage",
+        "elevator"
+      ],
+      "label": "MTA: EL326 и EL23X",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=624",
+      "title": "World Trade Center / Cortlandt · E ↔ Broadway"
+    },
+    "F15|M18": {
+      "alignment": "public_reference",
+      "detail": "Оплаченная пересадка F и Nassau. Действующие эскалаторы у Delancey/Essex ведут с улицы на F или в вестибюль, а не подтверждают эскалатор между платформами. Новые лифты из градостроительных чертежей не моделировать как открытые.",
+      "features": [
+        "paid_passage"
+      ],
+      "label": "MTA: ES327/328, только уличные связи",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=625",
+      "title": "Delancey / Essex · F ↔ J/M/Z"
+    },
+    "L03|R20": {
+      "alignment": "documented_order",
+      "detail": "Остров L → пересадочный вестибюль → выбранный остров Broadway. Подъём L ↔ вестибюль подтверждён для лифта и эскалатора, к Broadway документированы отдельные лифты.",
+      "features": [
+        "paid_passage",
+        "escalator",
+        "elevator",
+        "intermediate_mezzanine"
+      ],
+      "label": "MTA: ES219 и EL218–EL220",
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=602",
+      "title": "Union Sq · L ↔ N/Q/R/W"
+    },
+    "M20|Q01": {
+      "alignment": "public_reference",
+      "detail": "Оплаченная связь между группами платформ: Centre Street и обособленный уровень под Canal Street. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок.",
+      "features": [
+        "paid_passage"
+      ],
+      "label": "NYC Planning FEIS: существующие линии Canal St",
+      "source": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20",
+      "title": "Canal St · J/Z ↔ N/Q"
+    },
+    "M20|R23": {
+      "alignment": "public_reference",
+      "detail": "Оплаченная связь между группами платформ: Centre Street и Broadway. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок.",
+      "features": [
+        "paid_passage"
+      ],
+      "label": "NYC Planning FEIS: существующие линии Canal St",
+      "source": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20",
+      "title": "Canal St · J/Z ↔ Broadway"
+    },
+    "Q01|R23": {
+      "alignment": "public_reference",
+      "detail": "Оплаченная связь между группами платформ: поперечный уровень Manhattan Bridge и продольный уровень Broadway. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок.",
+      "features": [
+        "paid_passage"
+      ],
+      "label": "NYC Planning FEIS: существующие линии Canal St",
+      "source": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20",
+      "title": "Canal St · N/Q ↔ R/W"
+    }
+  }
+}

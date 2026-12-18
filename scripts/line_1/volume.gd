@@ -21,8 +21,8 @@ func _ready() -> void:
     column.add_child(row)
     toggle.focus_mode = Control.FOCUS_NONE
     toggle.flat = true
-    toggle.text = "M"
-    toggle.tooltip_text = "Выключить или включить звук"
+    toggle.text = "⇧M"
+    toggle.tooltip_text = "Выключить или включить звук (Shift + M)"
     toggle.add_theme_color_override("font_color",Color("95eabb"))
     toggle.pressed.connect(func(): toggle_requested.emit())
     row.add_child(toggle)

@@ -1,0 +1,2627 @@
+{
+  "profiles": {
+    "106": {
+      "style": "elevated",
+      "form": "side",
+      "detail": "Platforms abut the Broadway Bridge above the ship canal",
+      "color": "#656c61",
+      "sources": [
+        {
+          "url": "https://www.nyc.gov/html/dot/html/infrastructure/bridges-harlem.shtml#bway",
+          "label": "NYC DOT Broadway Bridge"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#225th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?84156",
+          "label": "Photo: Broadway Bridge truss and elevated station"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "107": {
+      "style": "elevated",
+      "form": "side",
+      "detail": "Elevated platform canopies and former northbound station house",
+      "color": "#656c61",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#215th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?139263",
+          "label": "Photo: Elevated platform canopy"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "108": {
+      "style": "elevated",
+      "form": "side",
+      "detail": "Elevated canopies and eastern yard views",
+      "color": "#656c61",
+      "sources": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:MTA_NYC_Subway_207th_St._(1)_train_station_view.JPG",
+          "label": "Mtattrain platform photo; corrects the archive's island-platform typo"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#207th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "109": {
+      "style": "open",
+      "form": "side",
+      "detail": "Tunnel mouth, open railings and cast-iron lamps",
+      "color": "#63695b",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/04001021",
+          "label": "National Park Service register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Dyckman_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "110": {
+      "style": "cavern",
+      "form": "side",
+      "detail": "Deep station with original tablets and Broadway pedestrian tunnel",
+      "color": "#a69985",
+      "sources": [
+        {
+          "url": "https://www.nyc.gov/html/dot/html/pr2023/dot-search-artists-beautify-street.shtml",
+          "label": "NYC DOT public Broadway pedestrian tunnel"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#191st_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?144997",
+          "label": "Photo: Artwork in the Broadway pedestrian tunnel"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "111": {
+      "style": "cavern",
+      "form": "side",
+      "detail": "Arched vault and George Washington Bridge tablets",
+      "color": "#a59680",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/05000224",
+          "label": "National Park Service register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#181st_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?146681",
+          "label": "Photo: Tunnel vault and opposite platforms"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "112": {
+      "style": "cavern",
+      "form": "side",
+      "detail": "High brick vault, crossover bridges and elevator landing",
+      "color": "#a18a70",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/05000232",
+          "label": "National Park Service register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#168th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?146942",
+          "label": "Photo: Tall vault and crosspass above trains"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "113": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Narrow platforms and brown-green mosaic cartouches",
+      "color": "#7d7963",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#157th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "114": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Offset platforms, blue-gray 145 tablets and center-track merge",
+      "color": "#7d8b96",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#145th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "115": {
+      "style": "rebuilt",
+      "form": "side",
+      "detail": "Plain modern wall tile and Fossils installation",
+      "color": "#b3aca0",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#137th_Street-City_College",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "116": {
+      "style": "elevated",
+      "form": "side",
+      "detail": "Manhattan Valley steel arch and open railings",
+      "color": "#575e50",
+      "sources": [
+        {
+          "url": "https://tile.loc.gov/storage-services/master/pnp/habshaer/ny/ny0300/ny0387/data/ny0387data.pdf#page=257",
+          "label": "Library of Congress HAER viaduct collection"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#125th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "117": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Columbia University pictorial frieze and crossover",
+      "color": "#9e8e74",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/04001020",
+          "label": "National Park Service register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#116th_Street-Columbia_University",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?161063",
+          "label": "Photo: Columbia pictorial tile detail"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "118": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Green-and-white Cathedral Parkway tablets",
+      "color": "#71816c",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/04001019",
+          "label": "National Park Service register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Cathedral_Parkway/110th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?70800",
+          "label": "Photo: Cathedral Parkway historic tile trim"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "119": {
+      "style": "rebuilt",
+      "form": "side",
+      "detail": "Three-tone beige and brown tile with original 103 plaques",
+      "color": "#ac9271",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#103rd_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?79823",
+          "label": "Photo: 103rd Street plaque and contrasting wall tile"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "120": {
+      "style": "rebuilt",
+      "form": "dual",
+      "detail": "Broadway median headhouse and disused side platforms",
+      "color": "#a39d90",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#96th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?113512",
+          "label": "Photo: Disused side platform across the tracks"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "121": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Westside Views pictorial mosaic panels",
+      "color": "#a49b88",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#86th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "122": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Raised ornamental border at the ceiling",
+      "color": "#a39886",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#79th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "123": {
+      "style": "historic",
+      "form": "dual",
+      "detail": "Narrow islands under the historic Sherman Square control house",
+      "color": "#a88a6e",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/04001017",
+          "label": "National Park Service register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#72nd_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "124": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Lincoln Center plaques, soft white panels and tan brick",
+      "color": "#b1a184",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#66th_Street-Lincoln_Center",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?149690",
+          "label": "Photo: Original 66 tablet surrounded by decorative tiles"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "125": {
+      "style": "rebuilt",
+      "form": "side",
+      "detail": "Sailing-ship plaques and restored name tablets",
+      "color": "#9e8766",
+      "sources": [
+        {
+          "url": "https://www.dattner.com/projects/view/columbus-circle-station/",
+          "label": "Dattner renovation and photos"
+        },
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/04001015",
+          "label": "National Park Service register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#59th_Street-Columbus_Circle",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?149694",
+          "label": "Photo: Name tablet and sailing-ship plaque along the wall"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "126": {
+      "style": "rebuilt",
+      "form": "side",
+      "detail": "Alice-themed wall mosaics on pale tile",
+      "color": "#b5ae9f",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#50th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "127": {
+      "style": "rebuilt",
+      "form": "dual",
+      "detail": "Broad express islands and stairs to multiple mezzanines",
+      "color": "#b2a898",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/04001016",
+          "label": "National Park Service register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#42nd_Street/Times_Square",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "128": {
+      "style": "historic",
+      "form": "mixed",
+      "detail": "Pennsylvania mosaics; express island and local side platforms",
+      "color": "#9e9078",
+      "sources": [
+        {
+          "url": "https://esd.ny.gov/sites/default/files/ESC-14-Transportation.pdf#page=110",
+          "label": "Empire State Development existing platforms"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#34th_Street-Penn_Station",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?103134",
+          "label": "Photo: Pennsylvania Railroad directional mosaic"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "129": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Diamond accents at fare control and 28 numerals",
+      "color": "#947d67",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/05000235",
+          "label": "National Park Service register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#28th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?160127",
+          "label": "Photo: Historic 28 numerals and decorative trim"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "130": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Original 23rd Street tablets beside plain white extensions",
+      "color": "#9d8f78",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#23rd_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?132402",
+          "label": "Photo: 23rd Street wall tablet alongside the bench"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "131": {
+      "style": "historic",
+      "form": "side",
+      "detail": "18th Street and 19th Street directional mosaics",
+      "color": "#a58b6a",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#18th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?115154",
+          "label": "Photo: Narrow platform and 19 Street exit wayfinding"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "132": {
+      "style": "historic",
+      "form": "dual",
+      "detail": "High ceilings and 14 inset numerals",
+      "color": "#ac9a7e",
+      "sources": [
+        {
+          "url": "https://www.mta.info/document/157731#page=21",
+          "label": "MTA Seventh Avenue transfer and rebuilt mezzanine"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#14th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?133482",
+          "label": "Photo: IRT station platforms and tall exposed ceiling"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "133": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Christopher St / Sheridan Sq mosaic tablets",
+      "color": "#92795f",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Christopher_Street-Sheridan_Square",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?97650",
+          "label": "Photo: Christopher Street tile decoration"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "134": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Blue-green H mosaic frieze",
+      "color": "#71938b",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Houston_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?97631",
+          "label": "Photo: King Street directional tablet and historic frieze"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "135": {
+      "style": "historic",
+      "form": "side",
+      "detail": "St. John's Chapel plaques and staggered platforms",
+      "color": "#917b60",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Canal_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "136": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Brown-beige F frieze and southbound display windows",
+      "color": "#998366",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Franklin_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?94688",
+          "label": "Photo: Franklin Street directional mosaic and F motif"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "137": {
+      "style": "historic",
+      "form": "dual",
+      "detail": "Kings College mosaic and split south platform ends",
+      "color": "#9d8f74",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Chambers_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "138": {
+      "style": "modern",
+      "form": "side",
+      "detail": "White marble wall panels and raised-letter artwork",
+      "color": "#d9d8d1",
+      "sources": [
+        {
+          "url": "https://www.flickr.com/photos/mtaphotos/30016980217/",
+          "label": "MTA photo of the rebuilt platform"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Cortlandt_Street-World_Trade_Center",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?150381",
+          "label": "Photo: Contemporary white station concourse"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "139": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Glazed tile, diamond frieze and dark green riveted columns.",
+      "color": "#73806d",
+      "sources": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Rector_Street_IRT_004.JPG",
+          "label": "Platform photo, Wikimedia Commons"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Rector_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?97774",
+          "label": "Photo: Rector Street name tablet and geometric border"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "142": {
+      "style": "modern",
+      "form": "island",
+      "detail": "Light curved ceiling, paired pale piers, and a rose tile floor.",
+      "color": "#bfb0a9",
+      "sources": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:South_Ferry_2017.jpg",
+          "label": "Harrison Leong photo of the reopened platform"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#South_Ferry",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "224": {
+      "style": "historic",
+      "form": "side",
+      "detail": "135 cartouches and a Harlem history mosaic; center track between the side platforms.",
+      "color": "#aa977f",
+      "sources": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:135th_Street_IRT_Lenox_Ave;_Standard_Mosaic.JPG",
+          "label": "135 St tile photograph"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_White_Plains_Road_Line#135th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?144145",
+          "label": "Photo: Harlem history platform mosaic"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "225": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Original 125 cartouches among Faith Ringgold mosaic panels.",
+      "color": "#a78c76",
+      "sources": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:IRT_Lenox_125th_Street_Original_Mosaic.jpg",
+          "label": "125 St original tablet photograph"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_White_Plains_Road_Line#125th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?144165",
+          "label": "Photo: Original terra-cotta 125 plaque"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "226": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Restored 116 terra-cotta cartouches in the rebuilt tile walls.",
+      "color": "#a99478",
+      "sources": [
+        {
+          "url": "https://www.youtube.com/watch?v=HOqnjv9FFF0&t=276s",
+          "label": "Lenox Line platform video, 4:36"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_White_Plains_Road_Line#116th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?144156",
+          "label": "Photo: Original 116 terra-cotta cartouche"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "227": {
+      "style": "historic",
+      "form": "island",
+      "detail": "Shallow island with stairs toward Central Park North and mosaic accents.",
+      "color": "#a89579",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/perl/artwork_show?24",
+          "label": "Message from Malcolm installation photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_White_Plains_Road_Line#110th_Street-Central_Park_North",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?144169",
+          "label": "Photo: Island platform and exposed supports"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "228": {
+      "style": "historic",
+      "form": "island",
+      "detail": "High, narrow island with a long escalator at the eastern end.",
+      "color": "#9d937e",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Park_Place",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?108087",
+          "label": "Photo: Park Place platform and structural supports"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "229": {
+      "style": "historic",
+      "form": "island",
+      "detail": "Slender William Street island, repeated mezzanine stairs and F trim tablets.",
+      "color": "#a89a83",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Fulton_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "230": {
+      "style": "historic",
+      "form": "island",
+      "detail": "Narrow island with I-beams and a mezzanine with a river mosaic.",
+      "color": "#9f8c74",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Wall_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?108248",
+          "label": "Photo: Wall Street island platform stair"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "301": {
+      "style": "rebuilt",
+      "form": "island",
+      "detail": "Open-ended island under the housing deck, with stairs to the north headhouse.",
+      "color": "#9a9a8f",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/Lenox_Yard",
+          "label": "Lenox Yard photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_White_Plains_Road_Line#148th_Street-Lenox_Terminal",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?110918",
+          "label": "Photo: Lenox Terminal covered island at the open end"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "302": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Unusually short historic platforms, with restored glazed tile and 145 plaques.",
+      "color": "#a98e73",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/05000231",
+          "label": "National Park Service register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_White_Plains_Road_Line#145th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?133481",
+          "label": "Photo: Historic 145th Street tablet"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "418": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Steamship and F plaques set into marble and glazed tile.",
+      "color": "#b0a18a",
+      "sources": [
+        {
+          "url": "https://grimshaw.global/projects/rail-and-mass-transit/fulton-center/",
+          "label": "Fulton Center architect and photos"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Fulton_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "419": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Glossy blue tile around preserved name tablets and ornate ceiling trim.",
+      "color": "#65839b",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/04001011",
+          "label": "National Park Service register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Wall_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "420": {
+      "style": "rebuilt",
+      "form": "mixed",
+      "detail": "Bay-cornered southbound island, northbound side platform and metal ceiling panels.",
+      "color": "#a47d61",
+      "sources": [
+        {
+          "url": "https://oldstructures.com/2025/03/26/a-minor-oddity/",
+          "label": "Old Structures Engineering platform photo and layout"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Bowling_Green",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "621": {
+      "style": "rebuilt",
+      "form": "dual",
+      "detail": "Stacked island platforms, each with a local and an express track.",
+      "color": "#a09887",
+      "sources": [
+        {
+          "url": "https://www.mta.info/document/22126#page=7",
+          "label": "MTA Lexington station descriptions"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#125th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "622": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Historic 116 and station-name mosaics beside side-platform fare control.",
+      "color": "#a7927c",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#116th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?97331",
+          "label": "Photo: Ceramic wall artwork and historical 116 plaque"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "623": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Number tablets and public artwork set into the original tile frieze.",
+      "color": "#a59076",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#110th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?109310",
+          "label": "Photo: Platform wall artwork"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "624": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Tile direction tablets and Neo-Boriken ceramics near the platform walls.",
+      "color": "#a99178",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#103rd_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "625": {
+      "style": "rebuilt",
+      "form": "side",
+      "detail": "Rounded ceiling at the south end and a glazed mezzanine lookout.",
+      "color": "#a89881",
+      "sources": [
+        {
+          "url": "https://www.mta.info/document/22126#page=8",
+          "label": "MTA existing Lexington side-platform station descriptions"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#96th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?159424",
+          "label": "Photo: Glazed passage enclosure and overlook"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "626": {
+      "style": "rebuilt",
+      "form": "side",
+      "detail": "Stacked side-platform levels with colored mosaics on the stair walls.",
+      "color": "#a49b88",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#86th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?97333",
+          "label": "Photo: Blue mosaic on mezzanine stair wall"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "627": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Raised fare landings and botanical mosaic panels along the side platforms.",
+      "color": "#a6957e",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#77th_Street/Lenox_Hill_Hospital",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?107665",
+          "label": "Photo: 77th Street tiled name tablet"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "628": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Hunter College mosaic tablets, tall north ends and red mezzanine trim.",
+      "color": "#9e7770",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#68th_Street_-_Hunter_College",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?149683",
+          "label": "Photo: Original mosaic with Hunter College monogram"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "629": {
+      "style": "rebuilt",
+      "form": "side",
+      "detail": "Upper local and lower express side decks, with a Broadway island between them.",
+      "color": "#a79780",
+      "sources": [
+        {
+          "url": "https://www.mta.info/document/22126#page=8",
+          "label": "MTA existing 59 St three-level arrangement"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#59th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?149680",
+          "label": "Photo: 59th Street tablet and original-style wall trim"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "630": {
+      "style": "rebuilt",
+      "form": "side",
+      "detail": "Beige brick with retained IRT name tablets and a long 53rd Street transfer.",
+      "color": "#b0a08a",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#51st_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?109166",
+          "label": "Photo: Brick-lined fare-area stair and Lexington Av transfer signage"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "631": {
+      "style": "historic",
+      "form": "dual",
+      "detail": "Heavy columns on the diagonal islands, with locomotive motifs in the trim.",
+      "color": "#a6947d",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/perl/caption.pl?%2Fimg%2Fline_diagrams%2Fline_grand_central_diagonal.jpg=",
+          "label": "Grand Central single-line diagram"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Grand_Central",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "632": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Terra-cotta eagle plaques and local tracks raised relative to the express tracks.",
+      "color": "#a89173",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/04001014",
+          "label": "National Park Service register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#33rd_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "633": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Historic 28 tablets and large botanical mosaics along both platform walls.",
+      "color": "#87958a",
+      "sources": [
+        {
+          "url": "https://www.nancyblum.com/mta",
+          "label": "Artist's documentation: botanical mosaic panels"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#28th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?157795",
+          "label": "Photo: Botanical mosaic and tiled 28th Street tablet"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "634": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Decorative southbound fare grille and Park Avenue South lettering.",
+      "color": "#9f8d77",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#23rd_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?64062",
+          "label": "Photo: Historic 23rd Street tablet and local platform"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "635": {
+      "style": "historic",
+      "form": "dual",
+      "detail": "Staggered curved islands with moveable fillers and old terra-cotta accents.",
+      "color": "#ad977b",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/ff72c1fa-60b7-4558-a0ea-a44772267b37/",
+          "label": "National Park Service Union Square register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#14th_Street/Union_Square",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "636": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Beaver relief plaques and original name tablets on staggered walls.",
+      "color": "#9b8064",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/04001013",
+          "label": "National Park Service register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Astor_Place",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "637": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Two styles of historic name tile and a modern transfer mezzanine.",
+      "color": "#a48975",
+      "sources": [
+        {
+          "url": "https://www.flickr.com/photos/mtaphotos/sets/72157631621402719/",
+          "label": "MTA transfer opening photographs"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Bleecker_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?133798",
+          "label": "Photo: Modern transfer mezzanine"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "638": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Original name tablets, plain platform extensions and the spare center trackway.",
+      "color": "#ad9d87",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Spring_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?161363",
+          "label": "Photo: Original tile retained beside stair"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "639": {
+      "style": "historic",
+      "form": "side",
+      "detail": "Small C plaques and tiled columns in the original platform section.",
+      "color": "#b2a288",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Canal_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?131121",
+          "label": "Photo: Original C tile cartouche"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "640": {
+      "style": "historic",
+      "form": "dual",
+      "detail": "Two active islands and historic eagle and bridge motifs.",
+      "color": "#af9b80",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/05000674",
+          "label": "National Park Service register"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Brooklyn_Bridge/City_Hall",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "723": {
+      "style": "cavern",
+      "form": "island",
+      "detail": "Rock excavation with a concrete arch over the island and a deep escalator approach.",
+      "color": "#a39c90",
+      "sources": [
+        {
+          "url": "https://www.mta.info/document/170596#page=1",
+          "label": "MTA photos of the distinct Third Avenue approach"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_Flushing_Line#Grand_Central",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?35935",
+          "label": "Photo: Grand Central Flushing island and curved vault"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "724": {
+      "style": "historic",
+      "form": "island",
+      "detail": "Long island, overhead mezzanine and a historic 5 motif in the wall band.",
+      "color": "#a69882",
+      "sources": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:5_Av%E2%80%93Bryant_Pk_IRT_td_(2025-03-13)_01_-_Platform_Barrier.jpg",
+          "label": "2025 Flushing platform photo"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_Flushing_Line#5th_Avenue",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?158486",
+          "label": "Photo: Fifth Avenue's overhead mezzanine with island-platform stair"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "725": {
+      "style": "historic",
+      "form": "island",
+      "detail": "Deep island with TS tiles and stairs to several mezzanine heights.",
+      "color": "#a49780",
+      "sources": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Times_Square_-_42nd_Street_-_Flushing_Line_Platform.jpg",
+          "label": "Flushing island platform photo"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_Flushing_Line#Times_Square",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "726": {
+      "style": "modern",
+      "form": "island",
+      "detail": "Column-free mined cavern, sloping elevator shaft and light perforated panels.",
+      "color": "#c8cbca",
+      "sources": [
+        {
+          "url": "https://www.dattner.com/projects/view/hudson-yards-station/",
+          "label": "Dattner architect and station photographs"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_Flushing_Line#34th_Street-Hudson_Yards_(Javits_Center)",
+          "label": "NYCSubway.org station description and photo archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?145787",
+          "label": "Photo: Hudson Yards inclined elevator interior"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "901": {
+      "style": "rebuilt",
+      "form": "island",
+      "detail": "Single wide rebuilt island, with a long upper-level approach from Lexington.",
+      "color": "#b0ab9e",
+      "sources": [
+        {
+          "url": "https://naikgroup.com/project/grand-central-shuttle-ada-upgrade-and-modernization-at-times-square/",
+          "label": "Naik design team's modernization and platform photographs"
+        },
+        {
+          "url": "https://www.mta.info/document/85841#page=5",
+          "label": "MTA completion update"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_Times_Square-Grand_Central_Shuttle#2021_Updates",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "902": {
+      "style": "rebuilt",
+      "form": "island",
+      "detail": "Wide curved island simplified in 2021, with a walking branch to Bryant Park.",
+      "color": "#b0ab9e",
+      "sources": [
+        {
+          "url": "https://naikgroup.com/project/grand-central-shuttle-ada-upgrade-and-modernization-at-times-square/",
+          "label": "Naik design team's modernization and platform photographs"
+        },
+        {
+          "url": "https://www.mta.info/document/85841#page=5",
+          "label": "MTA completion update"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_Times_Square-Grand_Central_Shuttle#2021_Updates",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A02": {
+      "style": "ind",
+      "form": "island",
+      "detail": "Single terminal island. Post-renovation claret wall stripe with a light-grey border and matching square accents in the mezzanine.",
+      "color": "#813944",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#207th_Street",
+          "label": "NYC Subway archive, 207th Street (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A03": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Side platforms with maroon wall trim and a black border; platform-level fare control and a central crossunder.",
+      "color": "#742d40",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Dyckman_Street-200th_Street",
+          "label": "NYC Subway archive, Dyckman Street-200th Street (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A05": {
+      "style": "vault",
+      "form": "side",
+      "detail": "Deep-bore curved walls rise above the two side platforms. The uptown maroon tile includes a large 190–Overlook Terrace tablet.",
+      "color": "#742d40",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#190th_Street-Overlook_Terrace",
+          "label": "NYC Subway archive, 190th Street-Overlook Terrace (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A06": {
+      "style": "vault",
+      "form": "side",
+      "detail": "Deep IND side platforms framed by tiled concrete arches, maroon accents and an oversized 181 numeral; distinct from the Line 1 station.",
+      "color": "#742d40",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#181st_Street",
+          "label": "NYC Subway archive, 181st Street (IND 8th Avenue Line)"
+        },
+        {
+          "url": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/05000233.pdf#page=4",
+          "label": "National Register: IND 181st Street concrete barrel vault and public crossover"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A07": {
+      "style": "ind",
+      "form": "island",
+      "detail": "Two tracks flank one island; tile has no original colored IND stripe or mosaic name tablet. Stairs and an elevator connect to the overhead mezzanine.",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#175th_Street-George_Washington_Bridge_Bus_Terminal",
+          "label": "NYC Subway archive, 175th Street-George Washington Bridge Bus Terminal (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A09": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "Four-track IND station with twin islands and reddish-purple tile edged in black. Do not use the separate Line 1 barrel vault.",
+      "color": "#794764",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#168th_Street",
+          "label": "NYC Subway archive, 168th Street (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A10": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Two side platforms; ochre band edged in black and reversed-color station tablets. The full mezzanine retains directional mosaics.",
+      "color": "#b58c3b",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#163rd_Street-Amsterdam_Avenue",
+          "label": "NYC Subway archive, 163rd Street-Amsterdam Avenue (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A11": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Two side platforms with gold name tablets but no continuous colored wall band. Gold-painted beams and a higher ceiling toward the north end.",
+      "color": "#b58c3b",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#155th_Street",
+          "label": "NYC Subway archive, 155th Street (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A12": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "Upper Eighth Avenue level: four tracks around two islands with a black-edged gold stripe. The Concourse platform level is separate below.",
+      "color": "#b58c3b",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#145th_Street",
+          "label": "NYC Subway archive, 145th Street (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "D13": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "Lower Concourse level: two islands around three tracks. The northbound island is unusually wide; black tablets have gold borders.",
+      "color": "#b58c3b",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#145th_Street",
+          "label": "NYC Subway archive, 145th Street (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "D12": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Concourse side platforms with white brick and gold-family trim. Broad public stair toward the former Polo Grounds side.",
+      "color": "#b58c3b",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_Concourse_Line#155th_Street-8th_Avenue",
+          "label": "NYC Subway archive, 155th Street-8th Avenue (IND Concourse Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A14": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Two outer side platforms along the wide IND right-of-way. Dark green mosaic name tablet, black border and no continuous color band.",
+      "color": "#325446",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#135th_Street",
+          "label": "NYC Subway archive, 135th Street (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A15": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "Twin islands, marine-green trim with a black border, buff vertical wall brick and a reddish-brown platform floor.",
+      "color": "#397365",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#125th_Street",
+          "label": "NYC Subway archive, 125th Street (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A16": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Side platforms beside the four-track main line; white wall field without a full-length colored band.",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#116th_Street",
+          "label": "NYC Subway archive, 116th Street (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A17": {
+      "style": "ind",
+      "form": "side",
+      "detail": "White side-platform walls without a continuous color band; renewed station tablets and directional mosaics in the public mezzanine.",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#110th_Street-Cathedral_Parkway",
+          "label": "NYC Subway archive, 110th Street-Cathedral Parkway (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A18": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Stacked west-side local platforms, one per level. Midnight-blue tablets edged in black and blue I-beams, but no continuous wall trim.",
+      "color": "#293b65",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#103rd_Street",
+          "label": "NYC Subway archive, 103rd Street (IND 8th Avenue Line)"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/103rd_Street_station_(IND_Eighth_Avenue_Line)#Station_layout",
+          "label": "103rd Street IND layout and name-tablet details"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A19": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Stacked west-side platforms, with stairs near the upper fare area to the lower platform. Midnight-blue name tablets, not a full-length trim stripe.",
+      "color": "#293b65",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#96th_Street",
+          "label": "NYC Subway archive, 96th Street (IND 8th Avenue Line)"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#103rd_Street",
+          "label": "Archive context for stacked Central Park West local platforms"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/96th_Street_station_(IND_Eighth_Avenue_Line)#Station_layout",
+          "label": "96th Street IND layout and name-tablet details"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A20": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Stacked west-side platforms joined by public stairs. Midnight-blue name tablets edged in black; no continuous tile band.",
+      "color": "#293b65",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#86th_Street",
+          "label": "NYC Subway archive, 86th Street (IND 8th Avenue Line)"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#103rd_Street",
+          "label": "Archive context for stacked Central Park West local platforms"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/86th_Street_station_(IND_Eighth_Avenue_Line)#Station_layout",
+          "label": "86th Street IND layout and name-tablet details"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A21": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Two stacked side platforms; midnight-blue trim has different heights on the two levels. Natural-history mosaic panels punctuate the white tile.",
+      "color": "#293b65",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#81st_Street-Museum_of_Natural_History",
+          "label": "NYC Subway archive, 81st Street-Museum of Natural History (IND 8th Avenue Line)"
+        },
+        {
+          "url": "https://www.nytransitmuseum.org/wp-content/uploads/2019/12/Miles-of-TilesPreandPost_COMBINED.pdf#page=12",
+          "label": "New York Transit Museum: For Want of a Nail on the 81st Street IND platform"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A22": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Stacked side platforms on the same side of the tracks. Midnight-blue name tablets edged in black, with directional mosaics rather than a full-length trim stripe.",
+      "color": "#293b65",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#72nd_Street",
+          "label": "NYC Subway archive, 72nd Street (IND 8th Avenue Line)"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#103rd_Street",
+          "label": "Archive context for stacked Central Park West local platforms"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/72nd_Street_station_(IND_Eighth_Avenue_Line)#Station_layout",
+          "label": "72nd Street IND layout and name-tablet details"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A24": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "Four tracks with two active outer islands; the separate central island is not used for ordinary boarding. Keep the public passenger island clear of the center.",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#59th_Street-Columbus_Circle",
+          "label": "NYC Subway archive, 59th Street-Columbus Circle (IND 8th Avenue Line)"
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:59th_Street_-_Columbus_Circle_Southbound_IND_8th_Avenue_Line_Platform,_May_2024.jpg",
+          "label": "IliketrainsR211T: 2024 view of the IND southbound island"
+        },
+        {
+          "url": "https://www.dattner.com/projects/view/columbus-circle-station/",
+          "label": "Dattner Architects: renovation of the separate IRT and IND levels"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "A25": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Two stacked, longitudinally offset levels with side platforms. Purple name tablets with black borders; no continuous color stripe.",
+      "color": "#5e4568",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#50th_Street",
+          "label": "NYC Subway archive, 50th Street (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A27": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "Extra-wide four-track islands extend in opposite directions from 42nd Street. Dark purple trim edged in black; model the operating upper level only.",
+      "color": "#584067",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#42nd_Street-Port_Authority_Bus_Terminal",
+          "label": "NYC Subway archive, 42nd Street-Port Authority Bus Terminal (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A28": {
+      "style": "ind",
+      "form": "mixed",
+      "detail": "Two outside local side platforms plus the express island. Track-wall maroon strip and tablets have no contrasting border.",
+      "color": "#783e51",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#34th_Street-Penn_Station",
+          "label": "NYC Subway archive, 34th Street-Penn Station (IND 8th Avenue Line)"
+        },
+        {
+          "url": "https://esd.ny.gov/sites/default/files/ESC-14-Transportation.pdf#page=110",
+          "label": "Empire State Development: Penn Station existing subway stops and levels"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A30": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Two local side platforms outside four tracks, with gold-family tile band and name tablets. This palette is not Sixth Avenue 23 St.",
+      "color": "#b58c3b",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#23rd_Street",
+          "label": "NYC Subway archive, 23rd Street (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A31": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "Four tracks, two islands and a generous upper mezzanine. Gold tile band has a darker brown upper edge.",
+      "color": "#b58c3b",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#14th_Street",
+          "label": "NYC Subway archive, 14th Street (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A32": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "Upper Eighth Avenue level: two islands and dark green wall stripe with a darker border. The Sixth Avenue islands are below the mezzanine.",
+      "color": "#3c725a",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#West_4th_Street-Washington_Square",
+          "label": "NYC Subway archive, West 4th Street-Washington Square (IND 8th Avenue Line)"
+        },
+        {
+          "url": "https://www.mta.info/document/87246#page=2",
+          "label": "MTA: station escalators and distinct levels"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A33": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Side platforms with dark-blue wall strip, darker blue border and a reversed-color Spring Street tablet.",
+      "color": "#385a7a",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Spring_Street",
+          "label": "NYC Subway archive, Spring Street (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A34": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "Two longitudinally offset islands and a dark-blue Canal Street frieze matching neighboring Spring Street.",
+      "color": "#385a7a",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Canal_Street-Holland_Tunnel",
+          "label": "NYC Subway archive, Canal Street-Holland Tunnel (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "A36": {
+      "style": "ind",
+      "form": "island",
+      "detail": "Single A/C island on the northwest side of the complex. Purple band edged in black; the E terminal island is separate.",
+      "color": "#593b69",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Chambers_Street-World_Trade_Center",
+          "label": "NYC Subway archive, Chambers Street-World Trade Center (IND 8th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "E01": {
+      "style": "ind",
+      "form": "island",
+      "detail": "Two-track E terminal island. The archive records the same dark purple band as Chambers; use the present E platform, not the modern WTC Cortlandt platform.",
+      "color": "#593b69",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Chambers_Street-World_Trade_Center",
+          "label": "NYC Subway archive, Chambers Street-World Trade Center (IND 8th Avenue Line)"
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:WTC_E_train_local_platform_Oct_2017.jpg",
+          "label": "Paul Sableman: E terminal platform in 2017"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "A38": {
+      "style": "ind",
+      "form": "island",
+      "detail": "Single A/C island beneath Fulton Street. Lilac tile stripe with a darker border; the ends distribute passengers to different lines.",
+      "color": "#79618a",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Broadway%2FNassau_Street_(Fulton_Street)",
+          "label": "NYC Subway archive, Broadway/Nassau Street (Fulton Street) (IND 8th Avenue Line)"
+        },
+        {
+          "url": "https://www.transit.dot.gov/regulations/federal-register-documents/03-8136",
+          "label": "FTA: the distinct Fulton station components"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "F16": {
+      "style": "ind",
+      "form": "island",
+      "detail": "Narrow island with off-white wall brick and violet trim. The public approaches bend up toward separate mezzanine ends.",
+      "color": "#755783",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#East_Broadway",
+          "label": "NYC Subway archive, East Broadway (IND 6th Avenue Line)"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/East_Broadway_station#Station_layout",
+          "label": "Public layout: one island and two tracks"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "D22": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Modest side platforms with ivory tiles laid vertically and a robin-blue horizontal strip.",
+      "color": "#64a2ba",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#Grand_Street",
+          "label": "NYC Subway archive, Grand Street (IND 6th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "M18": {
+      "style": "bmt",
+      "form": "mixed",
+      "detail": "Essex Street BMT has one island plus one side platform. Bright-blue accents and a blue-grey tablet mark the side-platform wall.",
+      "color": "#337b9c",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Nassau_Street-Jamaica_Line#Essex_Street",
+          "label": "NYC Subway archive, Essex Street (BMT Nassau Street-Jamaica Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "F15": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Delancey Street IND: purple trim; concrete columns on the uptown platform and purple steel I-beams on the downtown platform.",
+      "color": "#755783",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#Delancey_Street",
+          "label": "NYC Subway archive, Delancey Street (IND 6th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "F14": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "Two islands; purple trim and dark border. The bulky concrete pier with built-in seating distinguishes the platform center.",
+      "color": "#755783",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#2nd_Avenue",
+          "label": "NYC Subway archive, 2nd Avenue (IND 6th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "D21": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "Twin islands and white wall tile crossed by blue trim with a black border; slate-blue square accents recur along the wall.",
+      "color": "#4b6992",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#Broadway-Lafayette",
+          "label": "NYC Subway archive, Broadway-Lafayette (IND 6th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "D20": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "Lower Sixth Avenue islands: dark-green strip with deeper green edging, separated from the upper Eighth Avenue level by the mezzanine.",
+      "color": "#3c725a",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#West_4th_Street-Washington_Square",
+          "label": "NYC Subway archive, West 4th Street-Washington Square (IND 6th Avenue Line)"
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:IND_West_4th_Street_Lower_Level.jpg",
+          "label": "GeneralPunger: lower IND platform, December 2021"
+        },
+        {
+          "url": "https://www.mta.info/document/87246#page=2",
+          "label": "MTA: separate West 4 Street levels"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "D19": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Green-edged 14th Street mosaic and forest-green steel columns. The two side platforms face inward toward hidden PATH infrastructure rather than outward suburban walls.",
+      "color": "#3c725a",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#14th_Street",
+          "label": "NYC Subway archive, 14th Street (IND 6th Avenue Line)"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/14th_Street/Sixth_Avenue_station#IND_Sixth_Avenue_Line_platforms",
+          "label": "Public IND-specific layout and tile description"
+        },
+        {
+          "url": "https://www.mta.info/document/157731#page=21",
+          "label": "MTA: 14 Street line-specific access upgrades"
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:14_Street_6_Avenue_platform_vc.jpg",
+          "label": "Wikimedia Commons direct photo: 14 Street Sixth Avenue platform and green trim"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "D18": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Green tile band and name tablets; diagonal ceiling supports cut across the trim under 23rd Street. Local platforms are separate despite neighboring PATH tracks.",
+      "color": "#3c725a",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#23rd_Street",
+          "label": "NYC Subway archive, 23rd Street (IND 6th Avenue Line)"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/23rd_Street_station_(IND_Sixth_Avenue_Line)#Station_layout",
+          "label": "Public Sixth Avenue layout and green tile description"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "D17": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "Renovated white tile with paired bright red accent rows and updated 34 monogram panels. Sixth Avenue uses two islands beneath the broader complex.",
+      "color": "#aa4547",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#34th_Street-Herald_Square",
+          "label": "NYC Subway archive, 34th Street-Herald Square (IND 6th Avenue Line)"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/34th_Street%E2%80%93Herald_Square_station#IND_Sixth_Avenue_Line_platforms",
+          "label": "Public Sixth Avenue four-track island layout"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "D16": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "Twin islands and orange wall trim edged in black. Upper stairs use green accents toward the west and red toward the east.",
+      "color": "#b56536",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#42nd_Street-Bryant_Park",
+          "label": "NYC Subway archive, 42nd Street-Bryant Park (IND 6th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "D15": {
+      "style": "ind",
+      "form": "dual",
+      "detail": "White wall tiles beneath a black-edged orange stripe. The uptown and downtown island profiles are not perfectly level with each other near the north.",
+      "color": "#b56536",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#47-50th_Street-Rockefeller_Center",
+          "label": "NYC Subway archive, 47-50th Street-Rockefeller Center (IND 6th Avenue Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "D14": {
+      "style": "ind",
+      "form": "island",
+      "detail": "Two stacked passenger levels, each with one island. Purple-and-black tile and a round-bore profile near the Seventh Avenue end.",
+      "color": "#684c7f",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_Queens_Boulevard_Line#7th_Avenue-53rd_Street",
+          "label": "NYC Subway archive, 7th Avenue-53rd Street (IND Queens Boulevard Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "F11": {
+      "style": "ind",
+      "form": "island",
+      "detail": "Deep single island with unusually low ceilings and a bank of long escalators; no original decorative IND tile band.",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_Queens_Boulevard_Line#Lexington_Avenue-53rd_Street",
+          "label": "NYC Subway archive, Lexington Avenue-53rd Street (IND Queens Boulevard Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "F12": {
+      "style": "ind",
+      "form": "side",
+      "detail": "Two offset levels with one side platform per level. Red beams accent tan tile; the upper ceiling has curved longitudinal metal slats.",
+      "color": "#963e3a",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_Queens_Boulevard_Line#5th_Avenue-53rd_Street",
+          "label": "NYC Subway archive, 5th Avenue-53rd Street (IND Queens Boulevard Line)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "B10": {
+      "style": "modern",
+      "form": "island",
+      "detail": "Extra-wide island and plain vertical beige wall tile without a classic IND band. Distinct from the separate BMT 57 St–7 Av station.",
+      "color": "#b5a998",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/63rd_Street_Tunnel_and_the_Second_Avenue_Subway#57th_Street",
+          "label": "NYC Subway archive, 57th Street (63rd Street Tunnel and the Second Avenue Subway)"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#57th_Street",
+          "label": "Sixth Avenue archive description of island and beige tile"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "B08": {
+      "style": "modern",
+      "form": "island",
+      "detail": "One island on each of two stacked levels. Modern light horizontal wall panels and open cross-platform sightlines replace the old orange divider.",
+      "color": "#d8d6cb",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/63rd_Street_Tunnel_and_the_Second_Avenue_Subway#Lexington_Avenue%2F63rd_Street",
+          "label": "NYC Subway archive, Lexington Avenue/63rd Street (63rd Street Tunnel and the Second Avenue Subway)"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "B06": {
+      "style": "vault",
+      "form": "side",
+      "detail": "Roosevelt Island is Manhattan borough. Deep side platforms face one another beneath an open high ceiling with no central column row.",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/63rd_Street_Tunnel_and_the_Second_Avenue_Subway#Roosevelt_Island",
+          "label": "NYC Subway archive, Roosevelt Island (63rd Street Tunnel and the Second Avenue Subway)"
+        },
+        {
+          "url": "https://www.nyc.gov/assets/dcas/downloads/pdf/cityrecord/stated-meetings/2023/stated-meeting-2023-02-02.pdf#page=126",
+          "label": "NYC Council Res. 485: Roosevelt Island is within Manhattan borough"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "R27": {
+      "style": "bmt",
+      "form": "dual",
+      "detail": "Three tracks and two island platforms; pale wall tiles, historic W monograms and a terra-cotta scene of old Whitehall.",
+      "color": "#93866b",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#Whitehall_Street",
+          "label": "Whitehall Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?109051",
+          "label": "Location photograph 109051 · David Tropiansky"
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:BMT_Broadway_Whitehall_Street_Middle_Track.jpg",
+          "label": "Whitehall middle track seen between the BMT island platforms"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "M23": {
+      "style": "bmt",
+      "form": "side",
+      "detail": "Two broad side platforms, tiled walls with B tablets and a Greek-key mosaic band.",
+      "color": "#9a8769",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Nassau_Street-Jamaica_Line#Broad_Street",
+          "label": "Broad Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?151985",
+          "label": "Location photograph 151985 · Jie Wen Li"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "R26": {
+      "style": "bmt",
+      "form": "side",
+      "detail": "Two sides of large pale rectangular tiles, a blue-tiled section on the southbound side and surviving historic Rector decoration.",
+      "color": "#b4a995",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#Rector_Street",
+          "label": "Rector Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?139274",
+          "label": "Location photograph 139274 · Robbie Rosenfeld"
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Rector_BMT_sb_plat_blue_tile_jeh.jpg",
+          "label": "Rector BMT southbound platform blue tile, primary photo"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "M22": {
+      "style": "bmt",
+      "form": "side",
+      "detail": "One side platform per level, stacked; cream-tile wall, Greek-key band and small F tablets. Do not place both platforms on one level.",
+      "color": "#a28b71",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Nassau_Street-Jamaica_Line#Fulton_Street",
+          "label": "Fulton Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?136795",
+          "label": "Location photograph 136795 · Wilfredo Castillo"
+        }
+      ],
+      "confidence": "documented_layout"
+    },
+    "R25": {
+      "style": "bmt",
+      "form": "side",
+      "detail": "Restored cream tilework, colored Cortlandt name panels and a historic To Hudson Tubes directional mosaic.",
+      "color": "#925b43",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#Cortlandt_Street-World_Trade_Center",
+          "label": "Cortlandt Street-World Trade Center station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?144741",
+          "label": "Location photograph 144741 · Robbie Rosenfeld"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "M21": {
+      "style": "bmt",
+      "form": "dual",
+      "detail": "Two public islands with bronze-toned aging tile, repeated columns and visible older fabric. Closed platform areas are scenery only.",
+      "color": "#998e76",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Nassau_Street-Jamaica_Line#Chambers_Street",
+          "label": "Chambers Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?157526",
+          "label": "Location photograph 157526 · Richard Panse"
+        },
+        {
+          "url": "https://www.loc.gov/item/2018701059/",
+          "label": "Carol M. Highsmith Nassau Chambers St platform photo, Library of Congress"
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Chambers_St_BMT_td_(2022-03-04)_38.jpg",
+          "label": "Uptown public island at Chambers Street, March 2022"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "R24": {
+      "style": "bmt",
+      "form": "island",
+      "detail": "Broad irregular upper island, with fare control at its center and period City Hall cupola tablets on the trackside walls.",
+      "color": "#987652",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#City_Hall",
+          "label": "City Hall station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?87101",
+          "label": "Location photograph 87101 · Aliandro Brathwaite"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "M20": {
+      "style": "bmt",
+      "form": "island",
+      "detail": "One public Nassau island remains in use; Greek-key trim and painted columns, with the disused former island screened from public use.",
+      "color": "#9a846e",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Nassau_Street-Jamaica_Line#Canal_Street",
+          "label": "Historic Canal Nassau fabric and photo gallery; its platform description predates the 2004 change"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?141690",
+          "label": "Location photograph 141690 · Anthony J. Liccese"
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Canal_Street_wall.jpg",
+          "label": "Photo of Nassau Canal platform partition, 2022"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=-IIMQn6f_xM",
+          "label": "Passenger train footage at the Nassau Canal and Bowery platforms after the consolidation"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "Q01": {
+      "style": "bmt",
+      "form": "side",
+      "detail": "The lower Manhattan Bridge level has two side platforms, wide beams and light glazed wall finishes; not the Broadway local platforms.",
+      "color": "#c1b6a3",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#Canal_Street",
+          "label": "Canal Street station description and photo gallery"
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Canal_Street_Northbound_BMT_Broadway_Line_Express_Platform,_December_2024.jpg",
+          "label": "Northbound Manhattan Bridge platform, December 2024"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "R23": {
+      "style": "bmt",
+      "form": "side",
+      "detail": "Broadway local level: side platforms with restored gold/red Chinatown name accents; the original central trackways are not public platforms.",
+      "color": "#ad694c",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#Canal_Street",
+          "label": "Canal Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?133213",
+          "label": "Location photograph 133213 · Wilfredo Castillo"
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:Canal_Street_Southbound_BMT_Broadway_Line_Local_Platform,_December_2024.jpg",
+          "label": "Southbound Broadway local level, December 2024"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "M19": {
+      "style": "bmt",
+      "form": "island",
+      "detail": "One public island remains; old arched recesses, Bowery name tile and B mosaic frieze. The closed island is not walkable.",
+      "color": "#997f63",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Nassau_Street-Jamaica_Line#Bowery",
+          "label": "Historic Bowery fabric and photo gallery; its platform description predates the 2004 change"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?146217",
+          "label": "Location photograph 146217 · Robbie Rosenfeld"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=-IIMQn6f_xM",
+          "label": "On-train footage at the Nassau Bowery and Canal platforms"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "R22": {
+      "style": "bmt",
+      "form": "side",
+      "detail": "Two compact side platforms, restored wall name mosaics and a narrow ornamental band over cream tiles.",
+      "color": "#a98660",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#Prince_Street",
+          "label": "Prince Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?112859",
+          "label": "Location photograph 112859 · Zach Summer"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "R21": {
+      "style": "bmt",
+      "form": "side",
+      "detail": "Original name panels and a patterned mosaic band above light tiles; keep the two short access areas legible.",
+      "color": "#708577",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#8th_Street",
+          "label": "8th Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?25545",
+          "label": "Location photograph 25545 · Warren Sze"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "L06": {
+      "style": "bmt",
+      "form": "side",
+      "detail": "Two pillar-free side platforms, a blue-green-and-yellow tile band, and newer accessibility finishes at circulation points.",
+      "color": "#758b7e",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Canarsie_Line#1st_Avenue",
+          "label": "1st Avenue station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?159409",
+          "label": "Location photograph 159409 · Marc A. Hermann / Metropolitan Transportation Authority"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "L05": {
+      "style": "bmt",
+      "form": "side",
+      "detail": "Pillar-free side platforms with original narrow olive, blue and ochre mosaic trim, including warmer brown accents.",
+      "color": "#8a7659",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Canarsie_Line#3rd_Avenue",
+          "label": "3rd Avenue station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?149515",
+          "label": "Location photograph 149515 · Bernard Chatreau"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "L03": {
+      "style": "bmt",
+      "form": "island",
+      "detail": "Canarsie island with sky-blue, green and ochre mosaic band and green-border wall surrounds. Distinct from Broadway and IRT.",
+      "color": "#658a78",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Canarsie_Line#Union_Square",
+          "label": "Union Square station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?149491",
+          "label": "Location photograph 149491 · Bernard Chatreau"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "R20": {
+      "style": "bmt",
+      "form": "dual",
+      "detail": "Two island platforms on the Broadway level; original Union Square street-scene wall tablet, 14th and 16th Street directional mosaics.",
+      "color": "#9a694e",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#14th_Street-Union_Square",
+          "label": "14th Street-Union Square station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?89779",
+          "label": "Location photograph 89779 · David Pirmann"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "L02": {
+      "style": "bmt",
+      "form": "island",
+      "detail": "Single center island, blue name plates and an old olive, ochre and light-blue frieze partly crossed by conduit.",
+      "color": "#8d8960",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Canarsie_Line#6th_Avenue",
+          "label": "6th Avenue station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?98261",
+          "label": "Location photograph 98261 · John Barnes"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "L01": {
+      "style": "bmt",
+      "form": "island",
+      "detail": "Canarsie terminal island under a high ceiling; added dark-green-edged tile bands and small blue 8 accents distinguish it from the IND level.",
+      "color": "#546959",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Canarsie_Line#8th_Avenue",
+          "label": "8th Avenue station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?109324",
+          "label": "Location photograph 109324 · Peter Ehrlich"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "R19": {
+      "style": "bmt",
+      "form": "side",
+      "detail": "Restored Broadway name mosaics and tile band. Hat imagery is a location reference; use original game artwork.",
+      "color": "#9a775d",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#23rd_Street",
+          "label": "23rd Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?136846",
+          "label": "Location photograph 136846 · Sue Bosco"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "R18": {
+      "style": "bmt",
+      "form": "side",
+      "detail": "Pale tiled sides, restored 28 Street name tablets and patterned original trim.",
+      "color": "#a19772",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#28th_Street",
+          "label": "28th Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?25508",
+          "label": "Location photograph 25508 · Warren Sze"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "R17": {
+      "style": "bmt",
+      "form": "dual",
+      "detail": "Two islands on the Broadway level with repeated steel columns and tiled trackside walls; do not merge with the IND platforms.",
+      "color": "#a39b81",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#34th_Street-Herald_Square",
+          "label": "34th Street-Herald Square station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?158847",
+          "label": "Location photograph 158847 · Nicholas Noel"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "R16": {
+      "style": "bmt",
+      "form": "dual",
+      "detail": "Broadway islands with older 42 monograms and a taller mezzanine with an oval opening above the tracks.",
+      "color": "#9a8d65",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#42nd_Street-Times_Square",
+          "label": "42nd Street-Times Square station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?147461",
+          "label": "Location photograph 147461 · Jose Garrido"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "R15": {
+      "style": "bmt",
+      "form": "side",
+      "detail": "Distinctive 1970s deep-red glazed brick side walls, a flat acoustic ceiling and terrazzo floor.",
+      "color": "#803d33",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#49th_Street",
+          "label": "49th Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?145610",
+          "label": "Location photograph 145610 · Denilson Gomez"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "R11": {
+      "style": "bmt",
+      "form": "island",
+      "detail": "Broadway center island in a tall hall, with red Lex monograms set against light wall tiles.",
+      "color": "#965851",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#Lexington_Avenue-59th_Street",
+          "label": "Lexington Avenue-59th Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?149703",
+          "label": "Location photograph 149703 · Bernard Chatreau"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "R14": {
+      "style": "bmt",
+      "form": "dual",
+      "detail": "Four tracks and two island platforms, with repeated steel columns and light tiled name panels.",
+      "color": "#a49b86",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#57th_Street",
+          "label": "57th Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?158980",
+          "label": "Location photograph 158980 · Christopher Henderson"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "R13": {
+      "style": "bmt",
+      "form": "side",
+      "detail": "White tile with ochre-orange vertical stripes under numeral tablets and restored Fifth Avenue name mosaics.",
+      "color": "#b6814c",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Broadway_Line#5th_Avenue",
+          "label": "5th Avenue station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?146695",
+          "label": "Location photograph 146695 · Mike L."
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "Q03": {
+      "style": "modern",
+      "form": "island",
+      "detail": "Wide central island with a light high ceiling, repeated ribs, and glass and steel fittings around vertical circulation.",
+      "color": "#b6b7aa",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/63rd_Street_Tunnel_and_the_Second_Avenue_Subway#72nd_Street",
+          "label": "72nd Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?147011",
+          "label": "Location photograph 147011 · Robbie Rosenfeld"
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:72nd_St_-_2_Av_-_Platform.jpg",
+          "label": "72 St platform photograph"
+        },
+        {
+          "url": "https://media.ohla-group.com/wp-content/uploads/2021/04/07160637/eng-tecno-98.pdf#page=7",
+          "label": "Judlau contractor completion report and platform photograph"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "Q04": {
+      "style": "modern",
+      "form": "island",
+      "detail": "Long high pale platform hall with repeated overhead fixtures and satin-metal passenger fittings.",
+      "color": "#c0bbae",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/63rd_Street_Tunnel_and_the_Second_Avenue_Subway#86th_Street",
+          "label": "86th Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?147047",
+          "label": "Location photograph 147047 · Robbie Rosenfeld"
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:NYC_2nd_Avenue_Subway_Q_at_86th_St_Station.jpg",
+          "label": "86 St platform and train photograph"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=JBv8Xh-mai0",
+          "label": "MTA 86 St station tour"
+        }
+      ],
+      "confidence": "public_photo"
+    },
+    "Q05": {
+      "style": "modern",
+      "form": "island",
+      "detail": "Wide high island hall; blue-and-white design accents near circulation. Reference the palette, not the original artwork.",
+      "color": "#88a5af",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/63rd_Street_Tunnel_and_the_Second_Avenue_Subway#96th_Street",
+          "label": "96th Street station description and photo gallery"
+        },
+        {
+          "url": "https://www.nycsubway.org/perl/show?146594",
+          "label": "Location photograph 146594 · Nicholas Noel"
+        },
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:96th_Street_Station_(31437821210)_(2).jpg",
+          "label": "MTA 96 St opening photograph"
+        },
+        {
+          "url": "https://www.youtube.com/watch?v=19phJ1RZRBI",
+          "label": "MTA 96 St official station tour confirms built platform layout"
+        }
+      ],
+      "confidence": "public_photo"
+    }
+  }
+}

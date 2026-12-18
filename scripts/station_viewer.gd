@@ -2,8 +2,11 @@ extends CharacterBody3D
 ## View the stations on foot or take over the same train in either direction.
 const Train := preload("res://scripts/line_1/r62a.gd")
 const Hud := preload("res://scripts/line_1/ride_hud.gd")
+const StationDoors := preload("res://scripts/line_1/station_doors.gd")
 @onready var ride: Train = $"../R62A"
 var hud := Hud.new()
+var station_doors := StationDoors.new()
+var next_door_hint := 0.0
 
 @onready var south: Node3D = $"../SouthFerry"
 @onready var rector: Node3D = $"../RectorSt"
@@ -12,6 +15,7 @@ var flying := false
 var fly_return := Transform3D.IDENTITY
 var fly_pitch := 0.0
 var has_fly_return := false
+var route_label := ""
 var stairs: Array[Vector3] = []
 const EYE := 1.64
 
@@ -24,7 +28,7 @@ func _ready() -> void:
         var body := StaticBody3D.new()
         station.add_child(body)
         for obj: MeshInstance3D in station.get_node("Model").find_children("*", "MeshInstance3D", true, false):
-            if obj.name.begins_with("GEO-Visual treads"):
+            if obj.name.begins_with("GEO-Visual treads") or StationDoors.is_door_mesh(obj):
                 continue
             if obj.name.begins_with("GEO-Walk slope"):
                 # Locate the actual foot of each lower flight for the walking HUD.
@@ -46,6 +50,9 @@ func _ready() -> void:
             collider.shape = shapes[mesh]
             body.add_child(collider)
             collider.global_transform = obj.global_transform
+    add_child(station_doors)
+    station_doors.setup([south, rector])
+    station_doors.call_deferred("setup", [south, rector])
     var layer := CanvasLayer.new()
     add_child(layer)
     hud.train = ride
@@ -54,6 +61,13 @@ func _ready() -> void:
 
 func jump_to(index: int) -> void:
     has_fly_return = false
+    route_label = ""
+    hud.route_walk = false
+    var extension := get_parent().get_node_or_null("FullLine1")
+    if extension != null:
+        extension.clear_station()
+        if extension.built and index in [1,2]:
+            extension.selection.set_current_station(index-1)
     if ride.active:
         camera.make_current()
         ride.leave_controls()
@@ -68,6 +82,12 @@ func jump_to(index: int) -> void:
         8: _track_view(0.108, 2.76, 0.0)
         9: _track_view(0.31, 2.35, -1.95)
         0: _transfer_view()
+
+func enter_route_station(frame: Node3D, feet: Vector3, station: String) -> void:
+    route_label = station
+    has_fly_return = false
+    _pose(frame,feet+Vector3.UP*EYE,0,-6)
+    camera.make_current()
 
 func _transfer_view() -> void:
     var layout = $"../Railway".layout
@@ -96,6 +116,12 @@ func _pose(anchor: Node3D, eye: Vector3, yaw: float, pitch: float, fly := false)
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo:
         var k: Key = event.physical_keycode
+        if k == KEY_F3:
+            var extension := get_parent().get_node_or_null("FullLine1")
+            if extension != null:
+                get_tree().set_meta("manhattan_origin",extension.position_on_map())
+            get_tree().change_scene_to_file("res://scenes/manhattan_preview.tscn")
+            return
         if k == KEY_H:
             hud.visible = not hud.visible
             return
@@ -107,6 +133,7 @@ func _unhandled_input(event: InputEvent) -> void:
             camera.make_current()
             return
         if k == KEY_T:
+            if not route_label.is_empty(): return
             if not ride.active:
                 ride.take_controls()
             elif ride.at_station():
@@ -126,6 +153,9 @@ func _unhandled_input(event: InputEvent) -> void:
                 KEY_E: ride.toggle_doors()
                 KEY_R: ride.change_ends()
             return
+        elif k == KEY_E and not flying:
+            station_doors.use(camera, self)
+            next_door_hint = 0.0
         elif k == KEY_F and event.shift_pressed:
             if flying:
                 if has_fly_return:
@@ -166,7 +196,16 @@ func _axis(positive: Key, negative: Key) -> float:
     return float(Input.is_physical_key_pressed(positive)) - float(Input.is_physical_key_pressed(negative))
 
 func _physics_process(delta: float) -> void:
+    var extension := get_parent().get_node_or_null("FullLine1")
+    if extension != null and extension.is_map_open(): return
+    if ride.active or flying:
+        hud.door_action = ""
     if ride.active: return
+    if not flying:
+        next_door_hint -= delta
+        if next_door_hint <= 0.0:
+            hud.door_action = station_doors.hint(camera, self)
+            next_door_hint = 0.10
     _walking_hints()
     var direction := Vector3(_axis(KEY_D, KEY_A), 0, _axis(KEY_S, KEY_W)).normalized()
     var fast := Input.is_physical_key_pressed(KEY_SHIFT)
@@ -188,7 +227,10 @@ func _physics_process(delta: float) -> void:
                 global_position += step
         move_and_slide()
         if global_position.y < -10:
-            jump_to(1)
+            if not route_label.is_empty() and extension != null and extension.built:
+                extension.go_to(extension.station_index)
+            else:
+                jump_to(1)
 
 
 func _walking_hints() -> void:
@@ -196,6 +238,10 @@ func _walking_hints() -> void:
     if flying:
         hud.location = "Обзор без коллизий"
         hud.on_foot = "Shift + F: вернуться к ходьбе"
+        return
+    if not route_label.is_empty():
+        hud.location = route_label
+        hud.on_foot = "Линия 1  ·  F2: станции"
         return
     var best := INF
     var nearest := Vector3.ZERO

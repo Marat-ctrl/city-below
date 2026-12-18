@@ -5,8 +5,18 @@ const Car := preload("res://scripts/trains/r62a_car.gd")
 const Gauges := preload("res://scripts/trains/cab_gauges.gd")
 const PITCH := 15.6464
 const NUMBERS := [2411, 2412, 2413, 2414, 2415, 1876, 1877, 1878, 1879, 1880]
-const MAX_SPEED := 10.0
+const MPH := .44704
+# Reference for audio normalization, not a clamp on train velocity.
+const MAX_SPEED := 55.0 * MPH
+const SERVICE_BRAKE := 2.5 * MPH  # NTSB RAR-90/01, p. 17 (R-62A blended service brake).
+const APPROACH_BRAKE := .87
+const POWER_JERK := .78
+const BRAKE_JERK := .94
+const TRACTION_CUT_JERK := 2.85
 const DOOR_SECONDS := 1.05
+# Legacy DC traction estimate from the NYCT speed review, not a measured R-62A curve.
+const TRACTION_MPH := [0.0, 13.0, 18.0, 23.0, 29.0, 36.0, 43.0, 50.0, 55.0]
+const TRACTION_MPH_S := [2.50, 2.50, 1.64, .98, .63, .36, .19, .055, 0.0]
 enum View { CAB, EXTERIOR, SALOON }
 
 var cars: Array[Car] = []
@@ -16,6 +26,8 @@ var arrival: float
 var progress: float
 var direction := 1
 var speed := 0.0
+var acceleration := 0.0
+var _approaching_stop := false
 var door_amount := 1.0
 var doors_open := true
 var active := false
@@ -140,14 +152,67 @@ func _physics_process(delta: float) -> void:
     if not active and cab_amount != float(cab_open):
         _move_cab_door(delta)
     if not active and (not at_station() or door_amount == 1): return
-    var power := active and (Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
-    var brake := active and (Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))
+    var extension := get_parent().get_node_or_null("FullLine1")
+    var map_open := extension != null and extension.has_method("is_map_open") and bool(extension.call("is_map_open"))
+    var can_drive := active and not map_open
+    var power := can_drive and (Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
+    var brake := can_drive and (Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN))
     drive_step(delta, float(power), brake)
     if active:
-        var stopping := brake or speed*speed >= 2.0*1.35*remaining()
-        var traction := power and door_amount == 0.0 and not stopping and speed < MAX_SPEED
+        var stopping := brake or _approaching_stop
+        var traction := power and door_amount == 0.0 and not stopping and not at_station()
         gauges.set_readings(speed, float(traction), stopping)
         _place_camera()
+
+
+func _coast_loss() -> float:
+    return .035 + .00011 * speed * speed
+
+
+func _traction() -> float:
+    var mph := speed / MPH
+    if mph >= TRACTION_MPH[-1]:
+        return 0.0
+    for i in range(1, TRACTION_MPH.size()):
+        if mph <= TRACTION_MPH[i]:
+            var fraction := inverse_lerp(TRACTION_MPH[i-1], TRACTION_MPH[i], mph)
+            var nominal := lerpf(TRACTION_MPH_S[i-1], TRACTION_MPH_S[i], fraction)*MPH
+            return nominal+_coast_loss()*(1.0-smoothstep(50.0,55.0,mph))
+    return 0.0
+
+
+func _grade_force() -> float:
+    # Use average grade across the cars, not just the slope at the cab.
+    var half_consist := (NUMBERS.size()-1)*PITCH*.5
+    var lo := maxf(0.0, progress-half_consist)
+    var hi := minf(route.get_baked_length(), progress+half_consist)
+    if hi-lo < .1:
+        return 0.0
+    var rise := route.sample_baked(hi).y-route.sample_baked(lo).y
+    return -9.80665*direction*rise/(hi-lo)
+
+
+func _stop_distance(brake_rate: float) -> float:
+    var time_to_brake := maxf(0.0,(acceleration+brake_rate)/BRAKE_JERK)
+    var time_to_halt := (acceleration+sqrt(acceleration*acceleration+2.0*BRAKE_JERK*speed))/BRAKE_JERK
+    var ramp := minf(time_to_brake,time_to_halt)
+    var ramp_distance := speed*ramp+.5*acceleration*ramp*ramp-BRAKE_JERK*ramp*ramp*ramp/6.0
+    var after_ramp := maxf(0.0,speed+acceleration*ramp-.5*BRAKE_JERK*ramp*ramp)
+    return ramp_distance+after_ramp*after_ramp/(2.0*brake_rate)
+
+
+func _station_brake(distance: float, grade: float) -> float:
+    var low := .045
+    var high := maxf(low,SERVICE_BRAKE-grade)
+    # Solve for the service pressure that reaches the marker, allowing for brake build-up.
+    for i in 12:
+        var trial := (low+high)*.5
+        if _stop_distance(trial) > distance:
+            low = trial
+        else:
+            high = trial
+    return -(low+high)*.5
+
 
 func drive_step(delta: float, throttle: float, braking: bool) -> void:
     if active and cab_amount > 0.0:
@@ -160,17 +225,43 @@ func drive_step(delta: float, throttle: float, braking: bool) -> void:
     door_amount = move_toward(door_amount, float(doors_open), delta / DOOR_SECONDS)
     if previous != door_amount:
         _place_doors()
-    if door_amount > 0 or distance <= 0.0: return
-    if speed == 0 and (braking or throttle == 0): return
-    var acceleration := -2.0 if braking else (1.15 if throttle > 0 else -0.18)
-    speed = minf(sqrt(2.0*1.35*distance), clampf(speed+acceleration*delta, 0, MAX_SPEED))
-    if distance <= speed*delta + 0.001:
+    if door_amount > 0.0 or distance <= 0.0: return
+    if speed == 0.0 and (braking or throttle <= 0.0):
+        acceleration = 0.0
+        return
+
+    var grade := _grade_force()
+    var approach_rate := maxf(.12,APPROACH_BRAKE-grade)
+    if speed > 0.0 and distance <= _stop_distance(approach_rate)+.20*speed:
+        _approaching_stop = true
+    var request := _traction()*clampf(throttle,0.0,1.0)-_coast_loss()+grade
+    if braking:
+        request = -SERVICE_BRAKE+grade
+    elif _approaching_stop:
+        request = minf(request,_station_brake(distance,grade))
+
+    var last_speed := speed
+    var last_acceleration := acceleration
+    var jerk := BRAKE_JERK if request < acceleration else POWER_JERK
+    if braking:
+        # Drop the still-powered motor effort ahead of the slower air-brake build-up.
+        jerk = lerpf(jerk,TRACTION_CUT_JERK,smoothstep(0.0,.85,acceleration-grade))
+    acceleration = move_toward(acceleration,request,jerk*delta)
+    speed = maxf(0.0,last_speed+(last_acceleration+acceleration)*.5*delta)
+    var advance := (last_speed+speed)*.5*delta
+    if distance <= advance+.001 or (_approaching_stop and distance < .018 and speed < .11):
         progress = arrival if direction > 0 else departure
         speed = 0.0
+        acceleration = 0.0
+        _approaching_stop = false
         doors_open = true
     else:
-        progress += direction * speed * delta
+        progress += direction * advance
+        if speed == 0.0:
+            acceleration = 0.0
+            _approaching_stop = false
     _place_cars()
+
 
 func set_view(which: View) -> void:
     view = which

@@ -92,7 +92,7 @@ func _voice(key: String, clip: AudioStream) -> AudioStreamPlayer:
     return voice
 
 func _unhandled_input(event: InputEvent) -> void:
-    if event is InputEventKey and event.physical_keycode==KEY_M and event.pressed and not event.echo:
+    if event is InputEventKey and event.physical_keycode==KEY_M and event.shift_pressed and event.pressed and not event.echo:
         _toggle()
 
 func _toggle() -> void:

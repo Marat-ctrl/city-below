@@ -6,6 +6,7 @@ from itertools import pairwise
 from math import sin, cos, pi, radians
 from mathutils import Vector, geometry
 import public_access
+import transfer_details
 import vertical_profile as levels
 import fare_fixtures
 
@@ -379,6 +380,7 @@ def build(b):
     STREET = levels.PLAZA if b.sf else levels.RECTOR
     if b.sf:
         public_access.draw(b,roads,aperture,headhouse)
+        transfer_details.build(b)
     ceiling(b,holes)
     b.layer("16 | Street")
     pavement(b,roads)

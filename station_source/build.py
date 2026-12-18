@@ -17,6 +17,10 @@ sys.path.insert(0, str(BASE))
 import architecture
 import south_seals
 import rector_seals
+import service_rooms
+import elevator
+import south_details
+import rector_details
 import vertical_profile as levels
 
 DST = BASE.parent / "assets" / "stations"
@@ -563,26 +567,6 @@ def stairs(x, start, sign, width, steps, z=None, rise=0.172, landing=True):
     flush("Stair railings")
 
 
-def door(x, y, sign, w=1.03):
-    look = "W" if sign == 1 else "E"
-    z = level
-    box("dark", x - sign * 0.022, y, z + 1.082, 0.054, w + 0.064, 2.164)
-    box("silver" if sf else "ivory", x - sign * 0.055, y, z + 1.054, 0.031, w, 2.108)
-    box("rubber", x - sign * 0.075, y, z + 0.415, 0.018, w * 0.73, 0.405)
-    for i in range(9):
-        box("nickel", x - sign * 0.087, y, z + 0.235 + 0.044 * i, 0.024, w * 0.699, 0.019)
-    box("steel", x - sign * 0.079, y - w * 0.39, z + 1.038, 0.052, 0.095, 0.302)
-    rod(
-        "steel",
-        (x - sign * 0.146, y - w * 0.38, z + 1.052),
-        (x - sign * 0.146, y - w * 0.23, z + 1.052),
-        0.021,
-    )
-    box("steel", x - sign * 0.119, y - w * 0.37, z + 1.052, 0.07, 0.044, 0.052)
-    rect("burgundy", x - sign * 0.075, y, z + 1.642, 0.244, 0.082, look)
-    rect("ivory", x - sign * 0.077, y, z + 1.64, 0.188, 0.012, look)
-
-
 def bench(x, y, sign):
     z = level
     for f in (-1.14, 0, 1.14):
@@ -755,9 +739,7 @@ def rector():
             if sign > 0 and d > 0:
                 # The north end neck beside utility rooms is only 38 inches.
                 x = sign * (edge + 38 * INCH)
-                box("charcoal", (x + xx + 1.11) * 0.5, 75.63, z + 1.501, wall - x, 5.678, 3.0)
-                for sy in [74.9, 77.24]:
-                    door(x, sy, 1)
+                service_rooms.rector_neck(sys.modules[__name__], x, wall)
             else:
                 for side in BOTH:
                     box(
@@ -903,54 +885,17 @@ def ferry():
             box("nickel", side * 2.503, y + 0.32 * d, z + 2.686, 2.092, 0.075, 0.096)
             wayfinding(side * 2.661, y + 0.32 * d, d, "park" if d == 1 else "ferry")
     flush("Open riser stairs")
-    # Lift shaft with brushed split doors.
-    y = 19.81
-    box("enamel", 0, y, z + 1.679, 2.56, 2.49, 3.358)
-    for s in BOTH:
-        box("steel", 0, y + s * 1.258, z + 1.151, 1.62, 0.078, 2.301)
-        box("black", 0, y + s * 1.297, z + 1.075, 1.428, 0.034, 2.15)
-        for d in BOTH:
-            box("silver", d * 0.349, y + s * 1.316, z + 1.064, 0.685, 0.033, 2.128)
-            box("nickel", d * 0.673, y + s * 1.341, z + 1.064, 0.021, 0.027, 2.128)
-        box("black", 0, y + s * 1.302, z + 2.231, 0.392, 0.026, 0.107)
-        box("signal", 0, y + s * 1.32, z + 2.231, 0.122, 0.021, 0.033)
-        box("steel", 0.975, y + s * 1.262, z + 1.087, 0.161, 0.038, 0.39)
-        rod("black", (0.975, y + s * 1.279, z + 1.088), (0.975, y + s * 1.292, z + 1.088), 0.037)
-        box("rose", s * 1.28, y, z + 0.088, 0.046, 2.5, 0.176)
-    flush("Lift")
+    elevator.build(sys.modules[__name__])
     layer("11 | Operations")
-    for sign in BOTH:
-        xx = sign * (edge - 56 * INCH)
-        room = abs(xx)
-        # Split cladding at arc stations so the block follows the platform.
-        for cy, length in [(-77.35, 21.8), (76.7, 16.0)]:
-            a = cy - length / 2
-            b = cy + length / 2
-            if sign == 1:
-                strip("enamel", 0, a, b, z + 1.65, room * 2, 1.2192, 3.3)
-                for d in BOTH:
-                    box("dark", 0, cy + d * (length * 0.5 + 0.021), z + 2.44, 2.02, 0.049, 0.54)
-                    rect(
-                        "uptown",
-                        0,
-                        cy + d * (length * 0.5 + 0.051),
-                        z + 2.44,
-                        2.0,
-                        0.49,
-                        "N" if d == 1 else "S",
-                    )
-            strip("rose", xx, a, b, z + 0.082, 0.042, 1.2192, 0.164)
-            for sy in [a + 2.38, b - 3.1]:
-                door(xx, sy, -sign)
-            for sy in [a + 0.55, b - 0.55]:
-                box("china", xx, sy, z + 1.645, 0.124, 0.502, 3.29)
-            if cy > 0:
-                for j in range(6):
-                    sy = cy + (j - 2.5) * 1.193
-                    box("steel", xx, sy, z + 1.737, 0.124, 1.2, 1.595)
-                    box("glass", xx + sign * 0.068, sy, z + 1.738, 0.044, 1.121, 1.503)
-                    box("aluminium", xx + sign * 0.097, sy, z + 2.193, 0.046, 1.124, 0.043)
-        flush("Control room and services")
+    room = edge - 56 * INCH
+    for center, length in [(-77.35, 21.8), (76.7, 16.0)]:
+        first, last = center - length / 2, center + length / 2
+        service_rooms.south_operations(sys.modules[__name__], room, first, last, center, center > 0)
+        for side in BOTH:
+            s = center + side * (length * .5 + .021)
+            box("dark", 0, s, z + 2.44, 2.02, .049, .54)
+            rect("uptown", 0, s + side * .030, z + 2.44, 2.0, .49, "N" if side == 1 else "S")
+        flush("Operations room wayfinding")
     layer("12 | Bumpers and stop lights")
     strip("enamel", 0, -throat - 0.2, -throat, 2.12, 2 * outer, 1.2, 5.046)
     for s in BOTH:
@@ -1149,5 +1094,7 @@ for title, sf in [("south_ferry", True), ("rector_st", False)]:
     details()
     architecture.build(sys.modules[__name__])
     south_seals.build(sys.modules[__name__])
+    south_details.build(sys.modules[__name__])
+    rector_details.build(sys.modules[__name__])
     rector_seals.build(sys.modules[__name__])
     save_scene()

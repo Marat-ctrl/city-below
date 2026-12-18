@@ -130,7 +130,14 @@ func _test() -> void:
     key(viewer,KEY_R)
     key(viewer,KEY_T)
     check(float(run.active and not run.doors_open and run.direction == 1),1,"no exit, reversal or doors while moving")
-    for tick in 120: run.drive_step(1.0/60,0,true)
+    var peak_service := 0.0
+    var first_service: float = run.acceleration
+    run.drive_step(1.0/60,0,true)
+    check(float(absf(float(run.acceleration)-first_service) < .06),1,"smooth manual brake application")
+    for tick in 299:
+        run.drive_step(1.0/60,0,true)
+        peak_service = maxf(peak_service,-float(run.acceleration))
+    check(float(peak_service > 1.04 and peak_service < 1.14),1,"credible R62A service brake rate")
     check(run.speed,0,"service brake")
     key(viewer,KEY_E)
     check(float(not run.doors_open),1,"no boarding between stations")
@@ -197,6 +204,7 @@ func _board(viewer: CharacterBody3D, car: Node3D, side: int) -> void:
 func _drive(run: Node3D) -> void:
     var lead = run.cars[run.lead_index()]
     var biggest_step := 0.0
+    var peak_speed := 0.0
     var biggest_turn := 0.0
     var worst_joint := 0.0
     var guard_gap := INF
@@ -204,6 +212,7 @@ func _drive(run: Node3D) -> void:
         var last: Vector3 = lead.position
         var facing: Vector3 = lead.basis.z
         run.drive_step(1.0/60,1.0,false)
+        peak_speed = maxf(peak_speed,run.speed)
         biggest_step = maxf(biggest_step,last.distance_to(lead.position))
         biggest_turn = maxf(biggest_turn,facing.angle_to(lead.basis.z))
         if i%4 == 0:
@@ -218,9 +227,11 @@ func _drive(run: Node3D) -> void:
                     var w := Vector3(x,0,-7.69)
                     var span: Vector3 = b.to_global(b.facing*w)-a.to_global(a.facing*v)
                     guard_gap = minf(guard_gap,span.dot(a.basis.z*a.facing))
-    print("Step ",biggest_step," m, yaw ",rad_to_deg(biggest_turn)," deg, joint ",worst_joint," m, clearance ",guard_gap," m")
-    check(float(biggest_step < 0.171),1,"no jumps")
-    check(float(biggest_turn < deg_to_rad(0.2)),1,"no direction jumps")
+    print("Peak ",peak_speed*3.6," km/h, step ",biggest_step," m, yaw ",rad_to_deg(biggest_turn),
+        " deg, joint ",worst_joint," m, clearance ",guard_gap," m")
+    check(float(peak_speed > 10.1),1,"no artificial 36 km/h cap")
+    check(float(biggest_step < peak_speed/60.0 + .015),1,"no position jumps beyond speed")
+    check(float(biggest_turn < deg_to_rad(peak_speed*.019 + .07)),1,"no direction jumps")
     check(float(worst_joint<0.0003 and guard_gap>0),1,"couplings and guards")
     check(run.speed,0,"train stopped")
     check(run.remaining(),0,"correct stopping point")

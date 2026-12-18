@@ -6,6 +6,7 @@ const Car := preload("res://scripts/trains/r62a_car.gd")
 @onready var sf: Node3D = $"../SouthFerry"
 @onready var rc: Node3D = $"../RectorSt"
 @onready var ride := $"../R62A"
+@onready var full_route := get_node_or_null("../FullLine1")
 @onready var daylight := environment.sky
 
 var south_deck: MeshInstance3D
@@ -89,6 +90,11 @@ func _process(_delta: float) -> void:
     var ferry := 1.0 - smoothstep(163.0,465.0,-p.z)
     var exterior_y := lerpf(8.44,14.55,ferry)
     var outdoor := smoothstep(exterior_y-1.74,exterior_y+.99,p.y)
+    var route_daylight := -1.0
+    if full_route:
+        route_daylight = full_route.station_daylight_at(p)
+    if route_daylight >= 0.0:
+        outdoor = route_daylight
     cam.far = lerpf(250,1450,outdoor)
     var tunnel := tunnel_factor(p)
     _platform_shade()
@@ -97,7 +103,7 @@ func _process(_delta: float) -> void:
     beam.global_transform = lead.global_transform * Transform3D(Basis(Vector3.RIGHT,-.117),Vector3(0,1.24,-7.86))
     sun.visible = outdoor > 0
     sun.light_energy = outdoor*1.18
-    _reflections(p, tunnel, outdoor)
+    _reflections(p, tunnel, outdoor, route_daylight >= 0.0)
     var bounce := Color("ded7ce").lerp(Color("a9b5c3"),tunnel)
     environment.ambient_light_color = bounce.lerp(Color("dce6f6"),outdoor)
     environment.ambient_light_energy = lerpf(lerpf(.16,.095,tunnel),.86,outdoor)
@@ -111,9 +117,9 @@ func _platform_shade() -> void:
     train.x = ride.progress - ride.arrival
     rector_deck.set_instance_shader_parameter("train", train)
 
-func _reflections(p: Vector3, tunnel: float, outdoor: float) -> void:
+func _reflections(p: Vector3, tunnel: float, outdoor: float, is_extended: bool) -> void:
     # The upper landing sees daylight before the stairs are in direct sun.
-    var street := outdoor > 0.02 or p.y > (11.4 if p.z > -180.0 else 5.42)
+    var street := outdoor > 0.02 or (not is_extended and p.y > (11.4 if p.z > -180.0 else 5.42))
     environment.sky = daylight if street else underground
     var yaw := lerp_angle(sf.rotation.y, rc.rotation.y, smoothstep(122, 341, -p.z))
     environment.sky_rotation = Vector3.ZERO if street else Vector3.UP * yaw

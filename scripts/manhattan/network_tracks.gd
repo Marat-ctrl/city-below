@@ -1,0 +1,379 @@
+extends Node3D
+## Sweep schematic GTFS corridors into a single physical rail bed per shared alignment.
+
+const Extrusion := preload("res://scripts/line_1/extrusion.gd")
+const GAUGE := 1.435
+const HEAD_WIDTH := .06985
+const RAIL_OFFSET := (GAUGE + HEAD_WIDTH) * .5
+const TRACK_OFFSET := 1.905
+const SAMPLE_LENGTH := 5.4
+const MERGE_CELL := 12.0
+const MESH_CELL := 124.0
+const OVERLAP_GRADE := .66
+const EXACT_LATERAL := .18
+const SAME_FAMILY_LATERAL := 1.42
+const TIE_SPACING := .6096
+const DETAIL_RANGE := 165.0
+const RAIL_RANGE := 1920.0
+
+class TrackSpan:
+    var begin: Vector3
+    var end: Vector3
+    var right_begin: Vector3
+    var right_end: Vector3
+    var planar_begin: Vector2
+    var planar_end: Vector2
+    var heading: Vector2
+    var length_xy: float
+    var distance: float
+    var family: String
+
+    func _init(a: Vector3, b: Vector3, ra: Vector3, rb: Vector3, mile: float, trunk: String) -> void:
+        begin = a
+        end = b
+        right_begin = ra
+        right_end = rb
+        planar_begin = Vector2(a.x,a.z)
+        planar_end = Vector2(b.x,b.z)
+        var motion := planar_end-planar_begin
+        length_xy = motion.length()
+        heading = motion.normalized()
+        distance = mile
+        family = trunk
+
+    func slice(a: float, b: float) -> TrackSpan:
+        return TrackSpan.new(begin.lerp(end,a),begin.lerp(end,b),
+            right_begin.lerp(right_end,a).normalized(),right_begin.lerp(right_end,b).normalized(),
+            distance+begin.distance_to(end)*a,family)
+
+    func middle() -> Vector2:
+        return (planar_begin+planar_end)*.5
+
+var _merge_grid := {}
+var _render_grid := {}
+var _palette := {}
+var _sleeper: BoxMesh
+var _generated: Node3D
+var _raw_length := 0.0
+var _track_length := 0.0
+var _span_count := 0
+var _spacing_at: Callable
+var _align_at: Callable
+var _lead_at: Callable
+var _allows_span: Callable
+
+
+func build(lines: Array, project: Callable, elevation: Callable = Callable(),
+        spacing_at: Callable = Callable(), align_at: Callable = Callable(), lead_at: Callable = Callable(),
+        allows_span: Callable = Callable()) -> void:
+    if is_instance_valid(_generated):
+        remove_child(_generated)
+        _generated.queue_free()
+    _generated = Node3D.new()
+    _generated.name = "RailCorridors"
+    add_child(_generated)
+    _merge_grid.clear()
+    _render_grid.clear()
+    _raw_length = 0
+    _track_length = 0
+    _span_count = 0
+    _spacing_at = spacing_at
+    _align_at = align_at
+    _lead_at = lead_at
+    _allows_span = allows_span
+    if project.is_valid():
+        for line: Dictionary in lines:
+            var route_id := String(line.get("id",""))
+            for path: Array in line.get("paths",[]):
+                _add_path(path,route_id,project,elevation)
+    set_meta("raw_length_m",_raw_length)
+    set_meta("retained_length_m",_track_length)
+    set_meta("modeled_track_length_m",2.0*_track_length)
+    set_meta("deduplicated_length_m",_raw_length-_track_length)
+    set_meta("retained_segments",_span_count)
+    _merge_grid.clear()
+    _make_materials()
+    for cell: Vector2i in _render_grid:
+        _assemble(cell,_render_grid[cell])
+    _render_grid.clear()
+
+
+func _family(route_id: String) -> String:
+    var id := route_id.to_upper().trim_suffix("X")
+    match id:
+        "1","2","3":
+            return "Broadway–7 Av"
+        "4","5","6":
+            return "Lexington Av"
+        "A","C","E":
+            return "8 Av"
+        "B","D","F","M":
+            return "6 Av"
+        "N","Q","R","W":
+            return "Broadway"
+        "J","Z":
+            return "Nassau St"
+    return id
+
+
+func _add_path(path: Array, route_id: String, project: Callable, elevation: Callable) -> void:
+    var vertices := _sample_path(path,route_id,project,elevation)
+    if vertices.size()<2:
+        return
+    var family := _family(route_id)
+    if _lead_at.is_valid():
+        var start: Vector3 = _lead_at.call(vertices[0],family,vertices[0]-vertices[1])
+        var finish: Vector3 = _lead_at.call(vertices[-1],family,vertices[-1]-vertices[-2])
+        if start.distance_to(vertices[0]) > 1.0: vertices.insert(0,start)
+        if finish.distance_to(vertices[-1]) > 1.0: vertices.append(finish)
+    if _align_at.is_valid():
+        var corrected := PackedVector3Array()
+        for i in range(1,vertices.size()):
+            var a: Vector3 = vertices[i-1]
+            var b: Vector3 = vertices[i]
+            var cuts := maxi(1,ceili(a.distance_to(b)/8.0))
+            for j in cuts:
+                var sample: Vector3 = _align_at.call(a.lerp(b,float(j)/cuts),family)
+                if corrected.is_empty() or corrected[-1].distance_squared_to(sample) > .0025:
+                    corrected.append(sample)
+        var last: Vector3 = _align_at.call(vertices[-1],family)
+        if corrected.is_empty() or corrected[-1].distance_squared_to(last) > .0025:
+            corrected.append(last)
+        vertices = corrected
+    var has_link := PackedByteArray()
+    has_link.resize(vertices.size()+1)
+    for i in range(1,vertices.size()):
+        has_link[i] = 1 if not _allows_span.is_valid() or _allows_span.call(vertices[i-1],vertices[i],family) else 0
+    var rights := PackedVector3Array()
+    for i in vertices.size():
+        var heading := vertices[i+has_link[i+1]]-vertices[i-has_link[i]]
+        heading.y = 0
+        rights.append(heading.normalized().cross(Vector3.UP) if heading.length_squared()>.001
+            else (rights[-1] if i>0 else Vector3.RIGHT))
+    var mileage := 0.
+    for i in range(1,vertices.size()):
+        var origin := vertices[i-1]
+        var target := vertices[i]
+        var length := origin.distance_to(target)
+        if not has_link[i]:
+            mileage += length
+            continue
+        var cuts := maxi(1,ceili(length/SAMPLE_LENGTH))
+        for j in cuts:
+            var a := float(j)/cuts
+            var b := float(j+1)/cuts
+            var span := TrackSpan.new(origin.lerp(target,a),origin.lerp(target,b),
+                rights[i-1].lerp(rights[i],a).normalized(),rights[i-1].lerp(rights[i],b).normalized(),
+                mileage+length*a,family)
+            _deduplicate(span)
+        mileage += length
+
+
+func _sample_path(path: Array, route_id: String, project: Callable, elevation: Callable) -> PackedVector3Array:
+    var vertices := PackedVector3Array()
+    var previous_latitude := 0.0
+    var previous_longitude := 0.0
+    var previous_point := Vector3.ZERO
+    for coord: Array in path:
+        if coord.size()<2:
+            continue
+        var latitude := float(coord[0])
+        var longitude := float(coord[1])
+        var point: Vector3 = project.call(latitude,longitude)
+        if not point.is_finite():
+            continue
+        if not vertices.is_empty():
+            var run := Vector2(point.x-previous_point.x,point.z-previous_point.z).length()
+            if run <= .05:
+                continue
+            if elevation.is_valid():
+                var cuts := maxi(1,ceili(run/SAMPLE_LENGTH))
+                for j in range(1,cuts):
+                    var blend := float(j)/cuts
+                    var intermediate := previous_point.lerp(point,blend)
+                    vertices.append(_apply_elevation(intermediate,
+                        lerpf(previous_latitude,latitude,blend),lerpf(previous_longitude,longitude,blend),
+                        route_id,elevation))
+        vertices.append(_apply_elevation(point,latitude,longitude,route_id,elevation))
+        previous_latitude = latitude
+        previous_longitude = longitude
+        previous_point = point
+    return vertices
+
+
+func _apply_elevation(point: Vector3, latitude: float, longitude: float, route_id: String, elevation: Callable) -> Vector3:
+    if elevation.is_valid():
+        var level := float(elevation.call(latitude,longitude,route_id))
+        if is_finite(level):
+            point.y = level
+    return point
+
+
+func _cell(point: Vector2, width: float) -> Vector2i:
+    return Vector2i(floori(point.x/width),floori(point.y/width))
+
+
+func _overlap(fresh: TrackSpan, existing: TrackSpan) -> Vector2:
+    var tolerance := SAME_FAMILY_LATERAL if fresh.family == existing.family else EXACT_LATERAL
+    if absf(fresh.heading.dot(existing.heading)) < .984:
+        return Vector2.ZERO
+    var t0 := (existing.planar_begin-fresh.planar_begin).dot(fresh.heading)
+    var t1 := (existing.planar_end-fresh.planar_begin).dot(fresh.heading)
+    var lo := maxf(0,minf(t0,t1))
+    var hi := minf(fresh.length_xy,maxf(t0,t1))
+    if hi-lo<.019:
+        return Vector2.ZERO
+    for at: float in [lo,hi]:
+        var a := fresh.planar_begin+fresh.heading*at
+        var u := clampf((a-existing.planar_begin).dot(existing.heading)/existing.length_xy,0,1)
+        var b := existing.planar_begin.lerp(existing.planar_end,u)
+        var delta := a-b
+        if absf(delta.cross(fresh.heading))>tolerance:
+            return Vector2.ZERO
+        var ours := lerpf(fresh.begin.y,fresh.end.y,at/fresh.length_xy)
+        var theirs := lerpf(existing.begin.y,existing.end.y,u)
+        if absf(ours-theirs)>OVERLAP_GRADE:
+            return Vector2.ZERO
+    return Vector2(lo,hi)
+
+
+func _deduplicate(span: TrackSpan) -> void:
+    if span.length_xy<.023:
+        return
+    _raw_length += span.begin.distance_to(span.end)
+    var indices: Array[Vector2] = []
+    var cell := _cell(span.middle(),MERGE_CELL)
+    for x in range(-1,2):
+        for y in range(-1,2):
+            for other: TrackSpan in _merge_grid.get(cell+Vector2i(x,y),[]):
+                var found := _overlap(span,other)
+                if found.y>found.x:
+                    indices.append(found)
+    if indices.is_empty():
+        _retain(span)
+        return
+    indices.sort_custom(func (a: Vector2,b: Vector2) -> bool: return a.x<b.x)
+    var cursor := 0.
+    for overlap in indices:
+        if overlap.x>cursor+.047:
+            _retain(span.slice(cursor/span.length_xy,overlap.x/span.length_xy))
+        cursor = maxf(cursor,overlap.y)
+        if cursor >= span.length_xy-.047:
+            return
+    if span.length_xy>cursor+.047:
+        _retain(span.slice(cursor/span.length_xy,1.0))
+
+
+func _retain(span: TrackSpan) -> void:
+    var cell := _cell(span.middle(),MERGE_CELL)
+    if not _merge_grid.has(cell):
+        _merge_grid[cell] = []
+    _merge_grid[cell].append(span)
+    var render_cell := _cell(span.middle(),MESH_CELL)
+    if not _render_grid.has(render_cell):
+        _render_grid[render_cell] = []
+    _render_grid[render_cell].append(span)
+    _track_length += span.begin.distance_to(span.end)
+    _span_count += 1
+
+
+func _mat(albedo: String, dullness: float, metal := 0.) -> StandardMaterial3D:
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = Color(albedo)
+    mat.roughness = dullness
+    mat.metallic = metal
+    return mat
+
+
+func _make_materials() -> void:
+    if not _palette.is_empty():
+        return
+    _palette = {
+        "running": _mat("a4aeaf",.43,.72),
+        "oxide": _mat("574942",.78,.3),
+        "ballast": _mat("57544d",.94),
+    }
+    _sleeper = BoxMesh.new()
+    _sleeper.size = Vector3(2.58,.118,.234)
+    _sleeper.material = _mat("51433a",.91)
+
+
+func _assemble(cell: Vector2i, spans: Array) -> void:
+    var chunk := Node3D.new()
+    chunk.name = "Tracks_%d_%d" % [cell.x,cell.y]
+    chunk.position = Vector3((cell.x+.5)*MESH_CELL,0,(cell.y+.5)*MESH_CELL)
+    _generated.add_child(chunk)
+    var near_rail := Extrusion.new()
+    var far_rail := Extrusion.new()
+    var bed := Extrusion.new()
+    var ties: Array[Transform3D] = []
+    for span: TrackSpan in spans:
+        var axis := PackedVector3Array([span.begin-chunk.position,span.end-chunk.position])
+        var rights := PackedVector3Array([span.right_begin,span.right_end])
+        var off_a := TRACK_OFFSET
+        var off_b := TRACK_OFFSET
+        if _spacing_at.is_valid():
+            off_a = maxf(TRACK_OFFSET,float(_spacing_at.call(span.begin,span.family)))
+            off_b = maxf(TRACK_OFFSET,float(_spacing_at.call(span.end,span.family)))
+        var expanded := absf(off_a - TRACK_OFFSET) > .001 or absf(off_b - TRACK_OFFSET) > .001
+        for track: int in [-1,1]:
+            var road := PackedVector3Array([
+                axis[0]+rights[0]*off_a*track,
+                axis[1]+rights[1]*off_b*track,
+            ])
+            for side: int in [-1,1]:
+                var head := side*RAIL_OFFSET
+                near_rail.rail(road,rights,head,0,1)
+                far_rail.bar("running",road,rights,head,HEAD_WIDTH,-.077,0,0,1)
+            if expanded:
+                bed.sweep("ballast",road,rights,PackedVector2Array([
+                    Vector2(-1.39,-.52),Vector2(1.39,-.52),Vector2(1.31,-.245),Vector2(-1.31,-.245),
+                ]),0,1)
+        if not expanded:
+            bed.sweep("ballast",axis,rights,PackedVector2Array([
+                Vector2(-3.595,-.52),Vector2(3.595,-.52),Vector2(3.205,-.245),Vector2(-3.205,-.245),
+            ]),0,1)
+        var length := axis[0].distance_to(axis[1])
+        var at := ceilf((span.distance-.17)/TIE_SPACING)*TIE_SPACING+.17 - span.distance
+        while at < length-.016:
+            var t := clampf(at/length,0,1)
+            var right := rights[0].lerp(rights[1],t).normalized()
+            var basis := Basis(right,Vector3.UP,right.cross(Vector3.UP))
+            var at_tie := axis[0].lerp(axis[1],t)-Vector3.UP*.201
+            for track: int in [-1,1]:
+                ties.append(Transform3D(basis,at_tie+right*track*lerpf(off_a,off_b,t)))
+            at += TIE_SPACING
+    _mesh(chunk,"Rail profile",near_rail,0,DETAIL_RANGE)
+    _mesh(chunk,"Railheads",far_rail,DETAIL_RANGE,RAIL_RANGE)
+    _mesh(chunk,"Track bed",bed,0,1920.0)
+    _tie_batch(chunk,ties)
+
+
+func _mesh(chunk: Node3D, label: String, surfaces: Extrusion, near: float, far: float) -> void:
+    var mesh := ArrayMesh.new()
+    for key: String in surfaces.batches:
+        surfaces.batches[key].commit(mesh,_palette[key])
+    var instance := MeshInstance3D.new()
+    instance.name = label
+    instance.mesh = mesh
+    instance.visibility_range_begin = near
+    instance.visibility_range_end = far
+    instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    chunk.add_child(instance)
+
+
+func _tie_batch(chunk: Node3D, ties: Array[Transform3D]) -> void:
+    if ties.is_empty():
+        return
+    var batch := MultiMesh.new()
+    batch.transform_format = MultiMesh.TRANSFORM_3D
+    batch.mesh = _sleeper
+    batch.instance_count = ties.size()
+    for i in ties.size():
+        batch.set_instance_transform(i,ties[i])
+    var instance := MultiMeshInstance3D.new()
+    instance.name = "Sleepers"
+    instance.multimesh = batch
+    instance.visibility_range_end = DETAIL_RANGE
+    instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    chunk.add_child(instance)
