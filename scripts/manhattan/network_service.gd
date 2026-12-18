@@ -866,7 +866,9 @@ func _add_runs(corridor: Corridor, station_calls: Array[Dictionary]) -> void:
         starts.append(cycle)
         cycle += float(leg.duration)
     starts.append(cycle)
-    var count := maxi(1,floori(cycle/HEADWAY))
+    # A reversible single running lane cannot carry simultaneous opposing trains.
+    var single := corridor.track_widths.has(0.0)
+    var count := 1 if single else maxi(1,floori(cycle/HEADWAY))
     var prefix := "overview:" if corridor.traffic_source == "overview_only" else ""
     var stencil := "%s%s:%d" % [prefix,corridor.route,corridor.index]
     # At least one consist per path starts onstage even if a terminal lies beyond the crop.

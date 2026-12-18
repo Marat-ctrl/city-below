@@ -619,6 +619,18 @@ func _choose_profile(from_y: float, to_y: float, recipe: Dictionary,
     _profile.clear()
     set_meta("level_order","schematic")
     var key := "%s|%s" % [from_id,to_id] if from_id < to_id else "%s|%s" % [to_id,from_id]
+    if key == "630|F11" and recipe.get("east_53_mezzanine",false):
+        # The IRT underpass rises to the E 53 St mezzanine before the separate IND flight.
+        _flight_material = "escalator"
+        if from_id == "630":
+            _profile = [Vector3(0,from_y,0),Vector3(.09,from_y,0),Vector3(.53,to_y,2),Vector3(1,to_y,0)]
+        else:
+            _profile = [Vector3(0,from_y,0),Vector3(.47,from_y,0),Vector3(.91,to_y,2),Vector3(1,to_y,0)]
+        set_meta("level_order","documented_order")
+        set_meta("level_source",recipe.get("source",""))
+        set_meta("level_variant","east_53_mezzanine")
+        set_meta("approximate_geometry",true)
+        return
     var depth := float(recipe.get("underpass_depth",0.0))
     if key == "235|R31" and depth > 0.0 and not String(recipe.get("source","")).is_empty():
         # ESD documents the distribution corridor below the IRT platform access.

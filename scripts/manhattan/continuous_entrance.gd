@@ -84,6 +84,12 @@ func build(station_mouth: Vector3, station_heading: Vector3, entry: Dictionary,
 
 func set_interior_visible(enabled: bool) -> void:
     if _route!=null: _route.set_enclosed_visible(enabled)
+    var peek := get_node_or_null("StreetApproachPeek") as Node3D
+    if peek!=null: peek.visible = not enabled
+
+
+func limit_public_opening(open_depth: float) -> void:
+    _street_hole_depth = minf(_street_hole_depth,open_depth)
 
 
 func walk_points() -> PackedVector3Array:

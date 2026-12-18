@@ -5,8 +5,10 @@ const PublicExit := preload("res://scripts/manhattan/public_exit.gd")
 const ContinuousEntrance := preload("res://scripts/manhattan/continuous_entrance.gd")
 const AuthoredStreetLink := preload("res://scripts/manhattan/authored_street_link.gd")
 const AuthoredLineOne := preload("res://scripts/manhattan/authored_line_one.gd")
+const BrightonLocal := preload("res://scripts/manhattan/brighton_local_headhouse.gd")
 const Newkirk := preload("res://scripts/manhattan/newkirk_headhouse.gd")
 const StationKit := preload("res://scripts/manhattan/station_kit.gd")
+const East53StreetLiner := preload("res://scripts/manhattan/east_fifty_third_street_liner.gd")
 const MouthBounds := preload("res://scripts/manhattan/street_mouth_bounds.gd")
 const Passage := preload("res://scripts/manhattan/transfer_kit.gd")
 
@@ -67,12 +69,21 @@ static func options(city: Node, index: int) -> Array[Dictionary]:
     return result
 
 
+static func east_53_side_exit(frame: Transform3D) -> Dictionary:
+    var saved := saved_position(StationKit.East53.SIDE_STAIR)
+    if saved.get("stop_id","")!=StationKit.East53.IND: return {}
+    var coordinate := Vector3(saved.position[0],saved.position[1],saved.position[2])
+    var direction := Vector3(saved.out[0],0.0,saved.out[2])
+    return StationKit.East53.side_entrance(frame,coordinate,direction,StationKit.PLATFORM_Y)
+
+
 static func landing(city: Node, index: int) -> Vector3:
     if city.station_nodes.has(index):
         return city.station_nodes[index].transfer_landing()
     var stop: Dictionary = city.stops[index]
     if stop.id=="G05": return StationKit.archer_street_landing(true,StationKit.jamaica_z_sign(city.placements[index].basis))
     if stop.id=="G06": return StationKit.archer_street_landing()
+    if stop.id==StationKit.East53.IND: return StationKit.East53.street_mouth(StationKit.PLATFORM_Y)
     var finish: Dictionary = city._finish(stop)
     var y := StationKit.PLATFORM_Y + StationKit.LANDING_RISE
     if stop.environment != "tunnel":
@@ -105,6 +116,8 @@ static func build(city: Node, index: int, official_id: String = "", held_mouth: 
         return true
     if id==Newkirk.STOP:
         return _newkirk_mouth(city,index,official_id,candidates,frame,old,held_mouth)
+    if BrightonLocal.supports(id):
+        return _brighton_local_mouth(city,index,id,official_id,candidates,frame,old,held_mouth)
     var local := landing(city,index)
     if not local.is_finite() or local.x < 12.0: return false
     var rails := RailIndex.new(city.track_mesh)
@@ -123,16 +136,23 @@ static func build(city: Node, index: int, official_id: String = "", held_mouth: 
             if west else local
         var mouth := frame*branch
         var outward_station := -frame.basis.x if west else frame.basis.x
-        if chambers:
+        var side_exit := east_53_side_exit(frame) if id==StationKit.East53.IND and source.id==StationKit.East53.SIDE_STAIR else {}
+        if not side_exit.is_empty():
+            mouth = frame*Vector3(side_exit.mouth)
+            outward_station = frame.basis*Vector3(side_exit.out)
+            entry["straight_stair"] = true
+        elif chambers:
             branch = StationKit.ChambersMezzanine.street_landing(frame.affine_inverse()*pin,entry.id)
             mouth = frame*branch
             outward_station = frame.basis*StationKit.ChambersMezzanine.street_direction(entry.id)
             entry["straight_stair"] = true
         elif not usable_branches.has(west):
             usable_branches[west] = _clear_landing(city,rails,frame.origin,mouth,outward_station)
-        if not chambers and not usable_branches[west]: continue
+        if not chambers and side_exit.is_empty() and not usable_branches[west]: continue
         entry.point = pin
         var keepouts: Array = city._street_entrance_keepouts(frame.origin,pin)
+        if id==StationKit.East53.IND:
+            keepouts.append_array(StationKit.East53.street_keepouts(frame,StationKit.PLATFORM_Y,side_exit))
         if chambers:
             keepouts = keepouts.filter(func(box: Dictionary) -> bool:
                 return not box.frame.origin.is_equal_approx(frame.origin))
@@ -149,13 +169,17 @@ static func build(city: Node, index: int, official_id: String = "", held_mouth: 
             var preferred := Vector3(saved.out[0],saved.out[1],saved.out[2])
             headings = headings.filter(func(heading: Vector3) -> bool: return heading.dot(preferred)<.999)
             headings.push_front(preferred)
-        if chambers: headings = [outward_station]
+        if chambers or not side_exit.is_empty(): headings = [outward_station]
         for outward: Vector3 in headings:
             var entrance := ContinuousEntrance.new()
             city.add_child(entrance)
             entry["street_in"] = -outward
-            if not entrance.build(mouth,outward_station,entry,pin.y,keepouts,rail_blocked) \
-                    or _shares_mouth(city,entrance,old,held_mouth):
+            if not entrance.build(mouth,outward_station,entry,pin.y,keepouts,rail_blocked):
+                entrance.free()
+                continue
+            if not side_exit.is_empty():
+                East53StreetLiner.install(entrance,frame,side_exit.mouth,city.terrain.ground_at)
+            if _shares_mouth(city,entrance,old,held_mouth):
                 entrance.free()
                 continue
             if is_instance_valid(old):
@@ -169,6 +193,35 @@ static func build(city: Node, index: int, official_id: String = "", held_mouth: 
     return false
 
 
+
+
+static func _brighton_local_mouth(city: Node,index: int,id: String,official_id: String,
+        entries: Array[Dictionary],frame: Transform3D,old: Node3D,held: Node3D) -> bool:
+    var pin := String(BrightonLocal.PINS[id])
+    if not official_id.is_empty() and official_id!=pin: return false
+    var options := entries.filter(func(entry: Dictionary) -> bool: return entry.id==pin)
+    if options.size()!=1 or not options[0].entry_allowed or not options[0].exit_allowed: return false
+    var row: Dictionary = options[0]
+    var at: Vector3 = row.point
+    var north: Vector3 = city.project(row.lat+.00001,row.lon)-at
+    north.y = 0
+    north = frame.basis.z if north.dot(frame.basis.z)>=0 else -frame.basis.z
+    at.y = city.terrain.ground_at(at.x,at.z)
+    if not at.is_finite(): return false
+    var house := BrightonLocal.new()
+    house.name = "BrightonPublicHeadHouse_"+id
+    city.add_child(house)
+    house.build(id,frame,at,north,StationKit.PLATFORM_Y)
+    var link := house.door(row)
+    if _shares_mouth(city,link,old,held):
+        house.free()
+        return false
+    if is_instance_valid(old):
+        var removed := old.get_parent() if old is BrightonLocal.Door else old
+        removed.get_parent().remove_child(removed)
+        removed.queue_free()
+    city._street_links[index] = link
+    return true
 
 static func _newkirk_mouth(city: Node,index: int,official_id: String,entries: Array[Dictionary],
         frame: Transform3D,old: Node3D,held: Node3D) -> bool:

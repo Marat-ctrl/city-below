@@ -1,0 +1,9 @@
+# Lexington Avenue: 51 St and 53 St
+
+The stations keep separate names, rail levels and street exits. From either 51 St side platform, the paid crossunder leads toward the E 53 St mezzanine. A separate flight connects that mezzanine with the lower E/F island. The player can walk the same path in reverse without selecting a new station or changing world coordinates.
+
+- [NYC Planning, Greater East Midtown diagrams, pages 46–48](https://www.bers.nyc.gov/assets/planning/download/pdf/plans-studies/greater-east-midtown/presentation-community-board-0217.pdf#page=46) show the existing tracks, passenger platforms, and public transfer approach. The colored recommendations are not treated as improvements already built.
+- [MTA equipment inventory, complex 612](https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=612) identifies the IRT crossunder (EL201/202), connection up to the transfer mezzanine (ES253X), and 56 ft (17.07 m) rise from the E/F platform to that mezzanine (ES269). [MTA E34052, page 4](https://www.mta.info/document/88326#page=4) independently describes the links between the street, mezzanine and Queens Boulevard platform.
+- The model retains the original rail elevations and uses the published relative rise. It does not infer street-to-platform depth, the exact lengths of the transfer stairs, or the layout of nonpublic rooms. Stair flights are playable; the individual EL201/202/245 lifts and moving escalator mechanisms aren't part of this pass. Exterior pins retain their original coordinates and directional restrictions. The Third Avenue stair has its own walk-in opening from the upper gallery; its interior shape is modeled to meet the published surface point.
+
+`tests/city_lexington_fifty_third.gd` runs the game’s player capsule from both approaches through the physical paid passage. It checks floor levels, reversibility, and a continuous handoff to the destination.
