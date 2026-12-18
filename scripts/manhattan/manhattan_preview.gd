@@ -10,6 +10,7 @@ const MapSelector := preload("res://scripts/manhattan/network_selector.gd")
 const TrackBuilder := preload("res://scripts/manhattan/network_tracks.gd")
 const StationKit := preload("res://scripts/manhattan/station_kit.gd")
 const PublicExit := preload("res://scripts/manhattan/public_exit.gd")
+const ContinuousEntrance := preload("res://scripts/manhattan/continuous_entrance.gd")
 const Passage := preload("res://scripts/manhattan/transfer_kit.gd")
 const TransferPortal := preload("res://scripts/manhattan/transfer_portal.gd")
 const TrainService := preload("res://scripts/manhattan/network_service.gd")
@@ -39,6 +40,9 @@ const FAMILIES := {
 }
 const ELEVATED_ONE := ["116","108","107","106","104","103","101"]
 
+const WORLD_TRANSFER_PAIRS := ["235|D24","235|R31","639|R23","A41|R29","F09|G22"]
+const ATLANTIC_UNDERPASS := "https://esd.ny.gov/sites/default/files/media/document/2014-AY-4D-Operational-Transportation.pdf#page=82"
+
 @export var citywide_mode := false
 var stops: Array = []
 var lines: Array = []
@@ -53,6 +57,7 @@ var outer_traffic: RefCounted
 var train_draw := TrainDraw.new()
 var passenger := PassengerRide.new()
 var passenger_state: Dictionary = {}
+var _held_train_row: Dictionary = {}
 var passenger_notice_until := 0
 var _last_platform_floor := Vector3.INF
 var terrain: Node3D
@@ -86,6 +91,11 @@ var current_index := -1
 var network_built := false
 var station_nodes := {}
 var transfer_portals: Dictionary[int,Node3D] = {}
+var _world_transfer_paths: Dictionary[Vector2i,PackedVector3Array] = {}
+var _world_passage: Node3D
+var _world_passage_from := -1
+var _world_passage_to := -1
+var _world_passage_reversed := false
 var _portal_choice_station := -1
 var corridor_count := 0
 var track_ready := false
@@ -95,6 +105,10 @@ var transfer_offset := Vector3.ZERO
 var transfer_hud := Label.new()
 var transfer_menu := PopupMenu.new()
 var exit_preview: Node3D
+var street_entrance: Node3D
+var street_entrance_index := -1
+var _street_links: Dictionary[int,Node3D] = {}
+var _inside_street_entrance := false
 var exit_menu := PopupMenu.new()
 var exit_options: Array[Dictionary] = []
 var chosen_exit: Dictionary = {}
@@ -203,14 +217,16 @@ func _same_deck_door(poses: Array[Transform3D], platform: Dictionary, feet: Vect
 
 
 func fullscreen_passage() -> bool:
-    return is_instance_valid(active_passage) or is_instance_valid(exit_preview)
+    return is_instance_valid(active_passage) or is_instance_valid(exit_preview) or _inside_street_entrance
 
 
 func controls_context() -> String:
     if current_index < 0: return ""
     if passenger.is_aboard(): return "city_passenger"
     if citywide_mode and not street_active and not fullscreen_passage(): return "city_walk"
-    if street_active: return "manhattan_street"
+    if street_active: return "city_street" if citywide_mode else "manhattan_street"
+    if citywide_mode and _inside_street_entrance: return "city_exit"
+    if citywide_mode and is_instance_valid(active_passage): return "city_transfer"
     if is_instance_valid(exit_preview): return "manhattan_exit"
     if is_instance_valid(active_passage): return "manhattan_transfer"
     return "manhattan_walk"
@@ -252,12 +268,14 @@ func _load_network() -> void:
     else:
         outer_traffic = MapServiceFeed.make_service(MapServiceFeed.read_city())
     add_child(selector)
-    selector.setup(stops, select_station, show_overview, return_to_line_one, citywide_mode)
+    selector.setup(stops, _focus_city_station if citywide_mode else select_station, show_overview, return_to_line_one, citywide_mode)
     _build_transfer_controls()
     add_child(borough_map)
+    if citywide_mode: borough_map.set_wayfinding_only(true)
     borough_map.setup(lines,stops,position_on_map)
+    borough_map.set_player_heading(func() -> float: return body.global_rotation.y)
     borough_map.set_evidence(evidence.entries,evidence.profiles)
-    borough_map.set_entrance_travel(teleport_to_entrance)
+    if not citywide_mode: borough_map.set_entrance_travel(teleport_to_entrance)
     borough_map.map_open_changed.connect(_map_open_changed)
     var city_sound := CitySound.new()
     city_sound.name = "CitySound"
@@ -267,7 +285,9 @@ func _load_network() -> void:
     var queued: Variant = get_tree().get_meta(PENDING_ENTRY,{})
     if not (queued is Dictionary and queued.is_empty()):
         get_tree().remove_meta(PENDING_ENTRY)
-    if not queued is Dictionary or queued.is_empty() or not teleport_to_entrance(queued):
+    if citywide_mode:
+        if not _spawn_on_city_street(): select_station(_first_station())
+    elif not queued is Dictionary or queued.is_empty() or not teleport_to_entrance(queued):
         select_station(_first_station())
         show_overview()
     network_built = true
@@ -307,7 +327,7 @@ func _render_station_trains(delta: float) -> void:
         if row.route in routes and absf(train_at.y-deck_y) < 6.0 and row.id != passenger.train_id:
             visible_trains.append(row)
     if passenger.is_aboard():
-        var own_row := traffic.ride_row(passenger.train_id)
+        var own_row := traffic.ride_row(passenger.train_id) if _held_train_row.is_empty() else _held_train_row
         if not own_row.is_empty(): visible_trains.append(own_row)
     var platform := _boarding_platform()
     var side := func(_row: Dictionary, pose: Transform3D) -> int:
@@ -328,7 +348,18 @@ func _boarding_platform() -> Dictionary:
 
 
 func _follow_passenger() -> void:
-    passenger_state = traffic.ride_state(passenger.train_id,passenger.car_index)
+    if not _held_train_row.is_empty(): return
+    var state := traffic.ride_state(passenger.train_id,passenger.car_index)
+    if citywide_mode:
+        if not state.get("has_pose",false): return
+        if state.get("physical",false) and state.get("dwell",false) and String(state.next_station_id).is_empty():
+            _held_train_row = traffic.ride_row(passenger.train_id).duplicate()
+            _held_train_row["boards"] = false
+            _held_train_row["departs_in"] = INF
+            state["departs_in"] = INF
+            state["exit_only"] = true
+            state["boards"] = false
+    passenger_state = state
     if not passenger_state.get("has_pose",false):
         var last := String(passenger_state.get("last_station_id",passenger.last_station_id))
         var fallback := int(by_id.get(last,current_index))
@@ -339,7 +370,7 @@ func _follow_passenger() -> void:
     var yaw := PassengerRide.heading_yaw(-pose.basis.z)
     body.rotate_y(angle_difference(passenger.car_heading,yaw))
     passenger.car_heading = yaw
-    body.global_position = passenger.world_floor(pose)
+    if not passenger.transitioning(): body.global_position = passenger.world_floor(pose)
     var here := String(passenger_state.station_id) if passenger_state.dwell else ""
     if not here.is_empty(): passenger.last_station_id = here
     var upcoming := here if not here.is_empty() else String(passenger_state.next_station_id)
@@ -352,12 +383,13 @@ func _end_passenger_ride() -> void:
     passenger.clear()
     train_draw.clear_passenger()
     passenger_state.clear()
+    _held_train_row.clear()
     body.collision_mask = 1
     body.velocity = Vector3.ZERO
 
 
 func _passenger_key() -> bool:
-    if controls_blocked() or street_active or fullscreen_passage(): return false
+    if citywide_mode or controls_blocked() or street_active or fullscreen_passage(): return false
     var platform := _boarding_platform()
     if passenger.is_aboard():
         _alight_passenger(passenger.alighting_point(train_draw.door_cars(),platform),false)
@@ -371,14 +403,15 @@ func _board_passenger(entry: Dictionary, keep_view: bool) -> bool:
     if not state.get("boards",false) or String(state.station_id) != stops[current_index].id or float(state.departs_in) <= .95:
         return false
     passenger_notice_until = 0
-    passenger.board(entry)
+    if citywide_mode: passenger.begin_boarding(entry)
+    else: passenger.board(entry)
     passenger.last_station_id = state.station_id
     train_draw.pin_passenger(passenger.train_id,passenger.car_index)
     passenger_state = state
     var pose: Transform3D = state.pose
     body.collision_mask = 0
     body.velocity = Vector3.ZERO
-    body.global_position = passenger.world_floor(pose)
+    if not citywide_mode: body.global_position = passenger.world_floor(pose)
     if not keep_view:
         body.rotation.y = PassengerRide.heading_yaw(-pose.basis.x*entry.side)
         camera.rotation.x = 0.0
@@ -390,9 +423,12 @@ func _board_passenger(entry: Dictionary, keep_view: bool) -> bool:
 
 func _alight_passenger(door: Dictionary, keep_view: bool) -> bool:
     if door.is_empty(): return false
-    var state := traffic.ride_state(passenger.train_id,passenger.car_index)
+    var state := traffic.ride_state(passenger.train_id,passenger.car_index) if _held_train_row.is_empty() else passenger_state
     if not state.get("dwell",false) or String(state.station_id) != stops[current_index].id or float(state.departs_in) <= .95:
         return false
+    if citywide_mode:
+        passenger.begin_alighting(door.landing)
+        return true
     body.global_position = door.landing
     _last_platform_floor = door.landing
     if not keep_view:
@@ -414,14 +450,34 @@ func _walk_passenger(delta: float, wish: Vector2) -> void:
     body.global_position = passenger.world_floor(pose)
 
 
+func _walk_door_step(delta: float) -> void:
+    var kind := passenger.threshold
+    var pose: Transform3D = passenger_state.get("pose",Transform3D.IDENTITY)
+    body.global_position = passenger.advance_threshold(body.global_position,pose,delta)
+    if passenger.transitioning(): return
+    if kind == PassengerRide.Threshold.ALIGHT:
+        _last_platform_floor = body.global_position
+        _end_passenger_ride()
+    elif kind == PassengerRide.Threshold.CLIMB_OVER:
+        _last_platform_floor = body.global_position
+        body.collision_mask = 1
+        body.velocity = Vector3.ZERO
+
+
 func _climb_from_track() -> bool:
-    if current_index < 0 or controls_blocked() or street_active or fullscreen_passage() or not body.is_on_floor():
+    if current_index < 0 or passenger.is_aboard() or passenger.transitioning() or controls_blocked() \
+            or street_active or fullscreen_passage() or not body.is_on_floor():
         return false
     var target := PassengerRide.track_return_point(body.global_position,_boarding_platform())
     if not target.is_finite() or train_draw.blocks_walking_step(body.global_position,target):
         return false
     if body.test_move(Transform3D(body.global_basis,target),Vector3.ZERO,null,.006,true):
         return false
+    if citywide_mode:
+        passenger.begin_climbing(target)
+        body.collision_mask = 0
+        body.velocity = Vector3.ZERO
+        return true
     body.global_position = target
     _last_platform_floor = target
     body.velocity = Vector3.ZERO
@@ -433,7 +489,7 @@ func _remember_platform_floor() -> void:
     var feet := body.global_position
     if body.is_on_floor() and PassengerRide.is_on_platform(feet,_boarding_platform(),.32):
         _last_platform_floor = feet
-    elif (not feet.is_finite() or feet.y < placements[current_index].origin.y-3.75) and _last_platform_floor.is_finite():
+    elif not citywide_mode and (not feet.is_finite() or feet.y < placements[current_index].origin.y-3.75) and _last_platform_floor.is_finite():
         body.global_position = _last_platform_floor+Vector3.UP*.05
         body.velocity = Vector3.ZERO
         body.reset_physics_interpolation()
@@ -468,8 +524,8 @@ func position_on_map() -> Vector2:
     if current_index < 0:
         var saved: Variant = get_tree().get_meta("manhattan_origin",Vector2(NAN,NAN))
         return saved if saved is Vector2 else Vector2(NAN,NAN)
-    var at := body.global_position-transfer_offset
-    if is_instance_valid(exit_preview):
+    var at := body.global_position if citywide_mode else body.global_position-transfer_offset
+    if not citywide_mode and is_instance_valid(exit_preview):
         var marker: Vector3 = exit_preview.physical_street_position()
         at = exit_preview.source_street_position() if body.global_position.distance_to(marker) < 4.0 else placements[current_index].origin
     var position := Vector2(CAPE.x-at.z/111047.0,
@@ -806,6 +862,10 @@ func show_overview() -> void:
     selector.set_current_station(current_index)
     borough_map.open_overview()
 
+func _focus_city_station(index: int) -> void:
+    if index >= 0 and index < stops.size(): borough_map.focus_station(String(stops[index].id))
+
+
 func select_station(index: int) -> void:
     if index < 0 or index >= stops.size(): return
     if passenger.is_aboard(): _end_passenger_ride()
@@ -836,6 +896,9 @@ func _show_station(index: int, place_observer: bool) -> void:
         nearby.set_lighting_active(other == index)
         nearby.process_mode = Node.PROCESS_MODE_INHERIT if other == index else Node.PROCESS_MODE_DISABLED
     current_index = index
+    if citywide_mode and _street_links.has(index):
+        street_entrance = _street_links[index]
+        street_entrance_index = index
     if place_observer:
         body.global_position = model.to_global(model.walk_spawn(1) + Vector3.UP*.044)
         _last_platform_floor = body.global_position
@@ -873,6 +936,7 @@ func _show_station_ground(index: int) -> void:
 
 func _leave_street() -> void:
     street_active = false
+    _inside_street_entrance = false
     arrival_deck = false
     last_map_entry.clear()
     if is_instance_valid(arrival_marker):
@@ -896,7 +960,167 @@ func _surface_landmark(at: Vector3) -> Vector3:
             if is_finite(value): return Vector3(point.x,value,point.y)
     return Vector3.INF
 
+func _spawn_on_city_street() -> bool:
+    var index := int(by_id.get("R26",-1))
+    if index < 0: return false
+    select_station(index)
+    _prepare_street_paving()
+    if not _build_street_entrance(index): return false
+    street_entrance = _street_links[index]
+    street_entrance_index = index
+    var other := int(by_id.get("139",-1))
+    if other >= 0: _build_street_entrance(other)
+    _publish_street_entrances()
+    var street: Vector3 = street_entrance.street_position()
+    var outward: Vector3 = street_entrance.street_out()
+    body.global_position = street+outward*2.45+Vector3.UP*.026
+    body.rotation.y = PassengerRide.heading_yaw(-outward)
+    camera.rotation.x = deg_to_rad(-6.0)
+    _enable_city_street()
+    return true
+
+
+func _prepare_street_paving() -> void:
+    if street_data_ready: return
+    street_paving.setup(project,terrain.ground_at,NYCTerrain.STREET_ARCHIVE if citywide_mode else "res://data/manhattan_street_centerlines.json")
+    street_data_ready = true
+
+
+func _build_street_entrance(index: int) -> bool:
+    var stop: Dictionary = stops[index]
+    var preset := _finish(stop)
+    if preset.form != "side" or stop.environment != "tunnel": return false
+    var frame := placements[index]
+    var local := Vector3(StationKit.LANDING_X,StationKit.PLATFORM_Y+StationKit.LANDING_RISE,StationKit.PASSAGE_Z)
+    if station_nodes.has(index): local = station_nodes[index].transfer_landing()
+    if local.x < 12.0: return false
+    var mouth := frame*local
+    var heading := frame.basis.x
+    var rail_blocked := func(point: Vector3) -> bool: return Passage.blocked_by_rails(point,track_mesh)
+    var options := PublicExit.direct_walk_entries(stop,evidence.entries,project,7)
+    for entry: Dictionary in options:
+        var point: Vector3 = entry.point
+        var grade: float = terrain.ground_at(point.x,point.z)
+        if not is_finite(grade): continue
+        point.y = grade
+        var keepouts := _street_entrance_keepouts(frame.origin,point)
+        for outward in _street_entrance_headings(point,mouth):
+            entry["street_in"] = -outward
+            var entrance := ContinuousEntrance.new()
+            entrance.name = "WorldStreetEntrance_%s" % stop.id
+            add_child(entrance)
+            if not entrance.build(mouth,heading,entry,grade,keepouts,rail_blocked):
+                remove_child(entrance)
+                entrance.queue_free()
+                continue
+            _street_links[index] = entrance
+            return true
+    return false
+
+
+func _street_entrance_keepouts(platform: Vector3, pin: Vector3) -> Array[Dictionary]:
+    var bounds: Array[Dictionary] = []
+    var center := (platform+pin)*.5
+    var radius := platform.distance_to(pin)*.5+112.0
+    for index in placements.size():
+        var frame := placements[index]
+        var p := frame.origin-center
+        p.y = 0.0
+        if p.length_squared() > radius*radius: continue
+        var preset := _finish(stops[index])
+        var nominal := 166.0 if String(stops[index].preview_route).is_valid_int() else 182.0
+        var half := .5*clampf(float(preset.get("platform_m",nominal)),145.0,187.0)
+        bounds.append({"frame":frame,"half_length":half+22.0,"half_width":7.5,"bottom":-1.3,"top":6.7})
+    return bounds
+
+
+func _street_entrance_headings(pin: Vector3, mouth: Vector3) -> Array[Vector3]:
+    var preference := pin-mouth
+    preference.y = 0.0
+    preference = preference.normalized()
+    if preference.is_zero_approx(): preference = Vector3.FORWARD
+    var ranked: Array[Dictionary] = []
+    for step in [0,1,-1,2,-2,3,-3,4]:
+        var out := preference.rotated(Vector3.UP,float(step)*PI*.25)
+        var sample := pin+out*2.6
+        var height: float = terrain.ground_at(sample.x,sample.z)
+        if not is_finite(height) or absf(height-pin.y) > .72: continue
+        var clearance: float = street_paving.road_clearance(sample)
+        var rating := clampf(clearance,-5.0,5.0)+out.dot(preference)*.80
+        ranked.append({"out":out,"score":rating})
+    ranked.sort_custom(func(a: Dictionary,b: Dictionary) -> bool: return float(a.score)>float(b.score))
+    var headings: Array[Vector3] = []
+    for choice in ranked: headings.append(choice.out)
+    return headings
+
+
+func _publish_street_entrances() -> void:
+    var holes: Array = []
+    var ids: Array[String] = []
+    for entry: Node3D in _street_links.values():
+        var hole: Array = entry.street_hole()
+        if not hole.is_empty(): holes.append(hole)
+        ids.append(String(entry.get_meta("official_id","")))
+    terrain.set_street_holes(holes)
+    borough_map.set_walkable_entrance_ids(ids)
+
+
+func _enable_city_street() -> void:
+    _inside_street_entrance = false
+    street_active = true
+    street_foot_y = body.global_position.y-.026
+    street_jump_speed = 0.0
+    track_mesh.hide()
+    members.hide()
+    body.collision_mask = 0
+    body.velocity = Vector3.ZERO
+    terrain.show_walkable(body.global_position)
+    _prepare_street_paving()
+    street_paving.show()
+    street_paving.build_near(body.global_position,2)
+    _scene_lighting(true)
+    world_environment.background_color = Color("#67828e")
+    Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    _update_transfer_hint()
+
+
+func _enter_city_entrance(index: int) -> void:
+    if index != current_index:
+        _show_station(index,false)
+        terrain.show_walkable(body.global_position)
+    street_entrance_index = index
+    street_entrance = _street_links[index]
+    street_active = false
+    _inside_street_entrance = true
+    members.show()
+    track_mesh.show()
+    body.collision_mask = 1
+    body.velocity = Vector3.ZERO
+    street_jump_speed = 0.0
+    _scene_lighting(false,true)
+    passage_fill.global_position = body.global_position+Vector3.UP*2.35
+
+
+func _walk_city_entrance(a: Vector3, b: Vector3) -> bool:
+    if not is_instance_valid(street_entrance) or current_index != street_entrance_index: return false
+    if _inside_street_entrance and street_entrance.exited_to_street(a,b):
+        _enable_city_street()
+        return true
+    var gate: Vector3 = street_entrance.station_position()
+    var toward: Vector3 = street_entrance.station_out()
+    if not _inside_street_entrance and _crossed_portal(a,b,gate+toward*.16,toward,Passage.HALF_WIDTH-.31):
+        _inside_street_entrance = true
+        _scene_lighting(false,true)
+        return true
+    if _inside_street_entrance and _crossed_portal(a,b,gate-toward*.16,-toward,Passage.HALF_WIDTH-.31):
+        _inside_street_entrance = false
+        _scene_lighting(false)
+        return true
+    return false
+
+
 func enter_street() -> bool:
+    if citywide_mode: return false
     if current_index < 0 or street_active or is_instance_valid(active_passage) or passenger.is_aboard(): return false
     var landmark: Vector3
     if is_instance_valid(exit_preview):
@@ -916,6 +1140,7 @@ func enter_street() -> bool:
     return true
 
 func teleport_to_entrance(clicked: Dictionary) -> bool:
+    if citywide_mode: return false
     var target := EntranceJump.resolve(clicked,evidence.entries,stops,by_id,project)
     if target.is_empty(): return false
     var index: int = target["index"]
@@ -944,9 +1169,7 @@ func _start_street(at: Vector3) -> void:
     members.hide()
     body.collision_mask = 0
     terrain.show_overview()
-    if not street_data_ready:
-        street_paving.setup(project,terrain.ground_at,NYCTerrain.STREET_ARCHIVE if citywide_mode else "res://data/manhattan_street_centerlines.json")
-        street_data_ready = true
+    _prepare_street_paving()
     street_paving.show()
     street_paving.build_near(at,2)
     body.global_position = at + Vector3.UP*.026
@@ -1003,7 +1226,13 @@ func _walk_surface(delta: float, wish: Vector2, jumping: bool) -> void:
     var movement := body.global_basis * Vector3(wish.x,0.0,wish.y).normalized()*4.1*delta
     var at := body.global_position
     var target := Vector2(at.x+movement.x,at.z+movement.z)
-    var ground: float = terrain.ground_at(target.x,target.y)
+    if citywide_mode and not jumping:
+        for index in _street_links:
+            var entry: Node3D = _street_links[index]
+            if entry.entered_from_street(at,at+movement):
+                _enter_city_entrance(index)
+                return
+    var ground: float = _city_street_height(at,target) if citywide_mode else terrain.ground_at(target.x,target.y)
     if arrival_deck and is_instance_valid(arrival_marker):
         var marker := arrival_marker.global_position
         var local := target-Vector2(marker.x,marker.z)
@@ -1020,17 +1249,35 @@ func _walk_surface(delta: float, wish: Vector2, jumping: bool) -> void:
     if height <= .005 and street_jump_speed < 0.0: street_jump_speed = 0.0
     body.global_position = Vector3(at.x,street_foot_y+.026+height,at.z)
 
+func _city_street_height(feet: Vector3, at: Vector2) -> float:
+    for entry: Node3D in _street_links.values():
+        var pin: Vector3 = entry.street_position()
+        var outward: Vector3 = entry.street_out()
+        var axis := Vector3.UP.cross(outward)
+        var along := Vector3(at.x-pin.x,0,at.y-pin.z)
+        var depth := along.dot(outward)
+        var width := absf(along.dot(axis))
+        if depth >= -.001 and depth < 3.29 and width < Passage.HALF_WIDTH-.035:
+            return pin.y
+        var hole: Array = entry.street_hole()
+        if not hole.is_empty() and depth < 0.0 and depth > -float(hole[3]) and width < float(hole[2])+.22:
+            return NAN
+    return terrain.walk_height(Vector3(feet.x,street_foot_y,feet.z),at)
+
+
 func _complex_key(station: Dictionary) -> String:
     var key: String = str(station.get("complex",""))
     if key.is_empty() or key in ["0","null"]: return "stop:"+String(station["id"])
     return key
 
 func _make_complex(key: String) -> void:
+    if citywide_mode: _discard_world_passage()
     for old in members.get_children():
         members.remove_child(old)
         old.queue_free()
     station_nodes.clear()
     transfer_portals.clear()
+    _world_transfer_paths.clear()
     corridor_count = 0
     loaded_complex = key
     var roster: Array[int] = []
@@ -1057,9 +1304,62 @@ func _make_complex(key: String) -> void:
             if j in roster and not accounted.has(edge):
                 corridor_count += 1
                 accounted[edge] = true
+    if citywide_mode: _plan_world_transfers(roster)
     for i in roster:
-        if not available_transfers(i).is_empty():
-            _make_transfer_portal(i)
+        if not _walkable_transfer_targets(i).is_empty(): _make_transfer_portal(i)
+
+func _walkable_transfer_targets(index: int) -> Array[int]:
+    if not citywide_mode: return available_transfers(index)
+    var targets: Array[int] = []
+    for other in available_transfers(index):
+        if _world_transfer_paths.has(Vector2i(index,other)): targets.append(other)
+    return targets
+
+
+static func _transfer_key_pair(a: String, b: String) -> String:
+    return a+"|"+b if a < b else b+"|"+a
+
+
+static func _world_transfer_recipe(a: String, b: String, recipe: Dictionary) -> Dictionary:
+    var profile := recipe.duplicate()
+    if _transfer_key_pair(a,b) == "235|R31":
+        profile["source"] = ATLANTIC_UNDERPASS
+        profile["underpass_depth"] = 7.0
+        profile["underpass_flight_end"] = .29
+    return profile
+
+
+func _plan_world_transfers(roster: Array[int]) -> void:
+    var keepouts: Array[Dictionary] = []
+    for index in roster:
+        var station: Node3D = station_nodes[index]
+        keepouts.append({"frame":station.global_transform,
+            "half_length":.5*float(station.get_meta("platform_length_m",166.0)),
+            "half_width":7.5,"bottom":-1.3,"top":6.7})
+    var planner := Passage.new()
+    var rail_blocked := func(point: Vector3) -> bool: return Passage.blocked_by_rails(point,track_mesh)
+    for index in roster:
+        for target in available_transfers(index):
+            if target <= index or not station_nodes.has(target): continue
+            var from: Dictionary = stops[index]
+            var to: Dictionary = stops[target]
+            var a_id := String(from.id)
+            var b_id := String(to.id)
+            if _transfer_key_pair(a_id,b_id) not in WORLD_TRANSFER_PAIRS: continue
+            var origin: Node3D = station_nodes[index]
+            var destination: Node3D = station_nodes[target]
+            if origin.transfer_landing().x < 12.0 or destination.transfer_landing().x < 12.0:
+                continue
+            var recipe := _world_transfer_recipe(a_id,b_id,evidence.pair(a_id,b_id))
+            var path := planner.plan_continuous(_landing(origin),_landing(destination),origin.global_basis.x,
+                destination.global_basis.x,keepouts,recipe,a_id,b_id,rail_blocked)
+            if path.size() < 2: continue
+            _world_transfer_paths[Vector2i(index,target)] = path
+            var reverse := path.duplicate()
+            reverse.reverse()
+            _world_transfer_paths[Vector2i(target,index)] = reverse
+    planner.free()
+
 
 func _finish(station: Dictionary) -> Dictionary:
     var id := String(station["id"])
@@ -1127,7 +1427,7 @@ func _make_transfer_portal(index: int) -> void:
     var form := String(model.get_meta("station_form","side"))
     var shares_deck := true
     var routes: Array[String] = []
-    for target in available_transfers(index):
+    for target in _walkable_transfer_targets(index):
         if transfer_layouts.get(Vector2i(index,target),"passage") != "shared_platform":
             shares_deck = false
         for route: String in stops[target].routes:
@@ -1157,7 +1457,8 @@ func _walk_station_portal(a: Vector3, b: Vector3) -> bool:
     var portal: Node3D = transfer_portals[current_index]
     if not _crossed_portal(a,b,portal.trigger_point(),portal.approach_direction(),portal.trigger_half_width()):
         return false
-    var destinations := available_transfers(current_index)
+    var destinations := _walkable_transfer_targets(current_index)
+    if destinations.is_empty(): return false
     if destinations.size() == 1: return start_transfer(destinations[0])
     _portal_choice_station = current_index
     _open_transfer_choices(destinations)
@@ -1166,6 +1467,7 @@ func _walk_station_portal(a: Vector3, b: Vector3) -> bool:
 
 func _walk_passage_exit(a: Vector3, b: Vector3) -> bool:
     var path: PackedVector3Array = active_passage.walk_points()
+    if citywide_mode and _world_passage_reversed: path.reverse()
     if path.size() < 2: return false
     var outward := path[-1]-path[-2]
     outward.y = 0.0
@@ -1177,7 +1479,8 @@ func _walk_passage_exit(a: Vector3, b: Vector3) -> bool:
     outward.y = 0.0
     outward = outward.normalized()
     if _crossed_portal(a,b,path[0]+outward*.22,outward,Passage.HALF_WIDTH-.30):
-        _return_to_station_mouth(current_index)
+        if citywide_mode: _finish_world_transfer(current_index)
+        else: _return_to_station_mouth(current_index)
         return true
     return false
 
@@ -1217,7 +1520,7 @@ func _build_transfer_controls() -> void:
 func _after_transfer_popup() -> void:
     if not is_instance_valid(active_passage):
         Input.mouse_mode = prior_mouse
-        if _portal_choice_station == current_index and transfer_portals.has(current_index):
+        if not citywide_mode and _portal_choice_station == current_index and transfer_portals.has(current_index):
             var portal: Node3D = transfer_portals[current_index]
             body.global_position = portal.trigger_point()-portal.approach_direction()*.60+Vector3.UP*.045
             body.velocity = Vector3.ZERO
@@ -1241,6 +1544,9 @@ func public_exits(index: int) -> Array[Dictionary]:
 
 func _exit_key() -> void:
     if passenger.is_aboard(): return
+    if citywide_mode:
+        show_overview()
+        return
     if street_active:
         select_station(current_index)
         return
@@ -1263,7 +1569,7 @@ func _exit_key() -> void:
     exit_menu.popup_centered(Vector2i(444,0))
 
 func start_exit(entry: Dictionary) -> bool:
-    if passenger.is_aboard(): return false
+    if citywide_mode or passenger.is_aboard(): return false
     if current_index < 0 or not station_nodes.has(current_index): return false
     var candidates := public_exits(current_index)
     var selected: Dictionary = {}
@@ -1300,7 +1606,7 @@ func start_exit(entry: Dictionary) -> bool:
     return true
 
 func _transfer_key() -> void:
-    if _passenger_key() or _climb_from_track(): return
+    if _passenger_key() or _climb_from_track() or citywide_mode: return
     if street_active:
         select_station(current_index)
         return
@@ -1337,7 +1643,8 @@ func _open_transfer_choices(destinations: Array[int]) -> void:
     transfer_menu.popup_centered(Vector2i(430,0))
 
 func start_transfer(target: int) -> bool:
-    if passenger.is_aboard(): return false
+    if passenger.is_aboard() or passenger.transitioning(): return false
+    if citywide_mode: return _start_world_transfer(target)
     if current_index < 0 or not station_nodes.has(target) or target not in available_transfers(current_index):
         return false
     if transfer_layouts.get(Vector2i(current_index,target),"passage") == "shared_platform":
@@ -1388,7 +1695,85 @@ func start_transfer(target: int) -> bool:
     _update_transfer_hint()
     return true
 
+func _start_world_transfer(target: int) -> bool:
+    var key := Vector2i(current_index,target)
+    if not _world_transfer_paths.has(key) or not transfer_portals.has(current_index): return false
+    var mouth: Node3D = transfer_portals[current_index]
+    if body.global_position.distance_to(mouth.trigger_point()) > 1.65: return false
+    if not is_instance_valid(_world_passage) or not [current_index,target].all(
+            func(index: int) -> bool: return index in [_world_passage_from,_world_passage_to]):
+        _discard_world_passage()
+        var path: PackedVector3Array = _world_transfer_paths[key]
+        var from_stop: Dictionary = stops[current_index]
+        var to_stop: Dictionary = stops[target]
+        var a_id := String(from_stop.id)
+        var b_id := String(to_stop.id)
+        var recipe := _world_transfer_recipe(a_id,b_id,evidence.pair(a_id,b_id))
+        recipe["continuous_route"] = path
+        recipe["platform_names"] = {a_id:String(from_stop.name),b_id:String(to_stop.name)}
+        recipe["platform_routes"] = {a_id:" / ".join(from_stop.routes),b_id:" / ".join(to_stop.routes)}
+        var material := "tiled_bands" if "tiled_bands" in recipe.get("features",[]) else "schematic"
+        var title := String(recipe.get("title","%s / %s" % [from_stop.name,to_stop.name]))
+        _world_passage = Passage.new()
+        _world_passage.name = "WorldPaidPassage"
+        add_child(_world_passage)
+        _world_passage.build(path[0],path[-1],title,material,Vector3.ZERO,Vector3.ZERO,recipe,a_id,b_id)
+        if _world_passage.walk_points().size() < 2:
+            _discard_world_passage()
+            return false
+        _world_passage_from = current_index
+        _world_passage_to = target
+        _reveal_link_side(current_index)
+        _reveal_link_side(target)
+    _world_passage_reversed = current_index == _world_passage_to
+    active_passage = _world_passage
+    transfer_destination = target
+    _scene_lighting(false,true)
+    passage_fill.global_position = body.global_position+Vector3.UP*2.35
+    Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    _update_transfer_hint()
+    return true
+
+
+func _reveal_link_side(index: int) -> void:
+    var station: Node3D = station_nodes[index]
+    station.show()
+    station.process_mode = Node.PROCESS_MODE_INHERIT
+    station.set_lighting_active(true)
+    var portal: Node3D = transfer_portals.get(index)
+    if portal != null:
+        portal.hide()
+        portal.process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func _finish_world_transfer(index: int) -> void:
+    active_passage = null
+    transfer_destination = -1
+    current_index = index
+    selector.set_current_station(index)
+    _scene_lighting(stops[index].environment != "tunnel")
+    _update_transfer_hint()
+    arrivals.refresh()
+
+
+func _discard_world_passage() -> void:
+    if is_instance_valid(_world_passage):
+        if active_passage == _world_passage: active_passage = null
+        remove_child(_world_passage)
+        _world_passage.queue_free()
+    for index in [_world_passage_from,_world_passage_to]:
+        var portal: Node3D = transfer_portals.get(index)
+        if portal != null:
+            portal.process_mode = Node.PROCESS_MODE_INHERIT
+            portal.show()
+    _world_passage = null
+    _world_passage_from = -1
+    _world_passage_to = -1
+    _world_passage_reversed = false
+
+
 func _remove_passage() -> void:
+    if citywide_mode: _discard_world_passage()
     if is_instance_valid(exit_preview):
         remove_child(exit_preview)
         exit_preview.queue_free()
@@ -1403,7 +1788,9 @@ func _remove_passage() -> void:
     transfer_offset = Vector3.ZERO
 
 func _finish_transfer() -> void:
-    if transfer_destination >= 0: _return_to_station_mouth(transfer_destination)
+    if transfer_destination < 0: return
+    if citywide_mode: _finish_world_transfer(transfer_destination)
+    else: _return_to_station_mouth(transfer_destination)
 
 
 func _return_to_station_mouth(index: int) -> void:
@@ -1433,7 +1820,11 @@ func _update_transfer_hint() -> void:
         if body.is_on_floor() and PassengerRide.track_return_point(body.global_position,platform).is_finite():
             transfer_hud.text = "E: подняться на платформу"
             return
-    if street_active:
+    if citywide_mode and street_active:
+        transfer_hud.text = "WASD: идти   ·   Ищи открытые входы на карте   ·   M: карта"
+    elif citywide_mode and _inside_street_entrance:
+        transfer_hud.text = "WASD: иди по лестнице   ·   M: карта"
+    elif street_active:
         if arrival_deck:
             transfer_hud.text = "Вход MTA · условная площадка   ·   E / X: на станцию   ·   M: карта"
         else:
@@ -1442,7 +1833,7 @@ func _update_transfer_hint() -> void:
         transfer_hud.text = "У точки MTA: T на улицу   ·   E / X обратно на станцию   ·   M: карта"
     elif is_instance_valid(active_passage):
         transfer_hud.text = "Иди по указателям к платформам   ·   M: карта"
-    elif current_index >= 0 and station_nodes.has(current_index) and not available_transfers(current_index).is_empty():
+    elif current_index >= 0 and station_nodes.has(current_index) and not _walkable_transfer_targets(current_index).is_empty():
         transfer_hud.text = "Пересадка: иди к указателю Transfer   ·   X: выходы MTA   ·   M: карта"
     elif current_index >= 0 and stops[current_index]["environment"] != "tunnel":
         transfer_hud.text = "WASD: ходить   ·   T: на улицу   ·   X: выходы MTA   ·   M: карта"
@@ -1467,6 +1858,7 @@ func _update_passenger_hint() -> void:
 
 
 func return_to_line_one() -> void:
+    if citywide_mode: return
     get_tree().call_deferred("change_scene_to_file",DEMO)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1503,6 +1895,9 @@ func _unhandled_input(event: InputEvent) -> void:
         camera.rotation.x = clampf(camera.rotation.x-event.screen_relative.y*.002,-1.52,1.52)
 
 func _physics_process(delta: float) -> void:
+    if passenger.transitioning():
+        _walk_door_step(delta)
+        return
     if current_index < 0 or controls_blocked(): return
     var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
     var x := 0.0
@@ -1512,7 +1907,15 @@ func _physics_process(delta: float) -> void:
         z = float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))
     walk_step(delta,Vector2(x,z),captured and Input.is_physical_key_pressed(KEY_SPACE))
 
+func _walkable_floor_ahead(feet: Vector3) -> bool:
+    var probe := PhysicsRayQueryParameters3D.create(feet+Vector3.UP*.43,feet-Vector3.UP*3.1,1,[body.get_rid()])
+    return not get_world_3d().direct_space_state.intersect_ray(probe).is_empty()
+
+
 func walk_step(delta: float, wish: Vector2, jumping: bool) -> void:
+    if passenger.transitioning():
+        _walk_door_step(delta)
+        return
     if passenger.is_aboard():
         _walk_passenger(delta,wish)
         return
@@ -1529,6 +1932,8 @@ func walk_step(delta: float, wish: Vector2, jumping: bool) -> void:
             return
         if train_draw.blocks_walking_step(feet,feet+motion,.26,not jumping and body.is_on_floor()):
             walk = Vector3.ZERO
+    if citywide_mode and walk.length_squared() > 0.0 and not _walkable_floor_ahead(body.global_position+walk*delta):
+        walk = Vector3.ZERO
     body.velocity.x = walk.x
     body.velocity.z = walk.z
     body.velocity.y = maxf(-29.0,body.velocity.y-delta*17.0)
@@ -1540,6 +1945,7 @@ func walk_step(delta: float, wish: Vector2, jumping: bool) -> void:
     var before := body.global_position
     body.move_and_slide()
     if not jumping and body.is_on_floor():
+        if citywide_mode and _walk_city_entrance(before,body.global_position): return
         if on_station and _walk_station_portal(before,body.global_position): return
         if is_instance_valid(active_passage) and _walk_passage_exit(before,body.global_position): return
     if on_station: _remember_platform_floor()
@@ -1574,7 +1980,7 @@ func walk_step(delta: float, wish: Vector2, jumping: bool) -> void:
         passage_fill.light_energy = .52*(1.0-outside_mix)
     if passage_fill.visible:
         passage_fill.global_position = body.global_position + Vector3.UP*2.35
-    if not on_station and body.global_position.y < -75.0:
+    if not citywide_mode and not on_station and body.global_position.y < -75.0:
         if is_instance_valid(exit_preview):
             start_exit(chosen_exit)
         elif transfer_destination >= 0:

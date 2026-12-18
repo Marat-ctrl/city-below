@@ -36,6 +36,7 @@ var _visible_indices: Array[int] = []
 var _on_select: Callable
 var _on_overview: Callable
 var _on_return: Callable
+var _back_to_demo: Button
 var _selected_name: Label
 var _selected_meta: Label
 var _complex_label: Label
@@ -68,6 +69,7 @@ var _line_context_dirty := true
 
 func setup(stops: Array, on_select: Callable, on_overview: Callable, on_return: Callable, citywide := false) -> void:
 	_citywide = citywide
+	if is_instance_valid(_back_to_demo): _back_to_demo.visible = not _citywide
 	_on_select = on_select
 	_on_overview = on_overview
 	_on_return = on_return
@@ -171,10 +173,11 @@ func _ready() -> void:
 	overview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	overview.pressed.connect(_show_overview)
 	nav.add_child(overview)
-	var back := _button("К линии 1")
-	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	back.pressed.connect(_return_to_line_one)
-	nav.add_child(back)
+	_back_to_demo = _button("К линии 1")
+	_back_to_demo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_back_to_demo.pressed.connect(_return_to_line_one)
+	_back_to_demo.visible = not _citywide
+	nav.add_child(_back_to_demo)
 
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 5)
@@ -655,9 +658,12 @@ func _submit_search(_text: String) -> void:
 func _choose_row(row: int) -> void:
 	if row < 0 or row >= _visible_indices.size():
 		return
-	set_current_station(_visible_indices[row])
-	if _on_select.is_valid():
-		_on_select.call(current_index)
+	var selected := _visible_indices[row]
+	if _citywide:
+		if _on_select.is_valid(): _on_select.call(selected)
+		return
+	set_current_station(selected)
+	if _on_select.is_valid(): _on_select.call(current_index)
 
 func _toggle_menu() -> void:
 	if not is_instance_valid(_menu):
@@ -702,6 +708,7 @@ func _show_overview() -> void:
 		_on_overview.call()
 
 func _return_to_line_one() -> void:
+	if _citywide: return
 	_close_menu()
 	if _on_return.is_valid():
 		_on_return.call()

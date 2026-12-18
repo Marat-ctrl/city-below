@@ -10,6 +10,13 @@ const OPEN_FOR_PASSENGERS := .86
 const WALK_CLEAR_Z := .36
 const THRESHOLD_X := DOOR_X+.34
 
+enum Threshold { NONE, BOARD, ALIGHT, CLIMB_UP, CLIMB_OVER }
+const THRESHOLD_SPEED := 2.68
+const CLIMB_SPEED := 1.90
+
+var threshold := Threshold.NONE
+var _threshold_landing := Vector3.ZERO
+
 var train_id := ""
 var route := ""
 var car_index := -1
@@ -31,7 +38,43 @@ func board(entry: Dictionary) -> void:
     car_heading = heading_yaw(-pose.basis.z)
 
 
+
+func transitioning() -> bool:
+    return threshold != Threshold.NONE
+
+
+func begin_boarding(entry: Dictionary) -> void:
+    board(entry)
+    threshold = Threshold.BOARD
+
+
+func begin_alighting(landing: Vector3) -> void:
+    threshold = Threshold.ALIGHT
+    _threshold_landing = landing
+
+
+func begin_climbing(landing: Vector3) -> void:
+    threshold = Threshold.CLIMB_UP
+    _threshold_landing = landing
+
+
+func advance_threshold(feet: Vector3, pose: Transform3D, delta: float) -> Vector3:
+    var target := _threshold_landing
+    var speed := THRESHOLD_SPEED
+    match threshold:
+        Threshold.BOARD: target = world_floor(pose)
+        Threshold.CLIMB_UP:
+            target = Vector3(feet.x,_threshold_landing.y,feet.z)
+            speed = CLIMB_SPEED
+        Threshold.CLIMB_OVER: speed = CLIMB_SPEED
+        Threshold.NONE: return feet
+    var next := feet.move_toward(target,speed*clampf(delta,0.0,.06))
+    if next == target:
+        threshold = Threshold.CLIMB_OVER if threshold == Threshold.CLIMB_UP else Threshold.NONE
+    return next
+
 func clear() -> void:
+    threshold = Threshold.NONE
     train_id = ""
     route = ""
     car_index = -1

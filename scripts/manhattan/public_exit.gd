@@ -3,6 +3,8 @@ extends Node3D
 
 const Passage := preload("res://scripts/manhattan/transfer_kit.gd")
 const PUBLIC_TYPES := ["stair", "stair/escalator", "escalator", "elevator", "station house", "easement - street"]
+const WALKABLE_STREET_TYPES := ["stair", "stair/escalator", "escalator", "station house",
+    "easement - street", "walkway", "ramp", "stair/ramp", "stair/ramp/walkway", "overpass"]
 const DECK_LENGTH := 4.1
 const DECK_WIDTH := 3.8
 const RAIL_HEIGHT := 1.12
@@ -74,6 +76,54 @@ static func nearest(station: Dictionary, entries: Array, project: Callable, limi
         if result.size() == limit:
             break
     return result
+
+static func can_model_street_walk(entry: Dictionary) -> bool:
+    var kind := str(entry.get("kind","")).strip_edges().to_lower()
+    return kind in WALKABLE_STREET_TYPES and _geo(entry).is_finite() \
+        and entry.get("entry_allowed",false) == true and entry.get("exit_allowed",false) == true \
+        and str(entry.get("restricted","")).to_lower() not in ["yes","true","1"]
+
+
+static func direct_walk_entries(station: Dictionary, entries: Array, project: Callable,
+        limit := 1) -> Array[Dictionary]:
+    var candidates: Array[Dictionary] = []
+    if limit <= 0 or not project.is_valid():
+        return candidates
+    var center := _project(project,station)
+    if not center.is_finite():
+        return candidates
+    var stop := _id(station.get("id",""))
+    var complex := _id(station.get("complex",""))
+    for entry: Variant in entries:
+        if not entry is Dictionary or not can_model_street_walk(entry):
+            continue
+        var own_stop := not stop.is_empty() and _id(entry.get("stop_id","")) == stop
+        var shared_complex := not complex.is_empty() and _id(entry.get("complex","")) == complex
+        if not own_stop and not shared_complex: continue
+        var pin := _project(project,entry)
+        if not pin.is_finite(): continue
+        var option: Dictionary = entry.duplicate()
+        option["point"] = pin
+        option["distance_m"] = Vector2(center.x-pin.x,center.z-pin.z).length()
+        option["same_constituent"] = own_stop
+        candidates.append(option)
+    candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+        if a["same_constituent"] != b["same_constituent"]:
+            return a["same_constituent"]
+        if is_equal_approx(a["distance_m"],b["distance_m"]):
+            return String(a["id"]) < String(b["id"])
+        return a["distance_m"] < b["distance_m"]
+    )
+    var walks: Array[Dictionary] = []
+    var anchors := {}
+    for option: Dictionary in candidates:
+        var anchor := "%.6f/%.6f" % [float(option["lat"]),float(option["lon"])]
+        if anchors.has(anchor): continue
+        anchors[anchor] = true
+        walks.append(option)
+        if walks.size() == limit: break
+    return walks
+
 
 static func label_for(entry: Dictionary) -> String:
     var name := str(entry.get("name","")).strip_edges()

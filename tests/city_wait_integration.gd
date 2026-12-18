@@ -200,7 +200,7 @@ func ignores_terminal_arrivals() -> void:
 
 
 func ignores_opposite_side() -> void:
-    await place(world.by_id["A59"])
+    await place(world.by_id["116"])
     var platform: Dictionary = world._boarding_platform()
     var frame: Transform3D = platform.frame
     expect(platform.form != "island", "Queens fixture really has separate side platforms")
@@ -265,7 +265,7 @@ func blocked_contexts() -> void:
     press(WAIT_KEY)
     expect(service._clock == before and (active_button.disabled or not active_button.is_visible_in_tree()),"not on platform floor rejects J")
     player.global_position = feet
-    await place(world.by_id["A59"])
+    await place(world.by_id["116"])
     if expect(world.enter_street(),"selected outdoor station enters street"):
         var street_clock := float(service._clock)
         world._update_train_wait_button()
@@ -314,9 +314,9 @@ func run() -> void:
         await play_fixture(str(borough[0]),str(borough[1]),str(borough[1])=="Q")
     await ignores_terminal_arrivals()
     await ignores_opposite_side()
-    await blocked_contexts()
     await open_world(Manhattan)
     if expect(active_button != null,"preserved Manhattan scene also exposes wait"):
         await play_fixture("A38","Manhattan two feeds",false)
+        await blocked_contexts()
     print("Independent wait QA: ",checks," checks, ",failures," failures. Borough stations: ",case_names,"; routes: ",route_ids.keys())
     quit(failures)

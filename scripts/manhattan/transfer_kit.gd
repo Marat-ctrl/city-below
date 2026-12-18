@@ -154,17 +154,20 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
     _choose_profile(first_anchor.y,last_anchor.y,recipe,from_id,to_id)
     var a_direction := Vector3(a_out.x, 0, a_out.z).normalized()
     var b_direction := Vector3(b_out.x, 0, b_out.z).normalized()
-    var first_stub := not a_direction.is_zero_approx()
-    var last_stub := not b_direction.is_zero_approx()
-    var core := _route(first_anchor + a_direction * APPROACH,
-        last_anchor + b_direction * APPROACH, first_stub or last_stub,
-        _required_run() if not _profile.is_empty() else -1.0)
+    var placement: PackedVector3Array = recipe.get("continuous_route",PackedVector3Array())
+    var continuous := placement.size() >= 4
+    var first_stub := continuous or not a_direction.is_zero_approx()
+    var last_stub := continuous or not b_direction.is_zero_approx()
     var route := PackedVector3Array()
-    if first_stub:
-        route.append(first_anchor)
-    route.append_array(core)
-    if last_stub:
-        route.append(last_anchor)
+    if continuous:
+        for point in placement: route.append(point-_world_origin)
+    else:
+        var core := _route(first_anchor+a_direction*APPROACH,last_anchor+b_direction*APPROACH,
+            first_stub or last_stub,_required_run() if not _profile.is_empty() else -1.0)
+        if first_stub: route.append(first_anchor)
+        route.append_array(core)
+        if last_stub: route.append(last_anchor)
+    set_meta("continuous_world",continuous)
     var spans := PackedFloat32Array()
     if _profile.is_empty():
         _grade_route(route, first_stub, last_stub)
@@ -210,10 +213,11 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
     _wayfinding(last,route[-2],first_name,last_name,from_routes,to_routes)
     var walk_through := bool(recipe.get("walk_through",false)) and not is_public_exit
     _portal_frame(first,route[1])
-    if walk_through:
-        _through_approach(first,route[1])
-    else:
-        _recess(first,route[1])
+    if not continuous:
+        if walk_through:
+            _through_approach(first,route[1])
+        else:
+            _recess(first,route[1])
     if is_public_exit:
         # Keep the street approach open even though the rest of the staged shell is isolated.
         _portal_origin = last + _world_origin
@@ -221,12 +225,258 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
     else:
         _portal_out = Vector3.ZERO
         _portal_frame(last,route[-2])
-        if walk_through:
-            _through_approach(last,route[-2])
-        else:
-            _recess(last,route[-2])
+        if not continuous:
+            if walk_through:
+                _through_approach(last,route[-2])
+            else:
+                _recess(last,route[-2])
+    if continuous:
+        _seal_floor_joint(first,route[1])
+        _seal_floor_joint(last,route[-2])
     set_meta("route_note","Documented levels / schematic layout" if not _profile.is_empty() else display_kind)
     _finish_meshes()
+
+
+func _seal_floor_joint(at: Vector3, interior: Vector3) -> void:
+    # Thin collision overlap at the join; no overlapping coplanar finish meshes.
+    var ahead := _flat_heading(at,interior)*.09
+    var across := Vector3.UP.cross(ahead.normalized())*1.17
+    var floor := at-Vector3.UP*.008
+    var a := floor-ahead-across
+    var b := floor+ahead-across
+    var c := floor+ahead+across
+    var d := floor-ahead+across
+    _faces.append_array([a,b,c,a,c,d])
+
+
+func plan_continuous(a: Vector3, b: Vector3, a_out: Vector3, b_out: Vector3, keepouts: Array,
+        recipe: Dictionary = {}, from_id: String = "", to_id: String = "",
+        rail_blocked: Callable = Callable()) -> PackedVector3Array:
+    var reverse := from_id > to_id if not from_id.is_empty() and not to_id.is_empty() \
+        else Vector3(a.x,a.z,a.y) > Vector3(b.x,b.z,b.y)
+    if reverse:
+        var path := plan_continuous(b,a,b_out,a_out,keepouts,recipe,to_id,from_id,rail_blocked)
+        path.reverse()
+        return path
+    var heading := _flat_heading(a,b)
+    var source := _flat_heading(Vector3.ZERO,a_out)
+    var dest := _flat_heading(Vector3.ZERO,b_out)
+    if heading.is_zero_approx() or source.is_zero_approx() or dest.is_zero_approx():
+        return PackedVector3Array()
+    _choose_profile(a.y,b.y,recipe,from_id,to_id)
+    var required := absf(b.y-a.y)/GRADE if _profile.is_empty() else _required_run()
+    var side := Vector3.UP.cross(heading)
+    var boxes: Array[Dictionary] = []
+    for item: Dictionary in keepouts:
+        var frame: Transform3D = item.frame
+        var volume := item.duplicate()
+        volume["inverse"] = frame.affine_inverse()
+        boxes.append(volume)
+    var candidates: Array[Dictionary] = []
+    for lead: float in [5.4,8.0,12.0,19.0,29.0,43.0]:
+        var start := a+source*lead
+        var finish := b+dest*lead
+        for offset: float in [0.0,12.0,-12.0,24.0,-24.0,39.0,-39.0,61.0,-61.0,92.0,-92.0]:
+            var path := PackedVector3Array([a,start])
+            if not is_zero_approx(offset):
+                path.append(start+side*offset)
+                path.append(finish+side*offset)
+            path.append_array([finish,b])
+            var length := _usable_route_length(path)
+            if length >= maxf(required + .06,4.0):
+                candidates.append({"path":path,"length":length+lead*2.0})
+    candidates.sort_custom(func(x: Dictionary,y: Dictionary) -> bool: return x.length<y.length)
+    for candidate: Dictionary in candidates:
+        var path: PackedVector3Array = candidate.path
+        if _screen_route(path,boxes,rail_blocked): return path
+    return PackedVector3Array()
+
+
+func _usable_route_length(path: PackedVector3Array) -> float:
+    var room := 0.0
+    var prior := Vector3.ZERO
+    for i in range(path.size()-1):
+        var a := path[i]
+        var b := path[i+1]
+        var distance := Vector2(a.x-b.x,a.z-b.z).length()
+        if distance < 2.0*HALF_WIDTH+.85: return -1.0
+        var heading := _flat_heading(a,b)
+        if prior.dot(heading) < -.63: return -1.0
+        prior = heading
+        if i > 0 and i+2 < path.size():
+            room += distance-2.0*HALF_WIDTH
+    # A distant dogleg that doubles back onto an earlier leg is not a continuous fit.
+    for i in range(path.size()-3):
+        for j in range(i+2,path.size()-1):
+            var a := Vector2(path[i].x,path[i].z)
+            var b := Vector2(path[i+1].x,path[i+1].z)
+            var c := Vector2(path[j].x,path[j].z)
+            var d := Vector2(path[j+1].x,path[j+1].z)
+            var nearest := Geometry2D.get_closest_points_between_segments(a,b,c,d)
+            if nearest[0].distance_to(nearest[1]) < 2.0*HALF_WIDTH+.28:
+                return -1.0
+    return room
+
+
+func _screen_route(candidate: PackedVector3Array, keepouts: Array[Dictionary], rail_blocked: Callable) -> bool:
+    var graded := candidate.duplicate()
+    var spans := PackedFloat32Array()
+    if _profile.is_empty():
+        _grade_route(graded,true,true)
+    else:
+        spans = _grade_profile(graded,true,true)
+    var covered := 0.0
+    for i in range(graded.size()-1):
+        var first := graded[i]
+        var last := graded[i+1]
+        var heading := _flat_heading(first,last)
+        var steps := maxi(1,ceili(first.distance_to(last)/1.20))
+        if not spans.is_empty() and spans[i] > 0.0:
+            first += heading*HALF_WIDTH
+            last -= heading*HALF_WIDTH
+        for cut in range(steps+1):
+            var t := float(cut)/steps
+            var point := first.lerp(last,t)
+            if not spans.is_empty() and spans[i] > 0.0:
+                point.y = _profile_height((covered+spans[i]*t)/_model_run)
+            if _hits_building(point,keepouts): return false
+            if rail_blocked.is_valid() and bool(rail_blocked.call(point)): return false
+        if not spans.is_empty(): covered += spans[i]
+    return true
+
+
+func _hits_building(point: Vector3, keepouts: Array[Dictionary]) -> bool:
+    for volume: Dictionary in keepouts:
+        var frame: Transform3D = volume.inverse
+        var local := frame*point
+        var margin := HALF_WIDTH + .47
+        if absf(local.x) > float(volume.get("half_width",7.5))+margin: continue
+        if absf(local.z) > float(volume.get("half_length",88.0))+margin: continue
+        if local.y > float(volume.get("top",6.7))+.22: continue
+        if local.y+HEIGHT < float(volume.get("bottom",-1.3))-.22: continue
+        return true
+    return false
+
+
+static func blocked_by_rails(point: Vector3, tracks: Node3D) -> bool:
+    if tracks == null: return false
+    var p := Vector2(point.x,point.z)
+    var cell := Vector2i(floori(p.x/tracks.MESH_CELL),floori(p.y/tracks.MESH_CELL))
+    for x in range(-1,2):
+        for z in range(-1,2):
+            for span in tracks._render_grid.get(cell+Vector2i(x,z),[]):
+                if p.distance_squared_to(span.middle())>81.0: continue
+                var a: Vector3 = span.begin
+                var b: Vector3 = span.end
+                if point.y > maxf(a.y,b.y)+4.27 or point.y+HEIGHT < minf(a.y,b.y)-.54: continue
+                var width := 1.905
+                if tracks._spacing_at.is_valid():
+                    width = float(tracks._spacing_at.call(a,span.family))
+                for lane: int in [-1,1]:
+                    var from := a+(span.right_begin as Vector3)*width*lane
+                    var to := b+(span.right_end as Vector3)*width*lane
+                    var closest := Geometry2D.get_closest_point_to_segment(p,
+                        Vector2(from.x,from.z),Vector2(to.x,to.z))
+                    if closest.distance_squared_to(p)<pow(HALF_WIDTH+1.82,2):
+                        return true
+    return false
+
+
+func build_public_walk(station: Vector3, station_out: Vector3, street: Vector3,
+        street_out: Vector3, flight: String, station_name: String, keepouts: Array = [],
+        rail_blocked: Callable = Callable()) -> float:
+    _world_origin = global_position
+    _portal_out = Vector3.ZERO
+    _wall_travel = Vector2.ZERO
+    _fixture_index = 0
+    var a := station-_world_origin
+    var b := street-_world_origin
+    var gap := a.y-b.y
+    var street_grade := GRADE if flight.is_empty() else .476
+    var closest_height := clampf(gap,-3.04,3.04)
+    var open_run := maxf(2.2,absf(closest_height)/street_grade+.88)
+    var throat := b-street_out*open_run+Vector3.UP*closest_height
+    var sill := b-street_out*.85
+    var street_bounds: Array[Dictionary] = []
+    for boundary: Dictionary in keepouts:
+        var volume := boundary.duplicate()
+        var frame: Transform3D = volume["frame"]
+        volume["inverse"] = frame.affine_inverse()
+        street_bounds.append(volume)
+    if not _street_flight_clear(throat,sill,street_bounds,rail_blocked) \
+            or not _street_flight_clear(sill,b,street_bounds,rail_blocked):
+        return 0.0
+    var path_world := plan_continuous(station,throat+_world_origin,
+        station_out,-street_out,keepouts,{}, "", "",rail_blocked)
+    if path_world.size() < 4: return 0.0
+    var route := PackedVector3Array()
+    for point in path_world:
+        route.append(point-_world_origin)
+    _grade_route(route,true,true)
+    _deck_origin = a
+    _deck_heading = station_out
+    for i in range(1,route.size()):
+        var from := route[i-1]
+        var to := route[i]
+        var heading := _flat_heading(from,to)
+        if i > 1: from += heading*HALF_WIDTH
+        if i < route.size()-1: to -= heading*HALF_WIDTH
+        if _points.is_empty() or _points[-1].distance_squared_to(from+_world_origin) > .000001:
+            _points.append(from+_world_origin)
+        _points.append(to+_world_origin)
+        var stepped := flight if absf(from.y-to.y) > .18 else ""
+        _segment(from,to,stepped)
+        _flight_lamps(from,to)
+        if i < route.size()-1:
+            _corner(route[i-1],route[i],route[i+1])
+    _street_flight(throat,sill,b.y,flight)
+    _street_flight(sill,b,b.y,"")
+    _points.append(sill+_world_origin)
+    _points.append(street)
+    _wayfinding(a,route[1],"Exit",station_name,[],[])
+    _wayfinding(throat,route[-2],station_name,"Exit",[],[])
+    set_meta("layout","Schematic public street connection")
+    _finish_meshes()
+    return open_run if gap < -.35 else 0.0
+
+
+func _street_flight_clear(a: Vector3, b: Vector3,
+        keepouts: Array[Dictionary], rail_blocked: Callable) -> bool:
+    var steps := maxi(1,ceili(a.distance_to(b)/.42))
+    for step in range(steps+1):
+        var world := _world_origin+a.lerp(b,float(step)/steps)
+        if _hits_building(world,keepouts): return false
+        if rail_blocked.is_valid() and bool(rail_blocked.call(world)): return false
+    return true
+
+
+func _street_flight(a: Vector3, b: Vector3, sidewalk_y: float, flight: String) -> void:
+    var direction := _flat_heading(a,b)
+    var side := Vector3.UP.cross(direction)
+    var width := side*HALF_WIDTH
+    var al := a-width
+    var ar := a+width
+    var bl := b-width
+    var br := b+width
+    var normal := (bl-al).cross(ar-al).normalized()
+    if flight.is_empty() or absf(a.y-b.y) < .035:
+        _deck_polygon("floor",[al,ar,br,bl],normal,true)
+    else:
+        _faces.append_array(PackedVector3Array([al,ar,br,al,br,bl]))
+        _step_surfaces(a,b,flight)
+    for left: float in [-1.0,1.0]:
+        var edge := width*left
+        var lower := a+edge-Vector3.UP*.13
+        var upper := b+edge-Vector3.UP*.13
+        var from_top := a+edge+Vector3.UP*1.14
+        var to_top := b+edge+Vector3.UP*1.14
+        # The curb stays above the outside grade of a below-ground sidewalk opening.
+        from_top.y = maxf(from_top.y,sidewalk_y+.46)
+        to_top.y = maxf(to_top.y,sidewalk_y+.46)
+        _deck_polygon("portal",[lower,upper,to_top,from_top],-side*left,true)
+        _beam("portal_edge",from_top,to_top,.164,.071)
+        _beam("steel",a+edge-side*left*.062+Vector3.UP*.93,
+            b+edge-side*left*.062+Vector3.UP*.93,.048,.045)
 
 
 func walk_points() -> PackedVector3Array:
@@ -237,9 +487,23 @@ func _choose_profile(from_y: float, to_y: float, recipe: Dictionary,
         from_id: String, to_id: String) -> void:
     _profile.clear()
     set_meta("level_order","schematic")
+    var key := "%s|%s" % [from_id,to_id] if from_id < to_id else "%s|%s" % [to_id,from_id]
+    var depth := float(recipe.get("underpass_depth",0.0))
+    if key == "235|R31" and depth > 0.0 and not String(recipe.get("source","")).is_empty():
+        # ESD documents the distribution corridor below the IRT platform access.
+        # The flight lengths, bends and depth are a collision-checked game layout.
+        var lower := minf(from_y,to_y)-clampf(depth,4.0,18.0)
+        var flight_at := clampf(float(recipe.get("underpass_flight_end",.29)),.16,.41)
+        _flight_material = "stairs"
+        _profile = [Vector3(0,from_y,0),Vector3(.034,from_y,0),Vector3(flight_at,lower,2),
+            Vector3(1.0-flight_at,lower,0),Vector3(.966,to_y,2),Vector3(1,to_y,0)]
+        set_meta("level_order","documented_order")
+        set_meta("level_source",recipe["source"])
+        set_meta("approximate_geometry",true)
+        set_meta("level_variant","public distribution underpass")
+        return
     if recipe.get("alignment","") != "documented_order" or recipe.get("source","").is_empty():
         return
-    var key := "%s|%s" % [from_id,to_id] if from_id < to_id else "%s|%s" % [to_id,from_id]
     if not LEVELS.has(key):
         return
     var shape: Array = LEVELS[key]

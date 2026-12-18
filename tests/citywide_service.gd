@@ -17,8 +17,8 @@ func run() -> void:
     if not scene.network_built: await scene.network_ready
     expect(scene.citywide_mode and scene.stops.size() == 496,"full 475 subway + 21 SIR records")
     expect(scene.lines.size() == 29 and scene.camera.far >= 3000.0,"28 subway services plus separate railway; longer view")
-    expect(scene.evidence.entries.size() == 2119,"both public entrance inventories were loaded")
-    expect(scene.borough_map.opened,"initial city map ready")
+    expect(scene.evidence.entries.size() == 2120,"both public entrance inventories were loaded")
+    expect(scene.street_active and not scene.borough_map.opened,"city starts in the outdoor world")
     expect(scene.track_mesh.get_meta("streamed_chunks",0) <= 148,"rail mesh is bounded by the streaming cap")
     var covered := 0
     var names := {}
@@ -52,10 +52,11 @@ func run() -> void:
                 break
             elif entry.is_empty() and candidate.get("complex","") == complex:
                 entry = candidate
-        expect(not entry.is_empty() and scene.teleport_to_entrance(entry),"real public entrance arrives safely at "+id)
-        if not entry.is_empty():
-            var exact: Vector3 = scene.project(entry["lat"],entry["lon"])
-            expect(Vector2(scene.body.global_position.x,scene.body.global_position.z).distance_to(Vector2(exact.x,exact.z))<.01,
-                "jump preserves geographic position for "+id)
+        var before: Vector3 = scene.body.global_position
+        expect(not entry.is_empty() and not scene.teleport_to_entrance(entry),"city disables the old teleport at "+id)
+        expect(scene.body.global_position == before,"the old call never moves the player")
     print("Citywide play: %d stations, %d arrival boards, %d checks, %d failures." % [scene.stops.size(),covered,checks,failures])
+    scene.queue_free()
+    await process_frame
+    await process_frame
     quit(failures)

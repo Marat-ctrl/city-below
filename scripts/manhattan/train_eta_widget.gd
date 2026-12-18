@@ -2,11 +2,12 @@ extends CanvasLayer
 
 signal wait_requested
 
-const PANEL := Color("#17212b")
-const LINE := Color("#425360")
-const TEXT := Color("#f0f5f8")
-const MUTED := Color("#bbcbd6")
-const NEAR := Color("#aff0d8")
+const PANEL := Color("#12191f")
+const LINE := Color("#3d4952")
+const TEXT := Color("#f4f6f7")
+const MUTED := Color("#aebac3")
+const NEAR := Color("#a0e6c6")
+const NO_BOARDING := Color("#f0c687")
 const DEFAULT_ROUTE := Color("#626e77")
 const REFRESH_SECONDS := 0.5
 const PER_DIRECTION := 3
@@ -16,87 +17,133 @@ class Arrival:
     var destination := ""
     var seconds := 0.0
     var eta_text := ""
+    var status := ""
     var route_color := DEFAULT_ROUTE
+    var express := false
+    var boards := true
     var is_at_platform := false
 
 class Board extends Control:
-    const FRAME_DP := Vector2(560, 199)
+    const FRAME_DP := Vector2(585, 218)
+    const ROW_HEIGHT := 36.0
+
     var station_name := ""
     var wait_message := ""
     var wait_width := 0.0
     var ui_scale := 1.0
     var forward: Array[Arrival] = []
     var backward: Array[Arrival] = []
+    var _surface := StyleBoxFlat.new()
+
+    func _ready() -> void:
+        _surface.bg_color = PANEL
+        _surface.border_color = LINE
+        _surface.set_border_width_all(1)
+        _surface.set_corner_radius_all(4)
 
     func arrivals(direction: int) -> Array[Arrival]:
         return forward if direction > 0 else backward
 
     func font_px(design_px: int) -> int:
-        return maxi(12, roundi(float(design_px) * ui_scale))
+        return maxi(10, roundi(float(design_px) * ui_scale))
 
     func place(view_size: Vector2) -> void:
-        ui_scale = clampf(minf(view_size.x / 1440.0, view_size.y / 810.0), 0.80, 2.1)
-        size = Vector2(minf(FRAME_DP.x * ui_scale, view_size.x - 24.0), FRAME_DP.y * ui_scale).round()
-        position = Vector2(floorf((view_size.x - size.x) * 0.5), 14.0 * ui_scale).round()
+        ui_scale = clampf(minf(view_size.x / 1440.0, view_size.y / 810.0), 0.72, 1.8)
+        size = Vector2(maxf(1.0,minf(FRAME_DP.x * ui_scale,view_size.x - 24.0)),FRAME_DP.y * ui_scale).round()
+        position = Vector2((view_size.x - size.x) * .5, 14.0 * ui_scale).round()
         queue_redraw()
 
     func _draw() -> void:
         var font := ThemeDB.get_fallback_font()
-        var inner := 14.0 * ui_scale
-        draw_rect(Rect2(Vector2.ZERO, size), PANEL)
-        draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), LINE, false, 1.0)
-        var head := "Следующие поезда"
-        draw_string(font, Vector2(inner, 23 * ui_scale), head, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_px(18), TEXT)
-        var station_x := font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, font_px(18)).x + inner * 2.0
-        var station_width := size.x - station_x - inner
-        draw_string(font, Vector2(station_x, 23 * ui_scale), _fit_text(font, station_name, station_width, font_px(14)),
-            HORIZONTAL_ALIGNMENT_RIGHT, station_width, font_px(14), MUTED)
-        draw_line(Vector2(inner, 33 * ui_scale), Vector2(size.x - inner, 33 * ui_scale), LINE)
-        var column := (size.x - inner * 3.0) * 0.5
-        _draw_direction(font, forward, Vector2(inner, 56 * ui_scale), column, "Направление A")
-        _draw_direction(font, backward, Vector2(inner * 2.0 + column, 56 * ui_scale), column, "Направление B")
-        var border_x := size.x * 0.5
-        draw_line(Vector2(border_x, 42 * ui_scale), Vector2(border_x, size.y - 44 * ui_scale), LINE)
-        var footer_y := size.y - 40 * ui_scale
-        draw_line(Vector2(inner, footer_y), Vector2(size.x - inner, footer_y), LINE)
-        var note := wait_message if not wait_message.is_empty() else "Поезда в игре · мин:сек"
-        var note_width := size.x - inner * 2.0 - wait_width
-        draw_string(font, Vector2(inner, size.y - 16 * ui_scale),
-            _fit_text(font,note,note_width,font_px(12)), HORIZONTAL_ALIGNMENT_LEFT, note_width, font_px(12), MUTED)
+        var pad := 14.0 * ui_scale
+        var mid := size.x * .5
+        var text_y := 28.0 * ui_scale
+        draw_style_box(_surface, Rect2(Vector2.ZERO, size))
+        var title := "Следующие поезда" if size.x >= 410.0 * ui_scale else "Поезда"
+        draw_string(font, Vector2(pad, text_y), title,
+            HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_px(20), TEXT)
+        var station_x := font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px(20)).x + pad * 2.0
+        _label(font, Vector2(station_x,text_y), station_name, size.x - station_x - pad,
+            font_px(14), MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+        var header_rule := 42.0 * ui_scale
+        var footer_rule := 183.0 * ui_scale
+        _line(pad, size.x - pad, header_rule)
+        draw_line(Vector2(mid,header_rule),Vector2(mid,footer_rule - 5.0 * ui_scale),LINE)
+        var column := mid - pad * 2.0
+        _draw_direction(font, forward, Vector2(pad,0), column, 1)
+        _draw_direction(font, backward, Vector2(mid + pad,0), column, -1)
+        _line(pad, size.x - pad, footer_rule)
+        _label(font,Vector2(pad,205.0 * ui_scale),
+            wait_message if not wait_message.is_empty() else "Поезда в игре",
+            size.x - pad * 2.0 - wait_width,font_px(12),MUTED)
 
-    func _draw_direction(font: Font, rows: Array[Arrival], start: Vector2, width: float, heading: String) -> void:
-        draw_string(font, start, heading, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_px(13), MUTED)
-        var baseline := start + Vector2(0, 27 * ui_scale)
+    func _draw_direction(font: Font, rows: Array[Arrival], start: Vector2, width: float, direction: int) -> void:
+        var heading_y := 60.0 * ui_scale
+        var chevron := start + Vector2(5.5 * ui_scale,heading_y - 4.0 * ui_scale)
+        var s := float(direction) * ui_scale
+        draw_polyline(PackedVector2Array([chevron + Vector2(2.5 * s,3.8 * ui_scale),
+            chevron - Vector2(1.5 * s,0),
+            chevron + Vector2(2.5 * s,-3.8 * ui_scale)]),MUTED,1.4 * ui_scale,true)
+        _label(font, start + Vector2(17.0 * ui_scale,heading_y),
+            "Направление %s" % ("1" if direction > 0 else "2"),
+            width - 18.0 * ui_scale,font_px(13),MUTED)
+        var top := 70.0
         if rows.is_empty():
-            draw_string(font, baseline, "Нет ближайших поездов", HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_px(12), MUTED)
+            _label(font,start + Vector2(0,87.0 * ui_scale),"Нет рейсов",width,font_px(14),MUTED)
+        for i in rows.size():
+            var row := rows[i]
+            var baseline := start + Vector2(0,(top + 17.0) * ui_scale)
+            var time_px := font_px(14)
+            var time_width := font.get_string_size(row.eta_text,HORIZONTAL_ALIGNMENT_LEFT,-1,time_px).x
+            var badge_center := start + Vector2(12.0 * ui_scale,(top + 12.0) * ui_scale)
+            _draw_badge(font,row,badge_center)
+            var name_x := 34.0 * ui_scale
+            var name_width := width - name_x - time_width - 8.0 * ui_scale
+            _label(font,baseline + Vector2(name_x,0),row.destination,name_width,font_px(14),TEXT)
+            _label(font,baseline + Vector2(width - time_width,0),row.eta_text,time_width + 1.0,
+                time_px,NEAR if row.is_at_platform else TEXT)
+            if not row.status.is_empty():
+                _label(font,baseline + Vector2(name_x,13.0 * ui_scale),row.status,
+                    width - name_x,font_px(11),MUTED if row.boards else NO_BOARDING)
+            top += ROW_HEIGHT
+
+    func _draw_badge(font: Font, row: Arrival, center: Vector2) -> void:
+        var radius := 11.6 * ui_scale
+        if row.express:
+            var point := radius + 1.5 * ui_scale
+            draw_colored_polygon(PackedVector2Array([center + Vector2(0,-point),center + Vector2(point,0),
+                center + Vector2(0,point),center + Vector2(-point,0)]),row.route_color)
+        else:
+            draw_circle(center,radius,row.route_color,true,-1.0,true)
+        var font_size := font_px(12)
+        var ink := Color("#172027") if row.route_color.get_luminance() > .40 else Color.WHITE
+        var baseline := center.y + (font.get_ascent(font_size) - font.get_descent(font_size)) * .5
+        draw_string(font,Vector2(center.x-radius,baseline), row.route,
+            HORIZONTAL_ALIGNMENT_CENTER,2.0 * radius,font_size,ink)
+
+    func _line(left: float, right: float, y: float) -> void:
+        draw_line(Vector2(left,y),Vector2(right,y),LINE)
+
+    func _label(font: Font, at: Vector2, words: String, width: float, px: int,
+            color: Color, alignment := HORIZONTAL_ALIGNMENT_LEFT) -> void:
+        if width <= 0.0:
             return
-        for row in rows:
-            var time_px := font_px(13)
-            var route_px := font_px(12)
-            var badge_width := maxi(24, roundi((12 + row.route.length() * 8) * ui_scale))
-            var badge_top := baseline - Vector2(0, 15 * ui_scale)
-            draw_rect(Rect2(badge_top, Vector2(badge_width, 19.0 * ui_scale)), row.route_color)
-            var ink := Color("#14212a") if row.route_color.get_luminance() > 0.42 else Color.WHITE
-            draw_string(font, baseline, row.route, HORIZONTAL_ALIGNMENT_CENTER, badge_width, route_px, ink)
-            var time_width := font.get_string_size(row.eta_text, HORIZONTAL_ALIGNMENT_LEFT, -1, time_px).x
-            var time_draw := baseline + Vector2(width - time_width, 0)
-            draw_string(font, time_draw, row.eta_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, time_px,
-                NEAR if row.is_at_platform else TEXT)
-            var name_x := badge_width + 7 * ui_scale
-            var name_width := maxf(0.0, width - name_x - time_width - 8 * ui_scale)
-            draw_string(font, baseline + Vector2(name_x, 0), _fit_text(font,row.destination,name_width,font_px(13)),
-                HORIZONTAL_ALIGNMENT_LEFT, name_width, font_px(13), TEXT)
-            baseline.y += 25.0 * ui_scale
+        draw_string(font,at,_fit_text(font,words,width,px),alignment,width,px,color)
 
     static func _fit_text(font: Font, words: String, width: float, px: int) -> String:
-        if font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width:
+        if font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x <= width:
             return words
-        var short := words
-        while not short.is_empty():
-            short = short.left(-1)
-            if font.get_string_size(short + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= width:
-                return short + "…"
-        return ""
+        if width < font.get_string_size("…",HORIZONTAL_ALIGNMENT_LEFT,-1,px).x:
+            return ""
+        var start := 0
+        var end := words.length()
+        while end-start > 1:
+            var mid := floori((start+end)*.5)
+            if font.get_string_size(words.left(mid)+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,px).x <= width:
+                start = mid
+            else:
+                end = mid
+        return words.left(start).strip_edges()+"…"
 
 var _query: Callable
 var _title: Callable
@@ -122,13 +169,13 @@ func _ready() -> void:
     add_child(_board)
     _wait_button = Button.new()
     _wait_button.name = "WaitForTrain"
-    _wait_button.text = "J  ·  Ждать поезд"
-    _wait_button.tooltip_text = "Перемотать игровое время до 30 секунд перед ближайшим поездом с посадкой"
+    _wait_button.text = "J   Ждать поезд"
+    _wait_button.tooltip_text = "Оставить до ближайшей посадки не больше 30 секунд"
     _wait_button.focus_mode = Control.FOCUS_NONE
     _wait_button.mouse_filter = Control.MOUSE_FILTER_STOP
-    _wait_button.add_theme_stylebox_override("normal", _wait_style(Color("#293946"), Color("#5d7485")))
-    _wait_button.add_theme_stylebox_override("hover", _wait_style(Color("#344c5c"), Color("#a3c4d2")))
-    _wait_button.add_theme_stylebox_override("pressed", _wait_style(Color("#487185"), Color("#b0d7d9")))
+    _wait_button.add_theme_stylebox_override("normal", _wait_style(Color("#252f37"), Color("#52636d")))
+    _wait_button.add_theme_stylebox_override("hover", _wait_style(Color("#34454e"), Color("#9bb3bd")))
+    _wait_button.add_theme_stylebox_override("pressed", _wait_style(Color("#3a5c62"), Color("#a0d4c8")))
     _wait_button.add_theme_stylebox_override("disabled", _wait_style(PANEL, LINE))
     _wait_button.add_theme_color_override("font_color", TEXT)
     _wait_button.add_theme_color_override("font_disabled_color", Color("#7d92a2"))
@@ -143,8 +190,8 @@ func _place() -> void:
     _board.place(get_viewport().get_visible_rect().size)
     var scale_factor := _board.ui_scale
     _wait_button.add_theme_font_size_override("font_size", _board.font_px(13))
-    _wait_button.size = Vector2(155 * scale_factor, 27 * scale_factor).round()
-    _wait_button.position = (_board.size - _wait_button.size - Vector2(14, 7) * scale_factor).round()
+    _wait_button.size = Vector2(142 * scale_factor, 24 * scale_factor).round()
+    _wait_button.position = (_board.size - _wait_button.size - Vector2(14, 5) * scale_factor).round()
     _board.wait_width = _wait_button.size.x + 12.0 * scale_factor
 
 func set_wait_state(available: bool, message: String = "") -> void:
@@ -205,15 +252,19 @@ func refresh() -> void:
 func _parse_arrival(record: Dictionary, seconds: float) -> Arrival:
     var arrival := Arrival.new()
     arrival.route = str(record.get("route", ""))
-    if arrival.route == "GS":
+    arrival.express = arrival.route.ends_with("X")
+    if arrival.express:
+        arrival.route = arrival.route.trim_suffix("X")
+    if arrival.route in ["GS","FS","H"]:
         arrival.route = "S"
     arrival.destination = str(record.get("destination_name", record.get("destination", "")))
     if arrival.destination.is_empty():
-        arrival.destination = "Назначение не указано"
+        arrival.destination = "Конечная не указана"
+    arrival.boards = bool(record.get("boards", true))
+    if not arrival.boards:
+        arrival.status = "Без посадки"
     if bool(record.get("continues_off_map", false)):
-        arrival.destination += " · край карты"
-    if not bool(record.get("boards", true)):
-        arrival.destination += " · без посадки"
+        arrival.status = "За пределы карты" if arrival.boards else "Без посадки · край карты"
     var swatch: Variant = record.get("color", DEFAULT_ROUTE)
     if swatch is Color:
         arrival.route_color = swatch

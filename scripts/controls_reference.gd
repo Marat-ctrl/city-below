@@ -1,70 +1,81 @@
 extends CanvasLayer
 
-const PANEL := Color("#17212b")
-const BORDER := Color("#384754")
-const TEXT := Color("#eef4fa")
-const MUTED := Color("#adbdcb")
-const KEY_INK := Color("#2a3946")
-const ACCENT := Color("#ace2d3")
-const HEADER := 51.0
+const PANEL := Color("#12191f")
+const BORDER := Color("#3d4952")
+const TEXT := Color("#f4f6f7")
+const MUTED := Color("#aebac3")
+const KEY_BG := Color("#202b33")
+const HEADER := 62.0
 const SIDE := 14.0
-const ROW := 23.0
+const ROW := 26.0
 
 const PAGE_TITLES := {
-    "line_walk": "Линия 1 · пешком",
+    "line_walk": "Линия 1 · платформа",
     "line_drive": "Кабина R62A",
-    "line_fly": "Облёт города",
-    "city_walk": "Нью-Йорк · платформа",
+    "line_fly": "Облёт",
+    "city_walk": "Платформа",
     "city_passenger": "Пассажир",
+    "city_street": "Улица",
+    "city_exit": "Выход на улицу",
+    "city_transfer": "Пересадка",
     "manhattan_walk": "Манхэттен · пешком",
     "manhattan_street": "Манхэттен · улица",
     "manhattan_exit": "Выход на улицу",
-    "manhattan_transfer": "Переход между станциями",
+    "manhattan_transfer": "Пересадка",
 }
 
 const PAGES := {
     "line_walk": [
         ["WASD", "Идти"], ["Мышь", "Осмотреться"], ["Пробел", "Прыгнуть"], ["E", "Открыть дверь"],
-        ["T", "За пульт на South Ferry или Rector St"], ["Shift+F", "Начать облёт"], ["F2", "Станции линии 1"],
+        ["T", "Сесть за пульт"], ["Shift+F", "Облёт"], ["F2", "Станции линии 1"],
         ["F3 / F4", "Манхэттен / весь город"], ["M", "Карта"], ["Esc", "Освободить курсор"],
     ],
     "line_drive": [
-        ["W / S", "Тяга / тормоз"], ["E", "Двери на платформе"], ["V", "Сменить вид"], ["C", "Следующий вагон"],
-        ["Мышь", "Повернуть камеру"], ["Колесо", "Приблизить вид"], ["R", "Сменить кабину на конечной"],
-        ["F", "Встать из кресла на остановке"], ["T", "На платформу на остановке"],
-        ["M", "Карта"], ["Shift+M", "Звук вкл. / выкл."],
+        ["W / S", "Тяга / тормоз"], ["E", "Открыть двери на остановке"], ["V", "Камера"], ["C", "Следующий вагон"],
+        ["Мышь", "Камера"], ["Колесо", "Приблизить"], ["R", "Сменить кабину"],
+        ["F", "Встать с кресла"], ["T", "Выйти на платформу"],
+        ["M", "Карта"], ["Shift+M", "Включить / выключить звук"],
     ],
     "line_fly": [
-        ["WASD", "Лететь по направлению взгляда"], ["Мышь", "Повернуть камеру"], ["E / Q", "Набрать / сбросить высоту"],
-        ["Shift", "Ускорить полёт"], ["Shift+F", "Вернуться к станции"], ["F2", "Станции линии 1"],
+        ["WASD", "Лететь"], ["Мышь", "Камера"], ["E / Q", "Выше / ниже"],
+        ["Shift", "Лететь быстрее"], ["Shift+F", "Вернуться к станции"], ["F2", "Станции линии 1"],
         ["F3 / F4", "Манхэттен / весь город"], ["M", "Карта"], ["Esc", "Освободить курсор"],
     ],
     "city_walk": [
         ["WASD", "Идти"], ["Мышь", "Осмотреться"], ["Пробел", "Прыгнуть"], ["E", "Подняться с путей"],
-        ["J", "Дождаться поезда"],
-        ["X", "Публичные выходы MTA"], ["T", "Выйти на улицу, где доступно"], ["F2", "Станции и линии"],
-        ["F1", "Демо с управлением поездом"], ["M", "Карта"], ["Esc", "Освободить курсор"],
+        ["J", "Ждать поезд"], ["X", "Выходы на карте"], ["F2", "Станции и линии"],
+        ["M", "Карта"], ["Esc", "Освободить курсор"],
     ],
     "city_passenger": [
-        ["WASD", "Идти по салону или выйти через дверь"], ["Мышь", "Осмотреться"],
+        ["WASD", "Идти по салону"], ["Мышь", "Осмотреться"],
         ["M", "Карта"], ["Esc", "Освободить курсор"],
+    ],
+    "city_street": [
+        ["WASD", "Идти"], ["Мышь", "Осмотреться"], ["Пробел", "Прыгнуть"], ["F2", "Станции и линии"],
+        ["M", "Карта"], ["Esc", "Освободить курсор"],
+    ],
+    "city_exit": [
+        ["WASD", "Идти к выходу"], ["Мышь", "Осмотреться"], ["M", "Карта"], ["Esc", "Освободить курсор"],
+    ],
+    "city_transfer": [
+        ["WASD", "Идти к платформе"], ["Мышь", "Осмотреться"], ["M", "Карта"], ["Esc", "Освободить курсор"],
     ],
     "manhattan_walk": [
         ["WASD", "Идти"], ["Мышь", "Осмотреться"], ["Пробел", "Прыгнуть"], ["E", "Подняться с путей"],
-        ["J", "Дождаться поезда"],
-        ["X", "Публичные выходы MTA"], ["T", "Выйти на улицу, где доступно"], ["F2", "Станции и линии"],
-        ["F3 / Home", "Обзор на карте"], ["F4", "Весь город в 3D"], ["M", "Карта"], ["Esc", "Освободить курсор"],
+        ["J", "Ждать поезд"],
+        ["X", "Выходы"], ["T", "На улицу"], ["F2", "Станции и линии"],
+        ["F3 / Home", "Обзор"], ["F4", "Весь город в 3D"], ["M", "Карта"], ["Esc", "Освободить курсор"],
     ],
     "manhattan_street": [
-        ["WASD", "Идти по городу"], ["Мышь", "Осмотреться"], ["Пробел", "Прыгнуть"], ["E / X", "Вернуться на станцию"],
-        ["F2", "Станции и линии"], ["F3 / Home", "Обзор на карте"], ["F4", "Весь город в 3D"], ["M", "Карта"], ["Esc", "Освободить курсор"],
+        ["WASD", "Идти"], ["Мышь", "Осмотреться"], ["Пробел", "Прыгнуть"], ["E / X", "Вернуться на станцию"],
+        ["F2", "Станции и линии"], ["F3 / Home", "Обзор"], ["F4", "Весь город в 3D"], ["M", "Карта"], ["Esc", "Освободить курсор"],
     ],
     "manhattan_exit": [
-        ["WASD", "Идти к выходу"], ["Мышь", "Осмотреться"], ["T", "На улицу у метки MTA"],
+        ["WASD", "Идти к выходу"], ["Мышь", "Осмотреться"], ["T", "Выйти на улицу"],
         ["E / X", "Вернуться на станцию"], ["M", "Карта"], ["Esc", "Освободить курсор"],
     ],
     "manhattan_transfer": [
-        ["WASD", "Идти по переходу и выйти на платформу"], ["Мышь", "Осмотреться"],
+        ["WASD", "Идти к платформе"], ["Мышь", "Осмотреться"],
         ["M", "Карта"], ["Esc", "Освободить курсор"],
     ],
 }
@@ -88,7 +99,7 @@ class ReferenceCard extends Control:
         var mini_top := view_size.y - roundf(230.0 * mini_scale) - (84.0 if is_line_one else 70.0)
         var available := maxi(0, floori(mini_top - top - 8.0))
         var count: int = PAGES[context].size()
-        var width := minf(328.0, view_size.x - 36.0)
+        var width := minf(344.0, view_size.x - 36.0)
         var left := 18.0
         row_height = ROW
         columns = 1
@@ -96,7 +107,7 @@ class ReferenceCard extends Control:
             row_height = maxf(17.0, floorf((available - HEADER - SIDE) / count))
             if available < HEADER + count * row_height + SIDE and view_size.x >= 665.0:
                 columns = 2
-                width = minf(654.0, view_size.x - 36.0)
+                width = minf(682.0, view_size.x - 36.0)
                 count = ceili(count / 2.0)
                 if available < HEADER + count * row_height + SIDE:
                     left = ceilf(310.0 * mini_scale) + 26.0
@@ -107,32 +118,57 @@ class ReferenceCard extends Control:
 
     func _draw() -> void:
         var font := ThemeDB.get_fallback_font()
-        draw_rect(Rect2(Vector2.ZERO, size), PANEL)
-        draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), BORDER, false, 1.0)
-        draw_string(font, Vector2(SIDE, 21), "Управление", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 17, TEXT)
-        draw_string(font, Vector2(size.x - 79, 20), "Tab  закрыть", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 11, ACCENT)
-        draw_string(font, Vector2(SIDE, 39), PAGE_TITLES[context], HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, MUTED)
-        draw_line(Vector2(SIDE, 45), Vector2(size.x - SIDE, 45), BORDER)
+        draw_style_box(Ink.panel(),Rect2(Vector2.ZERO,size))
+        draw_string(font,Vector2(SIDE,28),"Управление",HORIZONTAL_ALIGNMENT_LEFT,-1.0,19,TEXT)
+        Ink.key(self,font,"Tab",Rect2(size.x - SIDE - 42.0,12.0,42.0,22.0))
+        draw_string(font,Vector2(SIDE,48),PAGE_TITLES[context],HORIZONTAL_ALIGNMENT_LEFT,-1.0,13,MUTED)
+        draw_line(Vector2(SIDE,55),Vector2(size.x-SIDE,55),BORDER)
         var rows: Array = PAGES[context]
         var per_column := ceili(float(rows.size()) / columns)
         var column_width := (size.x - SIDE * 2.0) / columns
+        var px := 13 if row_height >= 22.0 else 11
         for i in rows.size():
             var column := floori(float(i) / per_column)
             var slot := i % per_column
             var y := HEADER + slot * row_height
             var x := SIDE + column * column_width
-            var pill_width := minf(67.0, column_width * 0.28)
-            draw_rect(Rect2(x, y, pill_width, row_height - 3.0), KEY_INK)
-            draw_string(font, Vector2(x, y + row_height - 7.0), rows[i][0], HORIZONTAL_ALIGNMENT_CENTER, pill_width, 11, TEXT)
-            draw_string(font, Vector2(x + pill_width + 7.0, y + row_height - 6.0), rows[i][1],
-                HORIZONTAL_ALIGNMENT_LEFT, column_width - pill_width - 10.0, 12, TEXT)
+            var pill_width := minf(75.0,column_width*.29)
+            Ink.key(self,font,rows[i][0],Rect2(x,y,pill_width,row_height-4.0))
+            var baseline := y + (row_height - 4.0 + font.get_ascent(px) - font.get_descent(px)) * .5
+            draw_string(font,Vector2(x+pill_width+9.0,baseline),rows[i][1],
+                HORIZONTAL_ALIGNMENT_LEFT,column_width-pill_width-12.0,px,TEXT)
 
 class ReferenceHint extends Control:
     func _draw() -> void:
         var font := ThemeDB.get_fallback_font()
-        draw_rect(Rect2(0, 0, 116, 22), PANEL)
-        draw_rect(Rect2(0.5, 0.5, 115, 21), BORDER, false, 1.0)
-        draw_string(font, Vector2(8, 15), "Tab  Управление", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, TEXT)
+        draw_style_box(Ink.panel(),Rect2(Vector2.ZERO,size))
+        Ink.key(self,font,"Tab",Rect2(5,4,34,20))
+        draw_string(font,Vector2(45,19),"Управление",HORIZONTAL_ALIGNMENT_LEFT,-1.0,12,TEXT)
+
+class Ink:
+    static var _cap: StyleBoxFlat
+    static var _card: StyleBoxFlat
+
+    static func panel() -> StyleBoxFlat:
+        if _card == null:
+            _card = _surface(PANEL,4)
+        return _card
+
+    static func key(canvas: Control, font: Font, label: String, cap: Rect2) -> void:
+        if _cap == null:
+            _cap = _surface(KEY_BG,3)
+        canvas.draw_style_box(_cap,cap)
+        var px := 12 if cap.size.y >= 18.0 else 10
+        var y := cap.position.y + (cap.size.y + font.get_ascent(px) - font.get_descent(px)) * .5
+        canvas.draw_string(font,Vector2(cap.position.x,y),label,HORIZONTAL_ALIGNMENT_CENTER,cap.size.x,px,TEXT)
+
+    static func _surface(color: Color, radius: int) -> StyleBoxFlat:
+        var box := StyleBoxFlat.new()
+        box.bg_color = color
+        box.border_color = BORDER
+        box.set_border_width_all(1)
+        box.set_corner_radius_all(radius)
+        return box
 
 var opened := false
 var _context: Callable
@@ -155,7 +191,7 @@ func _ready() -> void:
     _hint = ReferenceHint.new()
     _hint.name = "ControlHint"
     _hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _hint.size = Vector2(116, 22)
+    _hint.size = Vector2(131, 28)
     add_child(_hint)
     get_viewport().size_changed.connect(_place)
     _place()

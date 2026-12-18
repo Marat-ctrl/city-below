@@ -2,22 +2,23 @@ extends CanvasLayer
 
 signal map_open_changed(opened: bool)
 
-const PANEL := Color("#17212b")
-const BORDER := Color("#364754")
+const PANEL := Color("#171d24")
+const BORDER := Color("#38434d")
 const TEXT := Color("#eef4fa")
 const MUTED := Color("#a9b9c9")
-const PLAYER := Color("#38e7e2")
+const PLAYER := Color("#8cedd8")
+const WAYPOINT := Color("#ffd166")
 const LAND_SOURCE := "res://data/manhattan_map_land.json"
 const STREET_SOURCE := "res://data/manhattan_street_centerlines.json"
 const CITY_SOURCE := "res://data/nyc_subway_overview.json"
 const OUTER_SOURCE := "res://data/outer_shuttles.json"
 const SHORE := Color("#5b7779")
-const LAND := Color("#26383b")
+const LAND := Color("#293037")
 const PARK := Color("#31483d")
 const VolumePanel := preload("res://scripts/line_1/volume.gd")
 
 var audio_control := VolumePanel.new()
-const WATER := Color("#10232e")
+const WATER := Color("#172530")
 
 class MapText:
 	static func scale_for(view: Vector2) -> float:
@@ -51,6 +52,7 @@ class EntranceDot:
 	var point := Vector2.ZERO
 	var accessible := false
 	var ground := NAN
+	var station_offset := Vector2.INF
 
 class TrainDot:
 	var id := ""
@@ -130,8 +132,11 @@ class MinimapChart extends Control:
 	var ink := MinimapInk.new()
 	var markers := TrainMarkers.new()
 	var map_center := Vector2.ZERO
+	var heading := 0.0
+	var goal := Vector2.INF
 	var trains: Array[TrainDot] = []
 	var player_dot := PositionDot.new()
+	var goal_dot := PositionDot.new()
 
 	func _ready() -> void:
 		clip_contents = true
@@ -148,6 +153,11 @@ class MinimapChart extends Control:
 		player_dot.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		player_dot.screen_position = size * 0.5
 		player_dot.show_player = true
+		player_dot.heading_arrow = true
+		add_child(goal_dot)
+		goal_dot.mouse_filter = MOUSE_FILTER_IGNORE
+		goal_dot.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		goal_dot.ink = WAYPOINT
 		resized.connect(func():
 			player_dot.screen_position = size * 0.5
 			player_dot.queue_redraw()
@@ -171,22 +181,41 @@ class MinimapChart extends Control:
 		map_center = point
 		_reposition()
 
+	func set_heading(yaw: float) -> void:
+		if not is_finite(yaw) or is_equal_approx(yaw,heading): return
+		heading = yaw
+		_reposition()
+
+	func set_goal(point: Vector2) -> void:
+		goal = point
+		_reposition()
+
 	func resize_chart(factor: float) -> void:
 		ink.scale = Vector2.ONE * factor
 		markers.ui_scale = factor
 		player_dot.ui_scale = factor
+		goal_dot.ui_scale = factor * .78
 		player_dot.queue_redraw()
 		_reposition()
 
 	func _reposition() -> void:
 		ink.position = project(Vector2.ZERO)
+		ink.rotation = heading
+		goal_dot.show_player = goal.is_finite() and goal.distance_squared_to(map_center) > .00015
+		if goal_dot.show_player:
+			var center := size*.5
+			var delta := project(goal)-center
+			var bounds := (center-Vector2.ONE*14.0).max(Vector2.ONE)
+			var limit := maxf(1.0,maxf(absf(delta.x)/bounds.x,absf(delta.y)/bounds.y))
+			goal_dot.screen_position = center+delta/limit
+		goal_dot.queue_redraw()
 		markers.queue_redraw()
 
 	func project(point: Vector2) -> Vector2:
-		return (point - map_center) * (MinimapInk.PIXELS_PER_KM * ink.scale.x) + size * 0.5
+		return (point-map_center).rotated(heading)*(MinimapInk.PIXELS_PER_KM*ink.scale.x)+size*.5
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("#10232e"))
+		draw_rect(Rect2(Vector2.ZERO, size), WATER)
 
 class Minimap extends Control:
 	const FRAME_SIZE := Vector2(310, 230)
@@ -216,22 +245,40 @@ class Minimap extends Control:
 		draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), BORDER, false, 1.0)
 		var font := ThemeDB.get_fallback_font()
 		var title_font := MapText.pixels(14, ui_scale)
-		draw_string(font, Vector2(9, 20) * ui_scale, "Мини-карта   M", HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_font, TEXT)
-		draw_string(font, Vector2(size.x - 31.0 * ui_scale, 20 * ui_scale), "↑ N", HORIZONTAL_ALIGNMENT_LEFT, -1.0, title_font, MUTED)
+		var legend := "Район  ·  M"
+		if chart.goal.is_finite():
+			var km := chart.goal.distance_to(chart.map_center)
+			legend += "   ·   " + ("%d м" % roundi(km*1000.0) if km < 1.0 else "%.1f км" % km)
+		draw_string(font, Vector2(9,20)*ui_scale, legend, HORIZONTAL_ALIGNMENT_LEFT, -1.0,title_font,TEXT)
+		var center := Vector2(size.x-27.0*ui_scale,15.0*ui_scale)
+		var north := Vector2.UP.rotated(chart.heading)
+		draw_circle(center,10.0*ui_scale,BORDER,false,1.0,true)
+		draw_line(center-north*6.0*ui_scale,center+north*6.0*ui_scale,MUTED,1.15*ui_scale,true)
+		draw_circle(center+north*6.0*ui_scale,2.0*ui_scale,TEXT,true,-1.0,true)
 
 class PositionDot extends Control:
 	var map_position := Vector2.ZERO
 	var screen_position := Vector2.ZERO
 	var show_player := false
+	var heading_arrow := false
+	var screen_heading := 0.0
+	var ink := PLAYER
 	var ui_scale := 1.0
 
 	func _draw() -> void:
 		if not show_player or not Rect2(Vector2.ZERO, size).has_point(screen_position):
 			return
-		draw_circle(screen_position, 13.0 * ui_scale, Color(0.22, 0.91, 0.89, 0.24), true, -1.0, true)
-		draw_circle(screen_position, 8.0 * ui_scale, Color("#0e1920"), true, -1.0, true)
-		draw_circle(screen_position, 6.0 * ui_scale, PLAYER, true, -1.0, true)
-		draw_circle(screen_position, 2.8 * ui_scale, Color.WHITE, true, -1.0, true)
+		if heading_arrow:
+			var outline := PackedVector2Array([Vector2(0,-12),Vector2(9,8),Vector2(0,4),Vector2(-9,8)])
+			for i in outline.size(): outline[i] = screen_position+outline[i].rotated(screen_heading)*ui_scale
+			draw_colored_polygon(outline,ink)
+			outline.append(outline[0])
+			draw_polyline(outline,Color("#141d24"),1.5*ui_scale,true)
+			return
+		draw_circle(screen_position,13.0*ui_scale,Color(ink,.22),true,-1.0,true)
+		draw_circle(screen_position,8.0*ui_scale,Color("#111921"),true,-1.0,true)
+		draw_circle(screen_position,6.0*ui_scale,ink,true,-1.0,true)
+		draw_circle(screen_position,2.5*ui_scale,Color.WHITE,true,-1.0,true)
 
 class MapSurface extends Control:
 	signal station_info(text: String)
@@ -408,6 +455,7 @@ class MapSurface extends Control:
 				dot.station_name = linked.name
 				dot.route_names = linked.routes
 			dot.point = geo_to_map(geo)
+			if linked != null: dot.station_offset = dot.point-linked.point
 			dot.name = str(entry.get("name", "")).strip_edges()
 			dot.kind = str(entry.get("kind", "")).strip_edges()
 			dot.accessible = str(entry.get("accessible", "")).strip_edges().to_lower() in ["yes","true","1","1.0","y","ada"]
@@ -503,13 +551,20 @@ class MapSurface extends Control:
 			return "Уличный вход"
 		return raw if not raw.is_empty() else "Вход"
 
-	func entrance_caption(dot: EntranceDot) -> String:
+	func entrance_caption(dot: EntranceDot, compact := false) -> String:
 		var kind := entrance_kind(dot.kind)
-		var title := dot.name + "   ·   " + kind if not dot.name.is_empty() else kind
-		if dot.accessible:
-			title += "   ·   ADA"
-		if is_finite(dot.ground):
-			title += "   ·   Рельеф %.0f м NAVD88" % dot.ground
+		var title := dot.name + " · " + kind if not compact and not dot.name.is_empty() else kind
+		if dot.row.get("entry_allowed",true) == false:
+			title += " · только выход"
+		elif dot.row.get("exit_allowed",true) == false:
+			title += " · только вход"
+		if dot.station_offset.is_finite():
+			var metres := roundi(dot.station_offset.length()*1000.0)
+			if metres > 3:
+				var bearings := ["С","СВ","В","ЮВ","Ю","ЮЗ","З","СЗ"]
+				var direction := posmod(roundi(Vector2.UP.angle_to(dot.station_offset)/ (PI*.25)),8)
+				title += " · %s %d м" % [bearings[direction],metres]
+		if dot.accessible: title += " · ADA"
 		return title
 
 	func set_player(geo: Vector2) -> void:
@@ -695,8 +750,9 @@ class MapSurface extends Control:
 				screen.resize(stroke.size())
 				for i in stroke.size():
 					screen[i] = project(stroke[i])
-				if not stroke.is_empty():
-					draw_polyline(screen, route.color, thickness, true)
+				if screen.size() >= 2:
+					draw_polyline(screen,Color("#18212a"),thickness+2.25*ui_scale,true)
+					draw_polyline(screen,route.color,thickness,true)
 
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), WATER)
@@ -857,6 +913,9 @@ var _entrance_travel_button: Button
 var _entrance_focus_button: Button
 var _selected_entrance: EntranceDot
 var _entrance_travel: Callable
+var _wayfinding_only := false
+var _walkable_entrance_ids: Dictionary[String,bool] = {}
+var _heading: Callable
 var _ui_scale := 1.0
 var _surface_margin: MarginContainer
 var _footer_help: Label
@@ -877,6 +936,52 @@ func setup(lines: Array, stops: Array, locate: Callable, reserve_top_left := fal
 		_load_network()
 		_place_minimap()
 		_refresh_location()
+
+func set_player_heading(read_heading: Callable) -> void:
+	_heading = read_heading
+	if _heading.is_valid() and is_instance_valid(_minimap):
+		_minimap.chart.set_heading(float(_heading.call()))
+
+
+func set_wayfinding_only(enabled: bool) -> void:
+	_wayfinding_only = enabled
+	if is_instance_valid(_entrance_travel_button):
+		_entrance_travel_button.visible = not enabled
+
+
+func focus_station(id: String) -> bool:
+	if not is_instance_valid(_surface): return false
+	for i in _surface.stations.size():
+		var dot := _surface.stations[i]
+		if dot.id != id: continue
+		set_open(true)
+		_surface.selected_index = i
+		_surface.selected_entrance = null
+		_selected_entrance = null
+		_surface.map_center = dot.point
+		_surface.zoom = clampf(_surface.zoom*maxf(1.0,236.0/_surface._scale()),0.65,16.0)
+		_surface._redraw()
+		_minimap.chart.set_goal(dot.point)
+		_details.text = dot.name
+		_entrance_filter.disabled = false
+		_entrance_filter.set_pressed_no_signal(true)
+		_entrance_dock.show()
+		_filter_entrance_list()
+		_update_evidence_card()
+		return true
+	return false
+
+
+func set_walkable_entrance_ids(ids: Array) -> void:
+	_walkable_entrance_ids.clear()
+	for id in ids:
+		_walkable_entrance_ids[String(id)] = true
+	if is_instance_valid(_entrance_list): _filter_entrance_list(true)
+
+
+func _entry_model_label(dot: EntranceDot) -> String:
+	return "Есть проход" if _walkable_entrance_ids.has(String(dot.row.get("id",""))) else "Точка MTA · без прохода"
+
 
 func set_street_archive(path: String) -> void:
 	if is_instance_valid(_surface):
@@ -1253,11 +1358,12 @@ func _build_entrance_dock(body: HBoxContainer) -> void:
 	stack.add_child(_entrance_description)
 	var actions := HBoxContainer.new()
 	stack.add_child(actions)
-	_entrance_focus_button = _button("На карте", _focus_entrance)
+	_entrance_focus_button = _button("Отметить", _focus_entrance)
 	actions.add_child(_entrance_focus_button)
 	_entrance_travel_button = _button("На улицу к входу", _travel_selected_entrance)
 	_entrance_travel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_child(_entrance_travel_button)
+	_entrance_travel_button.visible = not _wayfinding_only
 	_entrance_dock.hide()
 	_place_minimap()
 
@@ -1289,7 +1395,10 @@ func _filter_entrance_list(restore_selected := false) -> void:
 					break
 		if not matches:
 			continue
-		var index := _entrance_list.add_item(_surface.entrance_caption(dot))
+		var caption := _surface.entrance_caption(dot,_entrance_filter.button_pressed)
+		if _wayfinding_only and _walkable_entrance_ids.has(String(dot.row.get("id",""))):
+			caption += " · есть проход"
+		var index := _entrance_list.add_item(caption)
 		_entrance_list.set_item_metadata(index, dot)
 		var id := str(dot.row.get("id",""))
 		_entrance_list.set_item_tooltip(index, "%s
@@ -1321,6 +1430,13 @@ func _entrance_list_click(index: int, _at: Vector2, mouse_button: int) -> void:
 
 func _map_entrance_picked(dot: EntranceDot) -> void:
 	_selected_entrance = dot
+	if _wayfinding_only:
+		_entrance_dock.show()
+		_entrance_filter.set_pressed_no_signal(false)
+		_entrance_search.text = ""
+		_filter_entrance_list(true)
+		_use_entrance(dot)
+		return
 	if not _entrance_travel.is_valid():
 		_update_entrance_details()
 		return
@@ -1341,19 +1457,33 @@ func _update_entrance_details() -> void:
 	_entrance_description.text = "%s
 %.5f, %.5f" % [
 		_surface.entrance_caption(dot), float(dot.row.lat), float(dot.row.lon)]
+	if _wayfinding_only:
+		_entrance_description.text += "\n" + _entry_model_label(dot)
+		if _surface.position_dot.show_player:
+			var metres := dot.point.distance_to(_surface.position_dot.map_position)*1000.0
+			_entrance_description.text += " · %d м по прямой" % roundi(metres)
 	_entrance_description.tooltip_text = "Запись MTA · " + str(dot.row.get("id", ""))
+	if is_finite(dot.ground): _entrance_description.tooltip_text += "\nРельеф %.1f м NAVD88" % dot.ground
 
 func _focus_entrance() -> void:
 	if _selected_entrance != null:
-		_surface.focus_entrance(_selected_entrance)
+		if _wayfinding_only: _use_entrance(_selected_entrance)
+		else: _surface.focus_entrance(_selected_entrance)
 
 func _travel_selected_entrance() -> void:
 	if _selected_entrance != null:
 		_use_entrance(_selected_entrance)
 
 func _use_entrance(dot: EntranceDot) -> void:
-	if not opened or not _entrance_travel.is_valid():
+	if not opened: return
+	if _wayfinding_only:
+		_selected_entrance = dot
+		_surface.focus_entrance(dot)
+		_minimap.chart.set_goal(dot.point)
+		_update_entrance_details()
+		_update_evidence_card()
 		return
+	if not _entrance_travel.is_valid(): return
 	var spawned: Variant = _entrance_travel.call(dot.row.duplicate())
 	if spawned == true:
 		_surface.focus_entrance(dot)
@@ -1479,6 +1609,16 @@ func _source_names(raw: Variant) -> PackedStringArray:
 	return labels
 
 func _process(delta: float) -> void:
+	if _heading.is_valid():
+		var yaw := float(_heading.call())
+		if is_finite(yaw):
+			if _minimap.visible:
+				_minimap.chart.set_heading(lerp_angle(_minimap.chart.heading,yaw,1.0-exp(-14.0*delta)))
+				_minimap.queue_redraw()
+			elif opened:
+				_surface.position_dot.heading_arrow = true
+				_surface.position_dot.screen_heading = -yaw
+				_surface.position_dot.queue_redraw()
 	_next_location -= delta
 	if _next_location > 0.0:
 		return

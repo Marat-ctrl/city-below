@@ -1,7 +1,6 @@
 extends SceneTree
 
 const CITY := "res://scenes/city_preview.tscn"
-const DEMO := "res://scenes/line_1_stations.tscn"
 
 func _initialize() -> void:
     _run.call_deferred()
@@ -27,17 +26,13 @@ func _run() -> void:
     event.physical_keycode = KEY_F1
     Input.parse_input_event(event)
     Input.flush_buffered_events()
-    deadline = Time.get_ticks_msec() + 45000
-    while Time.get_ticks_msec() < deadline:
-        await process_frame
-        if current_scene != null and current_scene.scene_file_path == DEMO:
-            var route = current_scene.get_node("FullLine1")
-            if not route.built: await route.route_ready
-            print("F5 city and F1 Line 1 demo both work")
-            current_scene.queue_free()
-            await process_frame
-            await process_frame
-            quit(0)
-            return
-    push_error("F1 did not open the Line 1 demo from the main city scene")
-    quit(1)
+    for frame in 8: await process_frame
+    if current_scene != city or not city.get("street_active") or not is_instance_valid(city.get("street_entrance")):
+        push_error("The city must start outside a walkable entrance; F1 must not switch the player")
+        quit(1)
+        return
+    print("F5 starts outside; F1 does not relocate the player")
+    city.queue_free()
+    await process_frame
+    await process_frame
+    quit(0)
