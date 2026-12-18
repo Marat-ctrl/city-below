@@ -55,6 +55,50 @@ void fragment() {
 }
 """
 
+const TACTILE_SHADER := """
+shader_type spatial;
+varying vec2 metric;
+varying vec4 tint;
+void vertex() {
+    metric = VERTEX.xz * vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[2].xyz));
+    tint = COLOR;
+}
+void fragment() {
+    vec2 grid = metric / .061;
+    vec2 p = fract(grid + .5) - .5;
+    float aa = max(fwidth(grid.x), fwidth(grid.y));
+    float spacing = max(.025, min(.11, aa * .42));
+    float stud = 1.0 - smoothstep(.239 - spacing, .239 + spacing, length(p));
+    float relief = stud * clamp(.5 - dot(p, vec2(.8, .9)), 0.0, 1.0);
+    float seam_distance = abs(fract((metric.y + .305) / .610 + .5) - .5);
+    float grout = smoothstep(.004, .011, seam_distance);
+    float sharp = 1.0 - smoothstep(.14, .74, aa);
+    vec3 surface = tint.rgb * mix(.97, (.86 + stud * .14 + relief * .22) * mix(.55, 1., grout), sharp);
+    ALBEDO = surface;
+    ROUGHNESS = .83;
+}
+"""
+
+const FENCE_SHADER := """
+shader_type spatial;
+render_mode cull_disabled;
+varying vec2 lattice;
+varying vec4 tint;
+void vertex() {
+    lattice = VERTEX.zy * vec2(length(MODEL_MATRIX[2].xyz), length(MODEL_MATRIX[1].xyz));
+    tint = COLOR;
+}
+void fragment() {
+    vec2 pattern = vec2(lattice.x + lattice.y, lattice.x - lattice.y) / .113;
+    vec2 line = abs(fract(pattern + .5) - .5);
+    float coverage = 1.0 - smoothstep(.035,.10, min(line.x,line.y));
+    ALPHA = coverage;
+    ALPHA_SCISSOR_THRESHOLD = .52;
+    ALBEDO = tint.rgb;
+    ROUGHNESS = .7;
+}
+"""
+
 static var _bases: Dictionary = {}
 static var _surface_shader: Shader
 var _kit: Node3D
@@ -63,8 +107,10 @@ var _batches: Dictionary = {}
 var _box_shapes: Dictionary[Vector3, BoxShape3D] = {}
 var _platform_sign_count := 0
 var _name := ""
+var _stop_id := ""
 var _routes: Array[String] = []
 var _style := "irt"
+var _setting := "subway"
 var _form := "side"
 var _track_offset := 1.905
 var _continuous_band := true
@@ -104,8 +150,10 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     _label_count = 0
     _name = str(station.get("name", station.get("stop_name", "Station")))
     var id := str(station.get("id", station.get("stop_id", "")))
+    _stop_id = id
     _routes = _normalize_routes(station.get("routes", profile.get("routes", [])))
     _style = _choose_style(station, profile, id)
+    _setting = _deck_setting(station, profile)
     _form = str(profile.get("form", "side"))
     _track_offset = float(profile.get("through_offset",1.905))
     _continuous_band = bool(profile.get("continuous_band",true))
@@ -120,6 +168,8 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
 
     if _style == "elevated":
         _elevated()
+        if _stop_id == "D43":
+            _stillwell_train_shed()
     else:
         _roof()
         _track_tray(int(profile.get("tracks", 4)))
@@ -140,6 +190,7 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
         else:
             _concourse()
     _add_platform_markers()
+    _add_public_fixtures()
     _commit_batches()
     _box_shapes.clear()
     _make_lighting()
@@ -148,6 +199,8 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     set_meta("station_routes", _routes.duplicate())
     set_meta("station_style", _style)
     set_meta("station_form", _form)
+    set_meta("station_setting", _setting)
+    set_meta("station_finish_palette", _girder.to_html(false))
     set_meta("platform_length_m", _length)
     set_meta("station_sign_count", _platform_sign_count)
 
@@ -332,6 +385,19 @@ func _choose_style(station: Dictionary, profile: Dictionary, id: String) -> Stri
     return "irt" if _is_numbered() else "bmt"
 
 
+func _deck_setting(station: Dictionary, profile: Dictionary) -> String:
+    if _style != "elevated":
+        return "subway"
+    var evidence: Dictionary = station.get("city_evidence", {})
+    var kind := str(evidence.get("structure", evidence.get("environment", ""))).replace("_", " ").to_lower()
+    var environment := str(profile.get("environment", station.get("environment", ""))).replace("_", " ").to_lower()
+    if kind == "open cut" or environment == "open cut":
+        return "cut"
+    if kind in ["at grade", "embankment", "surface"] or environment in ["open", "surface", "at grade"]:
+        return "surface"
+    return "viaduct"
+
+
 func _choose_palette(station: Dictionary, profile: Dictionary, id: String) -> void:
     var fallback: Color = LEGACY_TINTS[posmod(id.hash(), LEGACY_TINTS.size())]
     if _style == "ind":
@@ -355,8 +421,20 @@ func _choose_palette(station: Dictionary, profile: Dictionary, id: String) -> vo
         _finish = Color("#eaddc2")
         _stone = Color("#827665")
     elif _style == "elevated":
-        _girder = Color("#475c50")
-        _stone = Color("#7f8179")
+        match _setting:
+            "cut":
+                _girder = Color("#535553")
+                _stone = Color("#878478")
+                _finish = Color("#b2a898")
+            "surface":
+                _girder = Color("#3d535e")
+                _stone = Color("#8b8578")
+                _finish = Color("#9a9e97")
+            _:
+                _girder = Color("#475c50")
+                _stone = Color("#7f8179")
+    if _stop_id == "D43":
+        _girder = Color("#496381")
 
 
 func _platform(side: int) -> void:
@@ -367,7 +445,7 @@ func _platform(side: int) -> void:
     var inside := EDGE_X * side
     _box("structure", Vector3(x, PLATFORM_Y - .25, 0), Vector3(width, .5, _length), _stone.darkened(.30), true)
     _box("floor", Vector3(x, PLATFORM_Y - .015, 0), Vector3(width - .032, .032, _length - .018), _stone.lightened(.06))
-    _box("structure", Vector3(inside + side * .287, PLATFORM_Y + .006, 0),
+    _box("tactile", Vector3(inside + side * .287, PLATFORM_Y + .006, 0),
         Vector3(.564, .017, _length - .018), Color("#d5af38"))
     _box("structure", Vector3(inside + side * .054, PLATFORM_Y + .011, 0),
         Vector3(.080, .012, _length - .018), Color("#efd051"))
@@ -382,8 +460,8 @@ func _platform(side: int) -> void:
             continue
         _detail_box("metal", Vector3(lamp_x, lamp_y + .054, z), Vector3(.271, .071, lamp_len + .082), Color("#929b9b"))
         _box("diffuser", Vector3(lamp_x, lamp_y + .007, z), Vector3(.212, .028, lamp_len), Color("#e7dbc2"))
-        if j % 2 == 0 and _style in ["modern", "vault"]:
-            _fixture_hanger(lamp_x, lamp_y + .151, z)
+        if (j % 2 == 0 and _style in ["modern", "vault"]) or _stop_id == "D43":
+            _fixture_hanger(lamp_x, lamp_y + (.109 if _stop_id == "D43" else .151), z)
         _fixture_points.append(Vector3(lamp_x - side * .039, lamp_y - .19, z))
     if _style != "vault":
         for j in range(-floori(_length / 12.2), floori(_length / 12.2) + 1):
@@ -396,6 +474,10 @@ func _platform(side: int) -> void:
             var h := lamp_y - PLATFORM_Y + .22
             var px := outer - side * .48
             _box("column", Vector3(px, cy, z), Vector3(.30, h, .263), _girder, true)
+            if _stop_id == "D43":
+                var base := cy + h*.5
+                var cap := _stillwell_shed_height(px) - .095
+                _box("structure",Vector3(px,(base+cap)*.5,z),Vector3(.247,cap-base,.222),_girder)
             for y in [PLATFORM_Y + .061, lamp_y - .065]:
                 _detail_box("metal", Vector3(px, y, z), Vector3(.351, .117, .32), _girder.lightened(.15))
             if j % 2 == 0 and _style in ["bmt", "irt", "ind"]:
@@ -425,7 +507,7 @@ func _island() -> void:
     _box("structure",Vector3(0,PLATFORM_Y-.249,0),Vector3(edge*2,.498,_length),_stone.darkened(.29),true)
     _box("floor",Vector3(0,PLATFORM_Y-.011,0),Vector3(edge*2-.034,.028,_length-.023),_stone.lightened(.06))
     for side: int in [-1,1]:
-        _box("structure",Vector3(side*(edge-.29),PLATFORM_Y+.008,0),Vector3(.57,.016,_length-.03),yellow)
+        _box("tactile",Vector3(side*(edge-.29),PLATFORM_Y+.008,0),Vector3(.57,.016,_length-.03),yellow)
         for j in range(-floori(_length/12.2),floori(_length/12.2)+1):
             var z := j*6.10+2.8
             if absf(z-PASSAGE_Z)<2.9: continue
@@ -577,7 +659,9 @@ func _arc_height(x: float) -> float:
 
 func _fixture_hanger(x: float, bottom: float, z: float) -> void:
     var top := 4.01
-    if _style in ["modern", "vault"]:
+    if _stop_id == "D43":
+        top = _stillwell_shed_height(x) - .085
+    elif _style in ["modern", "vault"]:
         var half_span := WALL_X + .12
         var step := half_span / 7.0
         var index := (x + half_span) / step
@@ -617,24 +701,96 @@ func _elevated() -> void:
     var outer := WALL_X
     for side in [-1, 1]:
         var px := float(side) * (EDGE_X + outer) * .5
-        _box("structure", Vector3(px, 4.13, 0), Vector3(WALL_X - EDGE_X + .54, .146, 62), _girder)
-        for x_offset in [-1.284, 0, 1.284]:
-            _box("metal", Vector3(px + x_offset, 4.198, 0), Vector3(.043, .054, 62.1), _girder.lightened(.16))
+        if _stop_id != "D43":
+            _box("structure", Vector3(px, 4.13, 0), Vector3(WALL_X - EDGE_X + .54, .146, 62), _girder)
+            for x_offset in [-1.284, 0, 1.284]:
+                _box("metal", Vector3(px + x_offset, 4.198, 0), Vector3(.043, .054, 62.1), _girder.lightened(.16))
         _box("structure", Vector3(side * (EDGE_X + .24), .566, 0), Vector3(.24, .394, _length), _girder)
+        if _setting == "viaduct":
+            _box("metal", Vector3(side * (EDGE_X + .51), -.445, 0),
+                Vector3(.26, .68, _length), _girder.darkened(.21))
         var breaks: Array[Vector2] = [Vector2(-_length * .5, _length * .5)]
         if side > 0:
             breaks = [Vector2(-_length * .5, PASSAGE_Z - PASSAGE_WIDTH * .5),
                 Vector2(PASSAGE_Z + PASSAGE_WIDTH * .5, _length * .5)]
         for span in breaks:
-            _box("structure", Vector3(side * outer, PLATFORM_Y + .535, (span.x + span.y) * .5),
-                Vector3(.115, 1.07, span.y - span.x), _girder, true)
-            _box("metal", Vector3(side * outer, PLATFORM_Y + 1.1, (span.x + span.y) * .5),
-                Vector3(.160, .084, span.y - span.x), _girder.lightened(.134))
-        for z in [-62, -36, -10, 16, 42, 68]:
-            _box("structure", Vector3(side * (EDGE_X + .49), -2.38, z),
-                Vector3(.496, 5.19, .527), _girder)
-            _box("structure", Vector3(px, -.245, z),
-                Vector3(outer - EDGE_X + .16, .474, .469), _girder)
+            var length := span.y - span.x
+            var z := (span.x + span.y) * .5
+            _solid(Vector3(side * outer, PLATFORM_Y + .535, z), Vector3(.115, 1.07, length))
+            if _setting == "viaduct":
+                _box("structure", Vector3(side * outer, PLATFORM_Y + .53, z),
+                    Vector3(.115, 1.06, length), _girder)
+                _box("metal", Vector3(side * (outer - .05), PLATFORM_Y + .325, z),
+                    Vector3(.031, .056, length), _girder.lightened(.11))
+            elif _setting == "cut":
+                _box("brick", Vector3(side * outer, PLATFORM_Y - .20, z),
+                    Vector3(.172, 2.92, length), _finish.darkened(.10))
+            else:
+                _box("structure", Vector3(side * outer, PLATFORM_Y - .20, z),
+                    Vector3(.142, .51, length), _finish.darkened(.22))
+                _box("fence", Vector3(side * (outer + .034), PLATFORM_Y + .537, z),
+                    Vector3(.035, 1.08, length), _girder.lightened(.21))
+            _box("metal", Vector3(side * outer, PLATFORM_Y + 1.1, z),
+                Vector3(.16, .084, length), _girder.lightened(.134))
+            if _setting != "viaduct":
+                for i in range(ceili(span.x/3.05), floori(span.y/3.05)+1):
+                    _detail_box("metal", Vector3(side * outer, PLATFORM_Y + .535, i*3.05),
+                        Vector3(.126, 1.08, .083), _girder)
+        if _setting == "viaduct":
+            for z in [-65.8, -43.9, -22.0, 0, 22.0, 43.9, 65.8]:
+                var support: float = side * (EDGE_X + .57)
+                _box("structure", Vector3(support, -4.26, z),
+                    Vector3(.50, 8.16, .537), _girder.darkened(.12))
+                _box("structure", Vector3(px, -.245, z),
+                    Vector3(outer - EDGE_X + .16, .474, .469), _girder)
+                var end := Vector3(support + side * 1.35, -.42, z - .05)
+                var foot := Vector3(support, -2.52, z - .05)
+                var vector := end - foot
+                _box("structure", (foot + end) * .5, Vector3(vector.length(), .192, .173),
+                    _girder, false, atan2(vector.y, vector.x))
+
+
+func _stillwell_shed_height(x: float) -> float:
+    return 4.92 + 2.19 * (1.0 - pow(x / 7.15, 2.0))
+
+
+func _stillwell_train_shed() -> void:
+    # The solar-glass shed is recognizable, but spans the existing two game tracks.
+    const SPAN := 14.3
+    const BAY := 8.6
+    const CROSSWISE := 12
+    var shell := Color("#d0d5d3")
+    var points := PackedVector2Array()
+    for i in CROSSWISE + 1:
+        var ratio := i / float(CROSSWISE) * 2.0 - 1.0
+        var x := ratio * SPAN*.5
+        points.append(Vector2(x,_stillwell_shed_height(x)))
+    for i in CROSSWISE:
+        var chord := points[i+1] - points[i]
+        var center := (points[i] + points[i+1]) * .5
+        var glaze := Color("#698f9d") if i in [0,5,6,11] else Color("#37556b")
+        _box("train_shed",Vector3(center.x,center.y,0),Vector3(chord.length()+.017,.041,BAY*14.0),
+            glaze,false,chord.angle())
+        var p := points[i]
+        _box("structure",Vector3(p.x,p.y-.042,0),Vector3(.073,.073,BAY*14.0),shell.darkened(.12))
+        for bay in range(-7,8):
+            var width := .22 if bay % 2 == 0 else .077
+            _box("structure",Vector3(center.x,center.y-.096,bay*BAY),
+                Vector3(chord.length()+.08,width,width),shell,false,chord.angle())
+    for side: int in [-1,1]:
+        var x := side*(SPAN*.5-.158)
+        var ground := PLATFORM_Y
+        var roof := points[0].y
+        for bay in range(-6,7,2):
+            var z := bay*BAY
+            if absf(z-PASSAGE_Z)<PASSAGE_WIDTH:
+                continue
+            _box("structure",Vector3(x,(ground+roof)*.5,z),
+                Vector3(.148,roof-ground,.171),Color("#496381"))
+            var a := Vector3(x,roof-.93,z)
+            var b := Vector3(x - side*.98,roof+.44,z)
+            var delta := b-a
+            _box("structure",(a+b)*.5,Vector3(delta.length(),.082,.091),shell,false,atan2(delta.y,delta.x))
 
 
 func _concourse() -> void:
@@ -705,6 +861,89 @@ func _help_point(x: float, z: float, side: int) -> void:
     for dy in [-.092, .078]:
         _box("structure", Vector3(x-side*.127, PLATFORM_Y+1.30+dy, z),
             Vector3(.023, .043, .056), Color("#9b4b45") if dy > 0 else Color("#427673"))
+
+
+func _add_public_fixtures() -> void:
+    if _form == "island":
+        for z in [-8.5, 8.5]:
+            var face := Basis(Vector3.UP, PI if z > 0 else 0.0)
+            var center := Vector3(0, PLATFORM_Y + 1.59, z)
+            _notice_supports(center,face)
+            _notice(center,face,"Platform safety","Stand behind the yellow strip")
+        return
+    for side: int in [-1, 1]:
+        var x := side * (WALL_X - (.43 if _form == "dual" else .195))
+        var face := Basis(Vector3.UP, -side * PI * .5)
+        for z in [-5.90, 8.28]:
+            var y := PLATFORM_Y + 1.69
+            var center := Vector3(x, y, z)
+            var no_wall := _style == "elevated" or _form == "dual"
+            if no_wall:
+                _notice_supports(center,face)
+            var info := "Staten Island Ferry connection" if _stop_id == "S31" else "Station information"
+            _notice(center, face, _name if z > 0 else "Platform safety", info if z > 0 else "Stand behind the yellow strip")
+        if _style == "elevated":
+            for z in [-25.8, 24.9]:
+                _windscreen(side, z)
+        elif _form != "dual":
+            _wall_services(side)
+
+
+func _notice_supports(center: Vector3, face: Basis) -> void:
+    for side in [-.356, .356]:
+        var foot := center + face * Vector3(side,-.81,-.068)
+        _detail_box("metal",foot,Vector3(.080,1.56,.078),_girder)
+        _detail_box("metal",foot + Vector3.DOWN * .752,Vector3(.129,.043,.125),_girder)
+
+
+func _notice(center: Vector3, face: Basis, title: String, detail: String) -> void:
+    _instance("metal",center,face.scaled_local(Vector3(.915,.648,.085)),Color("#505958"),true)
+    _instance("structure",center + face * Vector3.BACK*.050,
+        face.scaled_local(Vector3(.873,.595,.018)),Color("#323936"),true)
+    _instance("wayfinding",center + face * Vector3(0,.179,.063),
+        face.scaled_local(Vector3(.869,.211,.010)),Color("#182120"),true)
+    _instance("wayfinding",center + face * Vector3(0,-.076,.063),
+        face.scaled_local(Vector3(.819,.268,.012)),Color("#e9e5d7"),true)
+    _notice_line(center + face * Vector3(0,.179,.079),face,title,.775,Color("#fffdf8"))
+    _notice_line(center + face * Vector3(0,-.076,.079),face,detail,.752,Color("#24302b"))
+
+
+func _notice_line(at: Vector3, face: Basis, text: String, width: float, color: Color) -> void:
+    var font := _board_font()
+    var pixels := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 31).x
+    var line := _label(at,face,text,minf(.0039,width/maxf(pixels,1.0)),color,31,"FixtureNotice")
+    line.outline_size = 0
+    line.visibility_range_end = 24.0
+    line.visibility_range_end_margin = 3.0
+
+
+func _windscreen(side: int, z: float) -> void:
+    var x := side * (WALL_X - .21)
+    var center := Vector3(x,PLATFORM_Y+1.23,z)
+    _detail_box("structure",center - Vector3.UP*.43,Vector3(.062,1.18,3.54),_girder.lightened(.17))
+    for height in [-.99,.16,.81]:
+        _detail_box("metal",center+Vector3.UP*height,Vector3(.132,.076,3.62),_girder.lightened(.19))
+    for dz in [-1.77,0.0,1.77]:
+        _detail_box("metal",center+Vector3.BACK*dz,Vector3(.132,1.84,.086),_girder)
+    for dz in [-.886,.886]:
+        _detail_box("windshield",center+Vector3(0,.495,dz),Vector3(.035,.59,1.69),
+            Color("#7b999c"))
+
+
+func _wall_services(side: int) -> void:
+    var left := -_length*.5 + .52
+    var right := _length*.5 - .52
+    var x := side * (WALL_X - .122)
+    var y := 3.338 if _style in ["vault","modern"] else 3.365
+    var spans: Array[Vector2] = [Vector2(left,right)]
+    if side > 0:
+        spans = [Vector2(left,PASSAGE_Z - PASSAGE_WIDTH*.6),Vector2(PASSAGE_Z + PASSAGE_WIDTH*.6,right)]
+    for span in spans:
+        var z := (span.x+span.y)*.5
+        var distance := span.y-span.x
+        _box("metal",Vector3(x,y,z),Vector3(.067,.043,distance),_girder.lightened(.19))
+        for i in range(ceili(span.x/4.11), floori(span.y/4.11)+1):
+            _detail_box("metal",Vector3(x,y,i*4.11),Vector3(.083,.108,.073),_girder.lightened(.23))
 
 
 func _add_platform_markers() -> void:
@@ -904,7 +1143,26 @@ static func _base_mesh(kind: String) -> PrimitiveMesh:
         mesh.top_radius = .5
         mesh.bottom_radius = .5
         mesh.height = 1.0
-    if kind in ["tile", "large_tile", "brick", "floor"]:
+    if kind == "tactile":
+        var material := ShaderMaterial.new()
+        var shader := Shader.new()
+        shader.code = TACTILE_SHADER
+        material.shader = shader
+        mesh.material = material
+    elif kind == "fence":
+        var material := ShaderMaterial.new()
+        var shader := Shader.new()
+        shader.code = FENCE_SHADER
+        material.shader = shader
+        mesh.material = material
+    elif kind in ["windshield", "train_shed"]:
+        var material := StandardMaterial3D.new()
+        material.vertex_color_use_as_albedo = true
+        material.albedo_color = Color(1.0,1.0,1.0,.61 if kind == "train_shed" else .48)
+        material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+        material.roughness = .28
+        mesh.material = material
+    elif kind in ["tile", "large_tile", "brick", "floor"]:
         if _surface_shader == null:
             _surface_shader = Shader.new()
             _surface_shader.code = SURFACE_SHADER

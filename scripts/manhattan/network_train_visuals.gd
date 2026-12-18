@@ -1,6 +1,9 @@
 extends Node3D
 
 const SOURCE := preload("res://assets/trains/r62a.glb")
+const DetailCar := preload("res://scripts/manhattan/network_detail_car.gd")
+const DETAIL_CARS := 10
+const DETAIL_METERS := 42.0
 const LOD_MESHES := [
     preload("res://assets/trains/network_r62a_near.res"),
     preload("res://assets/trains/network_r62a_middle.res"),
@@ -96,6 +99,15 @@ void fragment() {
 
 static var _steel: ShaderMaterial
 static var _glass: StandardMaterial3D
+static var _detail_skin: ShaderMaterial
+static var _detail_glass: ShaderMaterial
+var _source: Node3D
+var _detailed: Dictionary = {}
+var _spares: Dictionary = {true: [], false: []}
+var _door_cars: Array[Dictionary] = []
+var _poses: Dictionary = {}
+var _passenger_id := ""
+var _passenger_car := -1
 var _batches: Array[MultiMeshInstance3D] = []
 var _previous_lod: Dictionary = {}
 
@@ -105,73 +117,213 @@ func _ready() -> void:
     clear()
 
 
-func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callable()) -> void:
+func _exit_tree() -> void:
+    if is_instance_valid(_source):
+        _source.free()
+
+
+func pin_passenger(train_id: String, car_index: int) -> void:
+    _passenger_id = train_id
+    _passenger_car = car_index
+
+
+func clear_passenger() -> void:
+    pin_passenger("", -1)
+
+
+func can_display_detailed(train_id: String, car_index: int) -> bool:
+    return _detailed.has(_key(train_id, car_index))
+
+
+func car_pose(train_id: String, car_index: int) -> Transform3D:
+    return _poses.get(_key(train_id, car_index), Transform3D.IDENTITY)
+
+
+func boardable_cars() -> Array[Dictionary]:
+    var result: Array[Dictionary] = []
+    for row in _door_cars:
+        if bool(row.boards):
+            result.append(row)
+    return result
+
+
+func door_cars() -> Array[Dictionary]:
+    return _door_cars
+
+
+func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callable(),
+        platform_center := Vector3.INF, platform_id := "", door_side: Callable = Callable(), delta := -1.0) -> void:
     if _batches.is_empty():
         return
     var candidates: Array[Dictionary] = []
     var limit := DRAW_METERS + CAR_PITCH * MAX_CARS
     for row: Dictionary in rows:
         var position: Vector3 = row["position"]
-        if position.distance_squared_to(viewer) < limit * limit:
+        if String(row.id) == _passenger_id or position.distance_squared_to(viewer) < limit * limit:
             candidates.append(row)
     candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+        if (String(a.id) == _passenger_id) != (String(b.id) == _passenger_id):
+            return String(a.id) == _passenger_id
         var pa: Vector3 = a["position"]
         var pb: Vector3 = b["position"]
         var first := pa.distance_squared_to(viewer)
         var second := pb.distance_squared_to(viewer)
-        return String(a["id"]) < String(b["id"]) if is_equal_approx(first, second) else first < second)
-    var used := [0, 0, 0]
-    var bounds: Array[AABB] = [AABB(), AABB(), AABB()]
-    var kept := {}
+        return String(a.id) < String(b.id) if is_equal_approx(first, second) else first < second)
+    var visible: Array[Dictionary] = []
     var trains := 0
-    var inverse := global_transform.affine_inverse()
+    var pinned_key := _key(_passenger_id, _passenger_car)
+    _poses.clear()
+    _door_cars.clear()
     for row in candidates:
         if trains == MAX_TRAINS:
             break
-        var id := String(row["id"])
+        var id := String(row.id)
         var count := clampi(int(row.get("cars", 4)), 1, MAX_CARS)
-        var route_slot := _route_slot(String(row["route"]))
+        var route_slot := _route_slot(String(row.route))
         var any_car := false
+        var direction := int(row.get("direction", 1))
         for i in count:
-            var pose := _car_pose(row, i, sample_pose)
-            var distance := viewer.distance_to(pose.origin)
-            if distance > DRAW_METERS:
+            var travel_pose := _car_pose(row, i, sample_pose)
+            var distance := viewer.distance_to(travel_pose.origin)
+            var physical_index := count - 1 - i if direction < 0 else i
+            var key := _key(id, physical_index)
+            if distance > DRAW_METERS and key != pinned_key:
                 continue
-            var end := 1.0 if i == 0 else -1.0 if i == count - 1 else 0.0
-            if i > 0 and i == count - 1:
-                pose.basis = pose.basis.rotated(pose.basis.y.normalized(), PI)
-            var key := "%s/%d" % [id, i]
-            var tier := _lod(distance, int(_previous_lod.get(key, -1)))
-            if tier == 0 and used[0] >= NEAR_CAR_BUDGET:
-                tier = 1
-            if tier == 1 and used[1] >= MIDDLE_CAR_BUDGET:
-                tier = 2
-            var batch := _batches[tier].multimesh
-            var slot: int = used[tier]
-            var local_pose := inverse * pose
-            var box := AABB(local_pose.origin - Vector3(8.2, 1.0, 8.2), Vector3(16.4, 5.6, 16.4))
-            bounds[tier] = box if slot == 0 else bounds[tier].merge(box)
-            batch.set_instance_transform(slot, local_pose)
-            batch.set_instance_custom_data(slot, Color(float(route_slot), end, float(posmod(id.hash()+i, 10)), 1))
-            used[tier] += 1
-            kept[key] = tier
+            var canonical_pose := travel_pose
+            if direction < 0:
+                canonical_pose.basis = canonical_pose.basis.rotated(canonical_pose.basis.y.normalized(), PI)
+            _poses[key] = canonical_pose
+            visible.append({"id": key, "train": row, "pose": canonical_pose, "travel_pose": travel_pose,
+                "physical_index": physical_index, "travel_index": i, "count": count,
+                "distance": distance, "route_slot": route_slot,
+                "lamp": 1.0 if i == 0 else -1.0 if i == count - 1 else 0.0})
             any_car = true
         if any_car:
             trains += 1
+    var preferred: Array[Dictionary] = []
+    for car in visible:
+        if car.id == pinned_key or float(car.distance) <= DETAIL_METERS + (LOD_MARGIN if _detailed.has(car.id) else 0.0):
+            preferred.append(car)
+    preferred.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+        if (a.id == pinned_key) != (b.id == pinned_key):
+            return a.id == pinned_key
+        var da := float(a.distance) - (3.0 if _detailed.has(a.id) else 0.0)
+        var db := float(b.distance) - (3.0 if _detailed.has(b.id) else 0.0)
+        return String(a.id) < String(b.id) if is_equal_approx(da, db) else da < db)
+    var detail_slots := {}
+    for i in mini(preferred.size(), DETAIL_CARS):
+        detail_slots[preferred[i].id] = true
+    if not _passenger_id.is_empty() and _detailed.has(pinned_key) and not _poses.has(pinned_key):
+        if detail_slots.size() == DETAIL_CARS:
+            detail_slots.erase(preferred[DETAIL_CARS - 1].id)
+        detail_slots[pinned_key] = true
+    for key in _detailed.keys():
+        if not detail_slots.has(key):
+            _release_detail(key)
+    var used := [0, 0, 0]
+    var bounds: Array[AABB] = [AABB(), AABB(), AABB()]
+    var kept := {}
+    var inverse := global_transform.affine_inverse()
+    var visual_delta := get_process_delta_time() if delta < 0.0 else delta
+    for car in visible:
+        var key := String(car.id)
+        if detail_slots.has(key):
+            _update_detail(car, platform_center, platform_id, door_side, visual_delta)
+            continue
+        var pose: Transform3D = car.travel_pose
+        if car.travel_index > 0 and car.travel_index == car.count - 1:
+            pose.basis = pose.basis.rotated(pose.basis.y.normalized(), PI)
+        var tier := _lod(float(car.distance), int(_previous_lod.get(key, -1)))
+        if tier == 0 and used[0] >= NEAR_CAR_BUDGET:
+            tier = 1
+        if tier == 1 and used[1] >= MIDDLE_CAR_BUDGET:
+            tier = 2
+        var batch := _batches[tier].multimesh
+        var slot: int = used[tier]
+        var local_pose := inverse * pose
+        var box := AABB(local_pose.origin - Vector3(8.2, 1.0, 8.2), Vector3(16.4, 5.6, 16.4))
+        bounds[tier] = box if slot == 0 else bounds[tier].merge(box)
+        batch.set_instance_transform(slot, local_pose)
+        batch.set_instance_custom_data(slot, Color(float(car.route_slot), float(car.lamp), float(posmod(String(car.train.id).hash() + int(car.physical_index), 10)), 1))
+        used[tier] += 1
+        kept[key] = tier
     _previous_lod = kept
     for i in _batches.size():
         _batches[i].multimesh.custom_aabb = bounds[i]
         _batches[i].multimesh.visible_instance_count = used[i]
     set_meta("visible_trains", trains)
-    set_meta("visible_cars", used[0] + used[1] + used[2])
+    set_meta("visible_cars", used[0] + used[1] + used[2] + _detailed.size())
+    set_meta("detailed_cars", _detailed.size())
 
 
 func clear() -> void:
     for batch in _batches:
         batch.multimesh.visible_instance_count = 0
+    for key in _detailed.keys():
+        _release_detail(key)
     _previous_lod.clear()
+    _poses.clear()
+    _door_cars.clear()
     set_meta("visible_trains", 0)
     set_meta("visible_cars", 0)
+    set_meta("detailed_cars", 0)
+
+
+func _update_detail(car: Dictionary, platform_center: Vector3, platform_id: String,
+        door_side: Callable, delta: float) -> void:
+    var key := String(car.id)
+    var row: Dictionary = car.train
+    var index := int(car.physical_index)
+    var reversed := index % 5 == 4 or (index == int(car.count) - 1 and index > 0)
+    var cab := index % 5 == 0 or reversed
+    var state: Dictionary = _detailed.get(key, {})
+    if state.is_empty():
+        var node := _borrow_detail(cab)
+        node.show_car(posmod(String(row.id).hash() + index, MAX_CARS), reversed,
+            int(car.route_slot), float(car.lamp))
+        state = {"node": node, "cab": cab}
+        _detailed[key] = state
+    var detail: Node3D = state.node
+    var pose: Transform3D = car.pose
+    var side := 0
+    var at_platform := not platform_id.is_empty() and String(row.get("station_id", "")) == platform_id \
+        and bool(row.get("dwell", false)) and not bool(row.get("turnaround", false)) \
+        and absf(float(row.get("speed", 0.0))) < .05
+    if at_platform and door_side.is_valid():
+        side = clampi(int(door_side.call(row, pose)), -1, 1)
+    elif at_platform and platform_center.is_finite():
+        side = int(signf(pose.basis.x.dot(platform_center - pose.origin)))
+    var can_open := at_platform and side != 0 and float(row.get("departs_in", 2.0)) > .95
+    detail.position_car(pose, float(car.lamp), side, can_open, delta)
+    if can_open and detail.opening >= .9:
+        _door_cars.append({"id": String(row.id), "route": String(row.route), "car_index": index,
+            "pose": pose, "side": side, "opening": detail.opening,
+            "boards": bool(row.get("boards", true)), "exit_only": bool(row.get("exit_only", false))})
+
+
+func _borrow_detail(cab: bool) -> Node3D:
+    var pool: Array = _spares[cab]
+    if not pool.is_empty():
+        return pool.pop_back()
+    if not is_instance_valid(_source):
+        _source = SOURCE.instantiate()
+    var detail := DetailCar.new()
+    detail.name = "FullR62A"
+    add_child(detail, true)
+    detail.configure(_source.get_node("CarA" if cab else "CarB"), _detail_skin, _detail_glass, _steel.get_shader_parameter("badges"))
+    return detail
+
+
+func _release_detail(key: String) -> void:
+    var state: Dictionary = _detailed[key]
+    var node: Node3D = state.node
+    node.visible = false
+    _spares[bool(state.cab)].append(node)
+    _detailed.erase(key)
+
+
+func _key(id: String, car_index: int) -> String:
+    return "%s/%d" % [id, car_index]
 
 
 func _car_pose(row: Dictionary, index: int, sample_pose: Callable) -> Transform3D:
@@ -230,7 +382,20 @@ static func _make_materials() -> void:
     _steel.shader = shader
     for key in ["albedo_atlas", "erm_atlas"]:
         _steel.set_shader_parameter(key, atlas.get_shader_parameter(key))
-    _steel.set_shader_parameter("badges", _make_route_atlas())
+    var badges := _make_route_atlas()
+    _steel.set_shader_parameter("badges", badges)
+    _detail_skin = atlas.duplicate() as ShaderMaterial
+    _detail_skin.set_shader_parameter("route_badges", badges)
+    _detail_skin.set_shader_parameter("use_platform_reflection", false)
+    _detail_glass = ShaderMaterial.new()
+    _detail_glass.shader = preload("res://materials/r62a_glass.gdshader")
+    for material in [_detail_skin, _detail_glass]:
+        material.set_shader_parameter("patina", preload("res://materials/patina.png"))
+        material.set_shader_parameter("platform_view", preload("res://materials/platform_reflection.png"))
+        # The two baked platform reflections belong only to the route 1 demo.
+        var offstage := Transform3D(Basis.IDENTITY, Vector3(0, 0, 1000000))
+        material.set_shader_parameter("south_from_world", offstage)
+        material.set_shader_parameter("rector_from_world", offstage)
     assembly.free()
     _glass = StandardMaterial3D.new()
     _glass.albedo_color = Color("#25363c")

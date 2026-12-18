@@ -5,6 +5,7 @@ const ENTRANCES := "res://data/manhattan_public_entrances.json"
 const GROUND := "res://data/manhattan_ground.json"
 const LEVELS := "res://data/manhattan_levels.json"
 const TRANSFERS := "res://data/manhattan_transfer_evidence.json"
+const CITY_TRANSFERS := "res://data/nyc_public_transfers.json"
 
 var ground_by_station: Dictionary = {}
 var public_levels: Dictionary = {}
@@ -37,20 +38,46 @@ func load_all() -> void:
         entrances_by_complex[complex].append(entry)
 
 func add_city_profiles(stops: Array) -> void:
+    var public_routes := {}
     for station: Dictionary in stops:
         var id := String(station["id"])
         var raw: Dictionary = station.get("city_evidence",{})
+        var routes: Array = raw.get("daytime_labels",[])
+        if not routes.is_empty():
+            public_routes[id] = " / ".join(routes)
         if profiles.has(id) or raw.is_empty(): continue
         var strength := String(raw.get("layout_confidence",""))
         var confidence := "official_structure"
-        if strength == "documented_public_layout": confidence = "documented_layout"
-        if strength == "historical_public_layout": confidence = "historical_public"
-        var detail := String(raw.get("detail",raw.get("public_level_evidence","")))
+        match strength:
+            "documented_public_layout": confidence = "documented_layout"
+            "official_public_levels": confidence = "public_layout_note"
+            "historical_public_layout": confidence = "historical_public"
+        var detail := String(raw.get("detail_ru",raw.get("detail","")))
         if detail.is_empty(): detail = "Тип станции из открытого справочника MTA; геометрия в игре условная."
-        var source_list: Array = raw.get("sources",[])
+        var source_list: Array = raw.get("public_layout_sources",raw.get("sources",[]))
         if source_list.is_empty():
             source_list = [{"label":"MTA Subway Stations","url":"https://data.ny.gov/d/39hk-dx4f"}]
-        profiles[id] = {"confidence":confidence,"detail":detail,"sources":source_list}
+        var profile := {"confidence":confidence,"detail":detail,"sources":source_list}
+        if raw.has("public_platform_levels") and confidence != "historical_public":
+            profile["public_vertical"] = {"public_platform_levels":int(raw["public_platform_levels"])}
+        profiles[id] = profile
+    _add_city_transfers(public_routes)
+
+func _add_city_transfers(public_routes: Dictionary) -> void:
+    for link: Dictionary in _json(CITY_TRANSFERS).get("transfers",[]):
+        var a := String(link.get("from",""))
+        var b := String(link.get("to",""))
+        if a.is_empty() or b.is_empty() or a == b or not link.get("bidirectional",false): continue
+        var key := _pair_key(a,b)
+        if passages.has(key): continue
+        var reference: Dictionary = link.get("public_layout_source",{})
+        var source := String(reference.get("url",link.get("source","")))
+        if source.is_empty(): continue
+        passages[key] = {"alignment":"public_reference","source":source,
+            "title":String(link.get("title",link.get("name",""))),
+            "detail":String(link.get("detail_ru","")),
+            "layout":String(link.get("layout","passage")),
+            "platform_routes":{a:public_routes.get(a,""), b:public_routes.get(b,"")}}
 
 func add_city_entrances(extra: Array) -> void:
     var seen := {}
@@ -80,8 +107,10 @@ func used_form(id: String) -> String:
     return candidate if candidate in ["side","island","dual"] else "side"
 
 func pair(a: String, b: String) -> Dictionary:
-    var key := "%s|%s" % [a,b] if a < b else "%s|%s" % [b,a]
-    return passages.get(key,{})
+    return passages.get(_pair_key(a,b),{})
+
+func _pair_key(a: String, b: String) -> String:
+    return "%s|%s" % [a,b] if a < b else "%s|%s" % [b,a]
 
 func style_name(raw: String) -> String:
     match raw.to_lower():

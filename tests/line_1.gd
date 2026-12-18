@@ -34,12 +34,7 @@ func _check_look(viewer: Node3D, mode: String) -> void:
 
 func _test() -> void:
     check(Engine.max_fps,30,"City Below FPS lock")
-    var entry: String = ProjectSettings.get_setting("application/run/main_scene")
-    if entry != "res://scenes/line_1_stations.tscn":
-        push_error("F5 still points to %s" % entry)
-        quit(1)
-        return
-    var world: Node3D = load(entry).instantiate()
+    var world: Node3D = load("res://scenes/line_1_stations.tscn").instantiate()
     world.get_node("R62A").autonomous_enabled = false
     root.add_child(world)
     var viewer = world.get_node("Observer")

@@ -7,7 +7,7 @@ func _initialize() -> void:
     _test.call_deferred()
 
 func _test() -> void:
-    var scene := load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene
+    var scene := load("res://scenes/line_1_stations.tscn") as PackedScene
     var world := scene.instantiate() as Node3D
     root.add_child(world)
     var route := world.get_node("FullLine1") as Node3D
@@ -17,7 +17,7 @@ func _test() -> void:
     var deadline := Time.get_ticks_msec() + 45000
     while not bool(route.get("built")) and Time.get_ticks_msec() < deadline:
         await process_frame
-    if not _expect(bool(route.get("built")), "The F5 route did not finish loading"):
+    if not _expect(bool(route.get("built")), "The Line 1 route did not finish loading"):
         await _finish(world)
         return
     var stops: Array = route.get("stops")

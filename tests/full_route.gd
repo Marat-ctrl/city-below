@@ -22,9 +22,9 @@ func expect(condition: bool, message: String) -> bool:
 
 
 func _test() -> void:
-    var entry := String(ProjectSettings.get_setting("application/run/main_scene"))
+    var entry := "res://scenes/line_1_stations.tscn"
     var scene := load(entry) as PackedScene
-    if not expect(scene != null, "Full Line 1: no runnable main scene at %s" % entry):
+    if not expect(scene != null, "Full Line 1: no runnable Line 1 scene at %s" % entry):
         await _finish(null)
         return
     var world := scene.instantiate() as Node3D

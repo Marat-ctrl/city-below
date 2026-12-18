@@ -186,8 +186,11 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
         if i + 1 < route.size() - 1:
             _corner(route[i], route[i + 1], route[i + 2])
     var caveat := display_kind if _profile.is_empty() else "Documented levels / schematic layout"
-    _wayfinding(first, route[1], caveat)
-    _wayfinding(last, route[-2], caveat)
+    var end_routes: Dictionary = recipe.get("platform_routes",{})
+    var from_routes := String(end_routes.get(from_id,""))
+    var to_routes := String(end_routes.get(to_id,""))
+    _wayfinding(first, route[1], caveat, to_routes, from_routes)
+    _wayfinding(last, route[-2], caveat, from_routes, to_routes)
     _recess(first, route[1])
     if kind in ["street", "outside", "out_of_system", "street_transfer"]:
         # The street can see into the isolated shell, but only through its real opening.
@@ -571,7 +574,8 @@ func _lamp(at: Vector3, along: Vector3, length: float) -> void:
     add_child(pool)
 
 
-func _wayfinding(from: Vector3, toward: Vector3, caveat: String) -> void:
+func _wayfinding(from: Vector3, toward: Vector3, caveat: String,
+        onward_routes: String, local_routes: String) -> void:
     var forward := _flat_heading(from, toward)
     var center := from + forward * .64 + Vector3.UP * 2.34
     var y := atan2(-forward.x, -forward.z)
@@ -579,10 +583,12 @@ func _wayfinding(from: Vector3, toward: Vector3, caveat: String) -> void:
     _box("trim", center, Vector3(2.53, .38, .070), forward)
     for x in [-.99, .99]:
         _box("trim", center + side * x + Vector3.UP * .267, Vector3(.036, .31, .038), forward)
-    _text("↑  " + _heading, center - forward * .040 + Vector3.UP * .064, y,
-        minf(.171, 4.48 / maxi(12, _heading.length())))
+    var next := _heading if onward_routes.is_empty() else onward_routes + " trains"
+    var platforms := "Platforms" if local_routes.is_empty() else local_routes + " platforms"
+    _text("↑  " + next, center - forward * .040 + Vector3.UP * .064, y,
+        minf(.171, 4.48 / maxi(12, next.length())))
     _text(caveat, center - forward * .040 - Vector3.UP * .094, y, .094)
-    _text("Platforms", center + forward * .040, y + PI, .15)
+    _text(platforms, center + forward * .040, y + PI, .15)
 
 
 func _text(copy: String, at: Vector3, yaw: float, height: float) -> void:

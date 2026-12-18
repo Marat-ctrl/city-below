@@ -41,7 +41,13 @@
       "to_name": "149 St-Hostos",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "603",
-      "name": "149 St-Hostos"
+      "name": "149 St-Hostos",
+      "title": "149 St–Hostos · 2/5 ↔ 4",
+      "detail_ru": "Обе линии под улицей, в одном публичном комплексе.",
+      "public_layout_source": {
+        "label": "MTA: доступные станции",
+        "url": "https://www.mta.info/accessibility/stations"
+      }
     },
     {
       "from": "232",
@@ -61,7 +67,13 @@
       "to_name": "Borough Hall",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "620",
-      "name": "Borough Hall/Court St"
+      "name": "Borough Hall/Court St",
+      "title": "Borough Hall · 2/3 ↔ 4/5",
+      "detail_ru": "MTA указывает разные входы с лифтами для двух частей станции.",
+      "public_layout_source": {
+        "label": "MTA: доступные станции",
+        "url": "https://www.mta.info/accessibility/stations"
+      }
     },
     {
       "from": "232",
@@ -81,7 +93,13 @@
       "to_name": "Court St",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "620",
-      "name": "Borough Hall/Court St"
+      "name": "Borough Hall/Court St",
+      "title": "Borough Hall / Court St · 2/3 ↔ R",
+      "detail_ru": "Связь с Court St существует, но MTA не указывает её как безбарьерную.",
+      "public_layout_source": {
+        "label": "MTA: доступные станции",
+        "url": "https://www.mta.info/accessibility/stations"
+      }
     },
     {
       "from": "235",
@@ -101,7 +119,8 @@
       "to_name": "Atlantic Av-Barclays Ctr",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "617",
-      "name": "Atlantic Av-Barclays Ctr"
+      "name": "Atlantic Av-Barclays Ctr",
+      "title": "Atlantic Av–Barclays Ctr · 2/3/4/5 ↔ B/Q"
     },
     {
       "from": "235",
@@ -121,7 +140,8 @@
       "to_name": "Atlantic Av-Barclays Ctr",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "617",
-      "name": "Atlantic Av-Barclays Ctr"
+      "name": "Atlantic Av-Barclays Ctr",
+      "title": "Atlantic Av–Barclays Ctr · 2/3/4/5 ↔ D/N/R"
     },
     {
       "from": "239",
@@ -141,7 +161,8 @@
       "to_name": "Botanic Garden",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "626",
-      "name": "Franklin Av-Medgar Evers College/Botanic Garden"
+      "name": "Franklin Av-Medgar Evers College/Botanic Garden",
+      "title": "Franklin Av / Botanic Garden · 2/3/4/5 ↔ S"
     },
     {
       "from": "254",
@@ -160,7 +181,13 @@
       "from_name": "Junius St",
       "to_name": "Livonia Av",
       "source": "https://www.mta.info/document/20581#page=11",
-      "name": "Junius St / Livonia Av"
+      "name": "Junius St / Livonia Av",
+      "title": "Junius St / Livonia Av · 3 ↔ L",
+      "detail_ru": "В игре уличная пересадка; строительство отдельного моста не равно его открытию.",
+      "public_layout_source": {
+        "label": "MTA: отдельный проект соединения Junius / Livonia",
+        "url": "https://www.mta.info/document/135341#page=83"
+      }
     },
     {
       "from": "414",
@@ -180,7 +207,13 @@
       "to_name": "161 St-Yankee Stadium",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "604",
-      "name": "161 St-Yankee Stadium"
+      "name": "161 St-Yankee Stadium",
+      "title": "161 St–Yankee Stadium · 4 ↔ B/D",
+      "detail_ru": "Эстакада 4 и подземные платформы B/D связаны через пассажирские вестибюли.",
+      "public_layout_source": {
+        "label": "MTA: доступные станции",
+        "url": "https://www.mta.info/accessibility/stations"
+      }
     },
     {
       "from": "423",
@@ -200,7 +233,13 @@
       "to_name": "Court St",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "620",
-      "name": "Borough Hall/Court St"
+      "name": "Borough Hall/Court St",
+      "title": "Borough Hall / Court St · 4/5 ↔ R",
+      "detail_ru": "Связь с Court St существует, но MTA не указывает её как безбарьерную.",
+      "public_layout_source": {
+        "label": "MTA: доступные станции",
+        "url": "https://www.mta.info/accessibility/stations"
+      }
     },
     {
       "from": "710",
@@ -220,7 +259,13 @@
       "to_name": "Jackson Hts-Roosevelt Av",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "616",
-      "name": "Jackson Hts-Roosevelt Av/74 St-Broadway"
+      "name": "Jackson Hts-Roosevelt Av/74 St-Broadway",
+      "title": "Jackson Hts / 74 St · 7 ↔ E/F/M/R",
+      "detail_ru": "Публичный комплекс связывает эстакаду 7 и подземные платформы Queens Boulevard Line.",
+      "public_layout_source": {
+        "label": "MTA: уровни Jackson Hts / 74 St",
+        "url": "https://www.mta.info/document/88326#page=4"
+      }
     },
     {
       "from": "718",
@@ -240,7 +285,13 @@
       "to_name": "Queensboro Plaza",
       "source": "https://new.mta.info/sites/default/files/2019-01/Accessibility_Guide_8.pdf#page=16",
       "complex": "461",
-      "name": "Queensboro Plaza"
+      "name": "Queensboro Plaza",
+      "title": "Queensboro Plaza · 7 ↔ N/W",
+      "detail_ru": "Поезда одного направления встречаются у общей платформы; направления на разных уровнях.",
+      "public_layout_source": {
+        "label": "MTA: открытие лифтов Queensboro Plaza",
+        "url": "https://www.mta.info/document/160446#page=24"
+      }
     },
     {
       "from": "719",
@@ -260,7 +311,13 @@
       "to_name": "Court Sq-23 St",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "606",
-      "name": "Court Sq-23 St"
+      "name": "Court Sq-23 St",
+      "title": "Court Sq · 7 ↔ E/F",
+      "detail_ru": "Эстакада 7 и подземная станция Court Sq-23 St входят в один комплекс.",
+      "public_layout_source": {
+        "label": "MTA: лифты Court Sq",
+        "url": "https://www.mta.info/document/37801#page=3"
+      }
     },
     {
       "from": "719",
@@ -280,7 +337,13 @@
       "to_name": "Court Sq",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "606",
-      "name": "Court Sq-23 St"
+      "name": "Court Sq-23 St",
+      "title": "Court Sq · 7 ↔ G",
+      "detail_ru": "Связь между эстакадой Flushing Line и подземной платформой Crosstown Line.",
+      "public_layout_source": {
+        "label": "MTA: лифты Court Sq",
+        "url": "https://www.mta.info/document/37801#page=3"
+      }
     },
     {
       "from": "A41",
@@ -300,7 +363,8 @@
       "to_name": "Jay St-MetroTech",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "636",
-      "name": "Jay St-MetroTech"
+      "name": "Jay St-MetroTech",
+      "title": "Jay St–MetroTech · A/C/F ↔ R"
     },
     {
       "from": "A45",
@@ -320,7 +384,8 @@
       "to_name": "Franklin Av",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "627",
-      "name": "Franklin Av"
+      "name": "Franklin Av",
+      "title": "Franklin Av · C ↔ S"
     },
     {
       "from": "A51",
@@ -340,7 +405,13 @@
       "to_name": "Broadway Junction",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "621",
-      "name": "Broadway Junction"
+      "name": "Broadway Junction",
+      "title": "Broadway Junction · A/C ↔ J/Z",
+      "detail_ru": "Линии на разных уровнях, A/C под землёй, J/Z на эстакаде.",
+      "public_layout_source": {
+        "label": "MTA: уровни Broadway Junction",
+        "url": "https://www.mta.info/document/125821#page=1"
+      }
     },
     {
       "from": "A51",
@@ -360,7 +431,13 @@
       "to_name": "Broadway Junction",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "621",
-      "name": "Broadway Junction"
+      "name": "Broadway Junction",
+      "title": "Broadway Junction · A/C ↔ L",
+      "detail_ru": "L на эстакаде, A/C под улицей. Игра не изображает проект нового прямого хода.",
+      "public_layout_source": {
+        "label": "MTA: уровни Broadway Junction",
+        "url": "https://www.mta.info/document/125821#page=1"
+      }
     },
     {
       "from": "B16",
@@ -380,7 +457,8 @@
       "to_name": "New Utrecht Av",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "615",
-      "name": "62 St/New Utrecht Av"
+      "name": "62 St/New Utrecht Av",
+      "title": "62 St / New Utrecht Av · D ↔ N"
     },
     {
       "from": "D24",
@@ -400,7 +478,8 @@
       "to_name": "Atlantic Av-Barclays Ctr",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "617",
-      "name": "Atlantic Av-Barclays Ctr"
+      "name": "Atlantic Av-Barclays Ctr",
+      "title": "Atlantic Av–Barclays Ctr · B/Q ↔ D/N/R"
     },
     {
       "from": "F09",
@@ -420,7 +499,13 @@
       "to_name": "Court Sq",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "606",
-      "name": "Court Sq-23 St"
+      "name": "Court Sq-23 St",
+      "title": "Court Sq · E/F ↔ G",
+      "detail_ru": "Две подземные части общего комплекса.",
+      "public_layout_source": {
+        "label": "MTA: лифты Court Sq",
+        "url": "https://www.mta.info/document/37801#page=3"
+      }
     },
     {
       "from": "F23",
@@ -440,7 +525,8 @@
       "to_name": "4 Av-9 St",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "608",
-      "name": "4 Av-9 St"
+      "name": "4 Av-9 St",
+      "title": "4 Av–9 St · F/G ↔ R"
     },
     {
       "from": "G29",
@@ -460,7 +546,8 @@
       "to_name": "Lorimer St",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "629",
-      "name": "Metropolitan Av/Lorimer St"
+      "name": "Metropolitan Av/Lorimer St",
+      "title": "Metropolitan Av / Lorimer St · G ↔ L"
     },
     {
       "from": "J27",
@@ -480,7 +567,13 @@
       "to_name": "Broadway Junction",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "621",
-      "name": "Broadway Junction"
+      "name": "Broadway Junction",
+      "title": "Broadway Junction · J/Z ↔ L",
+      "detail_ru": "Два раздельных эстакадных уровня. Пассажирский переход показан условно.",
+      "public_layout_source": {
+        "label": "MTA: уровни Broadway Junction",
+        "url": "https://www.mta.info/document/125821#page=1"
+      }
     },
     {
       "from": "L17",
@@ -500,7 +593,13 @@
       "to_name": "Myrtle-Wyckoff Avs",
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "630",
-      "name": "Myrtle-Wyckoff Avs"
+      "name": "Myrtle-Wyckoff Avs",
+      "title": "Myrtle–Wyckoff Avs · L ↔ M",
+      "detail_ru": "Общий пассажирский комплекс связывает подземную L и эстакадную M.",
+      "public_layout_source": {
+        "label": "MTA: доступные станции",
+        "url": "https://www.mta.info/accessibility/stations"
+      }
     }
   ]
 }

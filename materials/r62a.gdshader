@@ -5,6 +5,9 @@ uniform sampler2D albedo_atlas : source_color, filter_linear_mipmap_anisotropic,
 uniform sampler2D erm_atlas : filter_linear_mipmap_anisotropic, repeat_disable;
 #include "res://materials/platform_reflection.gdshaderinc"
 instance uniform int plate = 0;
+uniform sampler2D route_badges : source_color, filter_linear_mipmap, repeat_disable;
+uniform bool use_platform_reflection = true;
+instance uniform int route_badge = -1;
 instance uniform float cab_end = 0.0; // +1 leading, -1 trailing, 0 in the middle
 const int ATLAS = 0;
 const int FLOOR = 1;
@@ -115,7 +118,7 @@ void fragment() {
         occlusion *= 1.0 - 0.47 * (skirt + crown);
         vec3 delta = axis.x > axis.z ? vec3(0, bend.y, bend.x) : vec3(bend, 0);
         NORMAL = normalize(NORMAL + (VIEW_MATRIX * MODEL_MATRIX * vec4(delta,0)).xyz);
-        if (car_m.x * n.x > 1.22) {
+        if (use_platform_reflection && car_m.x * n.x > 1.22) {
             vec3 reflected = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
             vec3 position = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
             vec4 field = platform_light(position, reflected, rough);
@@ -148,11 +151,36 @@ void fragment() {
         rough = 0.48 + 0.22*wear.a;
         occlusion = 1.0 - 0.46*under_seat;
     }
+    vec2 px = UV * 2048.0;
+    bool front_badge = px.x > 1024.0 && px.x < 1408.0 && px.y > 1216.0 && px.y < 1792.0;
+    bool side_badge = px.x > 1024.0 && px.y > 1792.0;
+    vec3 destination_glow = vec3(0.0);
+    if (route_badge >= 0 && (front_badge || side_badge)) {
+        vec2 coords = (px - vec2(1024.0,1216.0)) / vec2(384.0,576.0);
+        coords = (coords - vec2(0.50)) * vec2(1.20,1.80) + 0.5;
+        if (side_badge) {
+            coords = (px - vec2(1024.0,1792.0)) / vec2(1024.0,256.0);
+            coords = (coords - vec2(0.132,0.503)) * vec2(4.25,1.0625) + 0.5;
+        }
+        vec2 tile = vec2(float(route_badge % 8), float(route_badge / 8));
+        vec4 bullet = texture(route_badges, (tile + clamp(coords, vec2(0.015), vec2(0.985))) / vec2(8.0,4.0));
+        paint = mix(vec3(0.012,0.014,0.017), bullet.rgb, bullet.a);
+        destination_glow = bullet.rgb * bullet.a * (0.48 + 0.24*abs(cab_end));
+        erm.r = 0.0;
+        metallic = 0.0;
+        rough = 0.62;
+    }
+    if (!use_platform_reflection && metallic > 0.35) {
+        vec3 reflected = mat3(INV_VIEW_MATRIX) * reflect(-VIEW,NORMAL);
+        float overhead = smoothstep(-0.49,0.64,reflected.y);
+        vec3 neutral = mix(vec3(0.11,0.13,0.14),vec3(0.35,0.38,0.39),overhead);
+        RADIANCE = vec4(neutral,0.75);
+    }
     ALBEDO = paint * mix(0.13, 1.0, lamp);
     METALLIC = metallic;
     ROUGHNESS = max(0.125, rough);
     AO = occlusion;
     AO_LIGHT_AFFECT = 0.92;
     vec3 tint = finish == DIFFUSER ? vec3(0.77,0.9,0.76) : vec3(1.0);
-    EMISSION = paint * (3.1 * erm.r * lamp) * tint;
+    EMISSION = paint * (3.1 * erm.r * lamp) * tint + destination_glow;
 }

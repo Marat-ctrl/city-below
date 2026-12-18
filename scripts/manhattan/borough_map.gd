@@ -1407,7 +1407,10 @@ func _update_evidence_card() -> void:
 	var confidence := str(profile.get("confidence", "")).to_lower()
 	match confidence:
 		"documented_layout":
-			_evidence_status.text = "Есть опубликованная схема"
+			_evidence_status.text = "Публичная планировка сверена"
+			_evidence_status.add_theme_color_override("font_color", Color("#a3e4c9"))
+		"public_layout_note":
+			_evidence_status.text = "Публичные уровни сверены"
 			_evidence_status.add_theme_color_override("font_color", Color("#a3e4c9"))
 		"public_photo", "medium", "partial":
 			_evidence_status.text = "Частично сверено по публичным фото"
@@ -1435,7 +1438,7 @@ func _update_evidence_card() -> void:
 		available_depth.append("Платформа: %.1f м от улицы по опубликованным данным." % (float(height["offset_ft"])*.3048))
 	if not available_depth.is_empty():
 		_evidence_detail.text += "\n"+" ".join(available_depth)
-	elif int(level.get("public_platform_levels",0)) > 1:
+	elif confidence != "public_layout_note" and int(level.get("public_platform_levels",0)) > 1:
 		_evidence_detail.text += "\nПодтверждена многоуровневая станция."
 	_evidence_detail.visible = not _evidence_detail.text.is_empty()
 	var sources := _source_names(profile.get("sources", []))

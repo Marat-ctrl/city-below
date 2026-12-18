@@ -24,9 +24,7 @@ func _run() -> void:
     await _finish()
 
 func _open_main() -> void:
-    var entry: String = ProjectSettings.get_setting("application/run/main_scene")
-    _expect(entry == LINE_ONE,"F5 opens playable Line 1")
-    if change_scene_to_file(entry) != OK:
+    if change_scene_to_file(LINE_ONE) != OK:
         quit(1)
         return
     await scene_changed

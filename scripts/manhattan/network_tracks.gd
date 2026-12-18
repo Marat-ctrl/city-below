@@ -16,6 +16,28 @@ const TIE_SPACING := .6096
 const DETAIL_RANGE := 165.0
 const RAIL_RANGE := 1920.0
 
+const LINING_HEIGHT := 4.43
+const LINING_COVER := 5.0
+const LINING_RANGE := 270.0
+const LINING_SHADER := """
+shader_type spatial;
+uniform vec3 concrete : source_color = vec3(.23, .216, .196);
+varying vec3 world;
+void vertex() {
+    world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+    vec2 p = vec2(dot(world.xz, vec2(.58, .8146)) / 5.2, world.y / 1.29);
+    vec2 cells = abs(fract(p + .5) - .5);
+    float pixels = max(fwidth(p.x), fwidth(p.y));
+    float seams = smoothstep(.007, .019 + min(.065,pixels*.32),min(cells.x,cells.y));
+    float age = fract(sin(dot(floor(p+.5),vec2(16.33,91.17)))*4142.31);
+    float grain = mix(1.0,mix(.67,.89+age*.12,seams),1.0-smoothstep(.15,.55,pixels));
+    ALBEDO = concrete * grain;
+    ROUGHNESS = .92;
+}
+"""
+
 class TrackSpan:
     var begin: Vector3
     var end: Vector3
@@ -67,6 +89,13 @@ var _spacing_at: Callable
 var _align_at: Callable
 var _lead_at: Callable
 var _allows_span: Callable
+var _ground_at: Callable
+var _clears_station: Callable
+
+
+func configure_enclosures(ground_at: Callable, clear_at: Callable = Callable()) -> void:
+    _ground_at = ground_at
+    _clears_station = clear_at
 
 
 func build(lines: Array, project: Callable, elevation: Callable = Callable(),
@@ -340,6 +369,11 @@ func _make_materials() -> void:
         "oxide": _mat("574942",.78,.3),
         "ballast": _mat("57544d",.94),
     }
+    var lining := Shader.new()
+    lining.code = LINING_SHADER
+    var mortar := ShaderMaterial.new()
+    mortar.shader = lining
+    _palette["tunnel"] = mortar
     _sleeper = BoxMesh.new()
     _sleeper.size = Vector3(2.58,.118,.234)
     _sleeper.material = _mat("51433a",.91)
@@ -354,6 +388,7 @@ func _assemble(cell: Vector2i, spans: Array) -> void:
     var near_rail := Extrusion.new()
     var far_rail := Extrusion.new()
     var bed := Extrusion.new()
+    var lining := Extrusion.new()
     var ties: Array[Transform3D] = []
     for span: TrackSpan in spans:
         var axis := PackedVector3Array([span.begin-chunk.position,span.end-chunk.position])
@@ -381,6 +416,8 @@ func _assemble(cell: Vector2i, spans: Array) -> void:
             bed.sweep("ballast",axis,rights,PackedVector2Array([
                 Vector2(-3.595,-.52),Vector2(3.595,-.52),Vector2(3.205,-.245),Vector2(-3.205,-.245),
             ]),0,1)
+        if _streamed and _has_cover(span):
+            _line_tunnel(lining,axis,rights,off_a,off_b)
         var length := axis[0].distance_to(axis[1])
         var at := ceilf((span.distance-.17)/TIE_SPACING)*TIE_SPACING+.17 - span.distance
         while at < length-.016:
@@ -394,7 +431,33 @@ func _assemble(cell: Vector2i, spans: Array) -> void:
     _mesh(chunk,"Rail profile",near_rail,0,DETAIL_RANGE)
     _mesh(chunk,"Railheads",far_rail,DETAIL_RANGE,2580.0 if _streamed else RAIL_RANGE)
     _mesh(chunk,"Track bed",bed,0,2580.0 if _streamed else 1920.0)
+    if not lining.batches.is_empty():
+        _mesh(chunk,"Tunnel lining",lining,0,LINING_RANGE)
     _tie_batch(chunk,ties)
+
+
+func _has_cover(span: TrackSpan) -> bool:
+    if not _ground_at.is_valid():
+        return false
+    for point in [span.begin,span.begin.lerp(span.end,.5),span.end]:
+        var at: Vector3 = point
+        var ground := float(_ground_at.call(Vector2(at.x,at.z)))
+        if not is_finite(ground) or ground - at.y < LINING_COVER:
+            return false
+        if _clears_station.is_valid() and not _clears_station.call(at):
+            return false
+    return true
+
+
+func _line_tunnel(lining: Extrusion, axis: PackedVector3Array, rights: PackedVector3Array,
+        offset_a: float, offset_b: float) -> void:
+    var section := PackedVector2Array([
+        Vector2(1.0,-.55), Vector2(-1.0,-.55), Vector2(-1.0,3.98),
+        Vector2(-.86,LINING_HEIGHT), Vector2(.86,LINING_HEIGHT), Vector2(1.0,3.98),
+    ])
+    # Scale each cross section at its shared vertex so successive spans meet as the track fans out.
+    var sides := PackedVector3Array([rights[0]*(offset_a+1.70),rights[1]*(offset_b+1.70)])
+    lining.sweep("tunnel",axis,sides,section,0,1)
 
 
 func _mesh(chunk: Node3D, label: String, surfaces: Extrusion, near: float, far: float) -> void:

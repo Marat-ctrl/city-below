@@ -38,6 +38,9 @@ func run() -> void:
                 route_slots[roundi(batch.get_instance_custom_data(i).r)] = true
     expect(triangles[0] > triangles[1] * 2 and triangles[1] > triangles[2] * 2 and triangles[2] < 2600, "genuinely smaller near/mid/far meshes %s" % str(triangles))
     if native:
+        for state: Dictionary in painter._detailed.values():
+            var car = state.node
+            route_slots[int(car.body.get_instance_shader_parameter("route_badge"))] = true
         expect(route_slots.size() == 6, "six visible routes have separate glyphs")
     expect(painter._route_slot("6") != painter._route_slot("6X"), "local and express have distinct badge shapes")
     painter.clear()
@@ -47,9 +50,7 @@ func run() -> void:
     painter.update_trains([{"id":"other", "route":"1", "position":Vector3(0,0,-30), "basis":Basis.IDENTITY, "cars":2}],Vector3.ZERO,
         func(_train_id: String, offset: float) -> Transform3D:
             return Transform3D(Basis.IDENTITY, Vector3(0 if offset < 1 else -7, 0, -30 + offset)))
-    var close: MultiMeshInstance3D = meshes[0]
-    if native:
-        expect(absf(close.multimesh.get_instance_transform(1).origin.x + 7.0) < .01, "trail car uses sampled curve pose")
+    expect(absf(painter.car_pose("other", 1).origin.x + 7.0) < .01, "trail car uses sampled curve pose")
     print("NPC train check: triangle levels %s, %d failures" % [str(triangles), failures])
     quit(mini(1,failures))
 

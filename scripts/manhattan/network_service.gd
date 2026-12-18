@@ -51,6 +51,7 @@ class Run:
 
 
 var _runs: Array[Run] = []
+var _runs_by_id: Dictionary[String,Run] = {}
 var _stop_names: Dictionary[String,String] = {}
 var _calls_by_station: Dictionary[String,Array] = {}
 var _calls_by_run: Dictionary[String,Array] = {}
@@ -65,6 +66,7 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
         align_at: Callable = Callable(), spacing_at: Callable = Callable(),
         lead_at: Callable = Callable(), allows_span: Callable = Callable()) -> void:
     _runs.clear()
+    _runs_by_id.clear()
     _stop_names.clear()
     _calls_by_station.clear()
     _calls_by_run.clear()
@@ -114,6 +116,83 @@ func pose_at(id: String, offset_m: float) -> Transform3D:
     var head := _spotted[id]
     var run: Run = head.run
     return _pose(run.corridor,float(head.distance)-offset_m*int(head.direction),head.direction,head.track_side)
+
+
+func ride_state(train_id: String, car_index: int = 0) -> Dictionary:
+    var run: Run = _runs_by_id.get(train_id)
+    if run == null or car_index < 0 or car_index >= CAR_COUNT: return {}
+    _refresh_heads()
+    var phase := _phase(run)
+    var segment := _segment(run,phase)
+    var leg := run.legs[segment]
+    var phase_tag := ["running","dwell","turnback","offstage"][int(leg.kind)] as String
+    var station := String(leg.station_id) if leg.kind != Leg.OFFSTAGE else ""
+    var previous := station if not station.is_empty() else _previous_station(run,segment)
+    var following := _following_station(run,segment,station)
+    var head: Dictionary = _spotted.get(train_id,{})
+    var direction := int(head.get("direction",leg.direction))
+    var pose := Transform3D.IDENTITY
+    var heading := Vector3.ZERO
+    var physical := false
+    if not head.is_empty():
+        # Keep the same car and its local frame when the other end becomes the front.
+        var directional_index := car_index if direction > 0 else CAR_COUNT-1-car_index
+        var distance := float(head.distance)-direction*CAR_PITCH*directional_index
+        pose = _pose(run.corridor,distance,1,head.track_side)
+        heading = -pose.basis.z*direction
+        physical = run.corridor.traffic_source != "overview_only" and _has_rail(head)
+    var dwell: bool = leg.kind == Leg.DWELL
+    var turnback: bool = leg.kind == Leg.TURNBACK
+    var call_kind := String(leg.get("call_kind",""))
+    var exit_only := dwell and _exit_only(call_kind)
+    return {"id":train_id,"route":run.corridor.route,"pose":pose,"has_pose":not head.is_empty(),
+        "direction":direction,"heading":heading,"station_id":station,"last_station_id":previous,
+        "next_station_id":following,"phase":phase_tag,"physical":physical,
+        "visible":physical and not turnback,"dwell":dwell,"turnaround":turnback,
+        "boards":physical and dwell and not exit_only,"exit_only":exit_only,
+        "departs_in":run.start_times[segment+1]-phase if dwell else 0.0,
+        "speed":float(head.get("speed",0.0)),"call_kind":call_kind}
+
+
+func ride_candidates(station_id: String) -> Array[Dictionary]:
+    var rows: Array[Dictionary] = []
+    if station_id.is_empty(): return rows
+    _refresh_heads()
+    for call_at: Dictionary in _calls_by_station.get(station_id,[]):
+        var run: Run = call_at.run
+        if not _show_call(call_at,false): continue
+        var head: Dictionary = _spotted.get(run.id,{})
+        if head.is_empty() or head.segment != call_at.index: continue
+        rows.append(ride_state(run.id))
+    return rows
+
+
+func ride_row(train_id: String) -> Dictionary:
+    _refresh_heads()
+    var head: Dictionary = _spotted.get(train_id,{})
+    if head.is_empty() or head.run.corridor.traffic_source == "overview_only": return {}
+    return _payload(head)
+
+
+func _previous_station(run: Run, segment: int) -> String:
+    for i in range(segment-1,-1,-1):
+        var leg := run.legs[i]
+        if leg.kind == Leg.DWELL: return String(leg.station_id)
+    return ""
+
+
+func _following_station(run: Run, segment: int, station: String) -> String:
+    if run.legs[segment].kind == Leg.OFFSTAGE or _exit_only(run.legs[segment].get("call_kind","")):
+        return ""
+    for i in range(segment+1,run.legs.size()):
+        var leg := run.legs[i]
+        if leg.kind == Leg.OFFSTAGE: break
+        if leg.kind == Leg.DWELL and leg.station_id != station: return String(leg.station_id)
+    return ""
+
+
+func _exit_only(call_kind: String) -> bool:
+    return call_kind == "terminal_arrival" or call_kind == "crop_arrival"
 
 
 func map_snapshot(include_cars := true) -> Array[Dictionary]:
@@ -191,7 +270,7 @@ func _estimate(call_at: Dictionary) -> Dictionary:
     var stop_leg := run.legs[index]
     var begins := run.start_times[index]
     var ends := run.start_times[index+1]
-    var phase := fposmod(_clock+run.shift,run.cycle)
+    var phase := _phase(run)
     var is_here := phase >= begins and phase < ends
     var eta := 0.0 if is_here else fposmod(begins-phase,run.cycle)
     var departs := ends-phase if is_here else eta+ends-begins
@@ -200,7 +279,7 @@ func _estimate(call_at: Dictionary) -> Dictionary:
     var destination: String = _stop_names.get(destination_id,destination_id)
     var role := String(stop_leg.call_kind)
     var terminates: bool = stop_leg.destination_is_terminal
-    var ends_here := role == "terminal_arrival" or role == "crop_arrival"
+    var ends_here := _exit_only(role)
     return {"id":run.id,"train_id":run.id,"route":run.corridor.route,"color":run.corridor.color,
         "path":run.corridor.index,"direction":int(stop_leg.direction),"station_id":station,
         "destination_id":destination_id,"destination_name":destination,"destination":destination,
@@ -359,6 +438,7 @@ func _add_runs(corridor: Corridor, station_calls: Array[Dictionary]) -> void:
         run.start_times = starts
         run.legs = legs
         _runs.append(run)
+        _runs_by_id[run.id] = run
         _index_run_calls(run)
 
 
@@ -437,13 +517,21 @@ func _add_motion(legs: Array[Dictionary], from: float, to: float, direction: int
         "ramp":ramp,"peak":peak,"duration":duration,"station_id":""})
 
 
+func _phase(run: Run) -> float:
+    return fposmod(_clock+run.shift,run.cycle)
+
+
+func _segment(run: Run, phase: float) -> int:
+    return clampi(run.start_times.bsearch(phase,false)-1,0,run.legs.size()-1)
+
+
 func _refresh_heads() -> void:
     if not _stale: return
     _head_rows.clear()
     _spotted.clear()
     for run in _runs:
-        var phase := fposmod(_clock+run.shift,run.cycle)
-        var segment := clampi(run.start_times.bsearch(phase,false)-1,0,run.legs.size()-1)
+        var phase := _phase(run)
+        var segment := _segment(run,phase)
         var leg := run.legs[segment]
         if leg.kind == Leg.OFFSTAGE: continue
         var elapsed := phase-run.start_times[segment]
@@ -463,7 +551,9 @@ func _refresh_heads() -> void:
             if progress >= .5: direction *= -1
             distance += direction*HALF_BODY_CENTRES
         var head := {"run":run,"distance":distance,"speed":velocity,"station_id":String(leg.station_id),
-            "direction":direction,"track_side":side,"turnaround":is_turnback,"dwell":is_dwell,
+            "segment":segment,"direction":direction,"track_side":side,"turnaround":is_turnback,"dwell":is_dwell,
+            "call_kind":String(leg.get("call_kind","")),
+            "departs_in":float(leg.duration)-elapsed if is_dwell else 0.0,
             "pose":_pose(run.corridor,distance,direction,side)}
         _head_rows.append(head)
         _spotted[run.id] = head
@@ -536,10 +626,15 @@ func _payload(head: Dictionary, include_cars := true) -> Dictionary:
         var car := pose if i==0 else _pose(run.corridor,float(head.distance)-direction*CAR_PITCH*i,direction,side)
         cars.append({"position":car.origin,"forward":-car.basis.z,"basis":car.basis})
     var station := String(head.station_id)
+    var kind := String(head.call_kind)
+    var is_dwell := bool(head.dwell)
+    var exit_only := is_dwell and _exit_only(kind)
     return {"id":run.id,"route":run.corridor.route,"color":run.corridor.color,
         "path":run.corridor.index,"direction":direction,"position":pose.origin,
         "forward":-pose.basis.z,"basis":pose.basis,"speed":float(head.speed),
-        "station_id":station,"dwell":head.dwell,"turnaround":head.turnaround,
+        "station_id":station,"dwell":is_dwell,"turnaround":head.turnaround,
+        "call_kind":kind,"departs_in":float(head.departs_in),"exit_only":exit_only,
+        "boards":is_dwell and not exit_only and run.corridor.traffic_source != "overview_only" and _has_rail(head),
         "track_side":side,"consist_center":centre,"traffic_source":run.corridor.traffic_source,
         "lat":CAPE_LAT-centre.z/METRES_LAT,"lon":CAPE_LON+centre.x/METRES_LON,
         "cars":CAR_COUNT,"car_samples":cars}
