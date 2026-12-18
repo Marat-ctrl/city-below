@@ -613,10 +613,10 @@
       "complex": "630",
       "name": "Myrtle-Wyckoff Avs",
       "title": "Myrtle–Wyckoff Avs · L ↔ M",
-      "detail_ru": "Общий пассажирский комплекс связывает подземную L и эстакадную M.",
+      "detail_ru": "Переход с нижнего мезонина L на верхний мезонин M поднимается на 26 футов (7,9248 м, ES332/ES333). План и подходы в игре схематичны.",
       "public_layout_source": {
-        "label": "MTA: доступные станции",
-        "url": "https://www.mta.info/accessibility/stations"
+        "label": "MTA: оборудование комплекса 630, ES332 и ES333",
+        "url": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=630"
       }
     }
   ]

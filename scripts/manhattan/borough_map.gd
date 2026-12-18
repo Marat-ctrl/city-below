@@ -2,23 +2,23 @@ extends CanvasLayer
 
 signal map_open_changed(opened: bool)
 
-const PANEL := Color("#171d24")
-const BORDER := Color("#38434d")
-const TEXT := Color("#eef4fa")
-const MUTED := Color("#a9b9c9")
+const Glass := preload("res://scripts/ui/city_glass_theme.gd")
+const BORDER := Glass.LINE
+const TEXT := Glass.TEXT
+const MUTED := Glass.MUTED
 const PLAYER := Color("#8cedd8")
 const WAYPOINT := Color("#ffd166")
 const LAND_SOURCE := "res://data/manhattan_map_land.json"
 const STREET_SOURCE := "res://data/manhattan_street_centerlines.json"
 const CITY_SOURCE := "res://data/nyc_subway_overview.json"
 const OUTER_SOURCE := "res://data/outer_shuttles.json"
-const SHORE := Color("#5b7779")
-const LAND := Color("#293037")
-const PARK := Color("#31483d")
+const SHORE := Color("#5e7d8c")
+const LAND := Color("#293e50")
+const PARK := Color("#335147")
 const VolumePanel := preload("res://scripts/line_1/volume.gd")
 
 var audio_control := VolumePanel.new()
-const WATER := Color("#172530")
+const WATER := Color("#152b3de9")
 
 class MapText:
 	static func scale_for(view: Vector2) -> float:
@@ -74,7 +74,7 @@ class TrainMarkers extends Control:
 		var dot_radius := radius * ui_scale
 		var viewport := Rect2(Vector2.ZERO, size).grow(dot_radius)
 		var label_boxes: Array[Rect2] = []
-		var font := ThemeDB.get_fallback_font()
+		var font := Glass.body()
 		for train in trains:
 			var at: Vector2 = project_point.call(train.point)
 			if viewport.has_point(at):
@@ -266,7 +266,7 @@ class MinimapRouteKeys extends Control:
 		var viewport := Rect2(Vector2.ZERO, size).grow(-3.0 * ui_scale)
 		var occupied: Array[Rect2] = [Rect2(center - Vector2(16, 17) * ui_scale, Vector2(32, 34) * ui_scale)]
 		var candidates: Array[Dictionary] = []
-		var font := ThemeDB.get_fallback_font()
+		var font := Glass.body()
 		var font_size := roundi(11.0 * ui_scale)
 		for x in range(first.x, last.x + 1):
 			for y in range(first.y, last.y + 1):
@@ -301,7 +301,7 @@ class MinimapRouteKeys extends Control:
 		return keys
 
 	func _draw() -> void:
-		var font := ThemeDB.get_fallback_font()
+		var font := Glass.body()
 		var font_size := roundi(11.0 * ui_scale)
 		for key in visible_keys():
 			var box: Rect2 = key.box
@@ -436,9 +436,9 @@ class Minimap extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), PANEL)
-		draw_rect(Rect2(Vector2(0.5, 0.5), size - Vector2.ONE), BORDER, false, 1.0)
-		var font := ThemeDB.get_fallback_font()
+		draw_style_box(Glass.card(),Rect2(Vector2.ZERO,size))
+		Glass.sheen(self,size)
+		var font := Glass.title()
 		var title_font := MapText.pixels(14, ui_scale)
 		var legend := "Район  ·  M"
 		if chart.goal.is_finite():
@@ -480,7 +480,7 @@ class OverviewRouteBadges extends Control:
 	var ui_scale := 1.0
 
 	func _draw() -> void:
-		var font := ThemeDB.get_fallback_font()
+		var font := Glass.body()
 		var font_size := MapText.pixels(12,ui_scale)
 		for key in keys:
 			var box: Rect2 = key.box
@@ -1049,7 +1049,7 @@ class MapSurface extends Control:
 		if minf(interior.x,interior.y) <= 0.0: return []
 		var viewport := Rect2(Vector2(margin,33.0*ui_scale),interior)
 		var center := size*.5
-		var font := ThemeDB.get_fallback_font()
+		var font := Glass.body()
 		var font_size := MapText.pixels(12,ui_scale)
 		var widths := {}
 		var options := {}
@@ -1162,7 +1162,7 @@ class MapSurface extends Control:
 				draw_circle(at, 8.0 * ui_scale, Color.WHITE, false, 1.45, true)
 			var color := MUTED if reference else ENTRANCE if dot.accessible else Color(ENTRANCE,.78)
 			draw_circle(at,extent,color,true,-1.0,true)
-		var font := ThemeDB.get_fallback_font()
+		var font := Glass.body()
 		if show_entrances and not entrances.is_empty():
 			var help := entrance_title + (": открой список или приблизь карту" if _scale() < MIN_ENTRANCE_SCALE * ui_scale else "")
 			draw_string(font, Vector2(13.0, 22.0) * ui_scale, help, HORIZONTAL_ALIGNMENT_LEFT, -1.0, MapText.pixels(14, ui_scale), ENTRANCE)
@@ -1492,7 +1492,8 @@ func _ready() -> void:
 	_place_minimap()
 
 	_overlay = PanelContainer.new()
-	_overlay.add_theme_stylebox_override("panel", _style(PANEL, BORDER, 8))
+	_overlay.theme = Glass.shared()
+	_overlay.add_theme_stylebox_override("panel",Glass.card(false))
 	add_child(_overlay)
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_overlay.offset_left = 18.0
@@ -1514,6 +1515,7 @@ func _ready() -> void:
 	toolbar.add_theme_constant_override("separation", 5)
 	stack.add_child(toolbar)
 	var title := _label("Карта метро", 18, TEXT)
+	title.add_theme_font_override("font",Glass.title())
 	toolbar.add_child(title)
 	_total_label = _label("", 12, MUTED)
 	_total_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1714,7 +1716,7 @@ func _toggle_entrances(enabled: bool) -> void:
 
 func _build_entrance_dock(body: HBoxContainer) -> void:
 	_entrance_dock = PanelContainer.new()
-	_entrance_dock.add_theme_stylebox_override("panel", _style(Color("#15262f"), BORDER, 7))
+	_entrance_dock.add_theme_stylebox_override("panel", Glass.pane(Glass.NESTED,Glass.EDGE,11))
 	body.add_child(_entrance_dock)
 	var padding := MarginContainer.new()
 	for edge in ["left","top","right","bottom"]:
@@ -1908,7 +1910,7 @@ func _use_entrance(dot: EntranceDot) -> void:
 func _build_evidence_card() -> void:
 	_evidence_card = PanelContainer.new()
 	_evidence_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_evidence_card.add_theme_stylebox_override("panel", _style(Color("#15262f"), BORDER, 7))
+	_evidence_card.add_theme_stylebox_override("panel", Glass.pane(Glass.NESTED,Glass.EDGE,11))
 	_surface.add_child(_evidence_card)
 	_evidence_card.anchor_left = 1.0
 	_evidence_card.anchor_right = 1.0
@@ -2141,21 +2143,14 @@ func _button(words: String, action: Callable) -> Button:
 	_set_font(button, 15)
 	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
 		button.add_theme_color_override(state, TEXT)
-	var normal := _style(Color("#263440"), BORDER, 4)
-	var hover := _style(Color("#374a59"), Color("#607284"), 4)
-	for box in [normal, hover]:
-		box.content_margin_left = 9.0 * _ui_scale
-		box.content_margin_right = 9.0 * _ui_scale
-	button.add_theme_stylebox_override("normal", normal)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", hover)
+	for state in ["normal","hover","pressed","disabled","focus"]:
+		var frame := Glass.button(state).duplicate() as StyleBoxFlat
+		if state != "focus":
+			frame.content_margin_left = 9.0 * _ui_scale
+			frame.content_margin_right = 9.0 * _ui_scale
+		button.add_theme_stylebox_override(state,frame)
 	button.pressed.connect(action)
 	return button
 
 func _style(fill: Color, outline: Color, radius: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = outline
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(radius)
-	return style
+	return Glass.pane(fill,outline,radius)

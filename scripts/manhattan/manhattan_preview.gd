@@ -4,6 +4,7 @@ signal network_ready
 const Evidence := preload("res://scripts/manhattan/evidence.gd")
 const BoroughMap := preload("res://scripts/manhattan/borough_map.gd")
 const ControlsReference := preload("res://scripts/controls_reference.gd")
+const Glass := preload("res://scripts/ui/city_glass_theme.gd")
 const EntranceJump := preload("res://scripts/manhattan/entrance_jump.gd")
 const PENDING_ENTRY := "city_below_jump"
 const MapSelector := preload("res://scripts/manhattan/network_selector.gd")
@@ -34,6 +35,7 @@ const Culver := preload("res://scripts/manhattan/culver_tracks.gd")
 const Fourth := preload("res://scripts/manhattan/fourth_avenue_tracks.gd")
 const Pelham := preload("res://scripts/manhattan/pelham_tracks.gd")
 const Flushing := preload("res://scripts/manhattan/flushing_tracks.gd")
+const QueensBoulevard := preload("res://scripts/manhattan/queens_boulevard_tracks.gd")
 const Flatbush := preload("res://scripts/manhattan/flatbush_tracks.gd")
 const Brighton := preload("res://scripts/manhattan/brighton_tracks.gd")
 const RailCorridors := preload("res://scripts/manhattan/rail_corridors.gd")
@@ -99,6 +101,7 @@ var brighton := Brighton.new()
 var flatbush := Flatbush.new()
 var pelham := Pelham.new()
 var flushing := Flushing.new()
+var queens_boulevard := QueensBoulevard.new()
 var _brighton_north := Vector3.INF
 var rail_corridors := RailCorridors.new()
 var transfer_layouts: Dictionary = {}
@@ -297,6 +300,7 @@ func _load_network() -> void:
         flatbush.configure(lines,stops,project,_base_city_route_level)
         pelham.configure(lines,stops,project,_base_city_route_level)
         flushing.configure(lines,stops,project,_base_city_route_level)
+        queens_boulevard.configure(lines,stops,project,_base_city_route_level)
     if citywide_mode:
         for entry: Dictionary in evidence.entries:
             for id in AuthoredLineOne.STAIR_PINS:
@@ -393,6 +397,9 @@ func _render_station_trains(delta: float) -> void:
     if citywide_mode and stop.id in Culver.LOCAL_STOPS: routes.append("FX")
     if citywide_mode and stop.id in Pelham.STOPS and "6X" not in routes: routes.append("6X")
     if citywide_mode and stop.id in Flushing.STOPS and "7X" not in routes: routes.append("7X")
+    if citywide_mode and stop.id in QueensBoulevard.STOPS:
+        for route: String in ["E","F","FX","M","R"]:
+            if route not in routes: routes.append(route)
     var radius := 2600.0 if citywide_mode else WALK_VIEW
     var view := fly_camera if fly_camera.current else camera
     if citywide_mode: track_mesh.stream_view(view.global_position,3)
@@ -735,6 +742,9 @@ func _base_city_route_level(lat: float, lon: float, route_id: String) -> float:
 func _rail_level(lat: float, lon: float, route_id: String, variant := "") -> float:
     var base := route_level(lat,lon,route_id)
     if not citywide_mode: return base
+    if route_id in ["E","FX"]:
+        var queens_grade := queens_boulevard.express_grade_weight(project(lat,lon))
+        if queens_grade>0.0: base = lerpf(base,_base_city_route_level(lat,lon,"F"),queens_grade)
     base = flatbush.level(project(lat,lon),route_id,variant,base)
     if route_id in ["6","6X"]: base = pelham.level(project(lat,lon),route_id,base)
     if RailCorridors.is_canal_bridge(route_id,variant):
@@ -862,6 +872,7 @@ func _locate_stations() -> void:
             pin.y = terrain.ground_at(pin.x,pin.z)
             if pin.is_finite(): frame = AuthoredLineOne.anchored_frame(id,frame,pin)
         if citywide_mode and flushing.has_station(id): frame = flushing.station_frame(id)
+        if citywide_mode and queens_boulevard.has_station(id): frame = queens_boulevard.station_frame(id)
         placements.append(frame)
 
 func _station_forward(path: PackedVector3Array, span: int, station: Vector3, fallback: Vector3) -> Vector3:
@@ -974,6 +985,8 @@ func _local_spacing(point: Vector3, family: String, route := "", variant := "") 
     if citywide_mode:
         var flushing_width := flushing.spacing(point,route)
         if is_finite(flushing_width): return flushing_width
+        var queens_width := queens_boulevard.spacing(point,route,variant)
+        if is_finite(queens_width): return queens_width
         var width := flatbush.width(point,route,variant)
         if is_finite(width): return width
         width = pelham.spacing(point,route)
@@ -1023,7 +1036,8 @@ func _platform_axis(point: Vector3, family: String, route := "", heading := Vect
     var fitted := _station_axis(point,family,route,heading)
     if not citywide_mode: return fitted
     fitted = flatbush.align(point,fitted,route,variant)
-    return flushing.align(point,pelham.align(point,fitted,route),route)
+    fitted = flushing.align(point,pelham.align(point,fitted,route),route)
+    return queens_boulevard.align(point,fitted,route,variant)
 
 func _station_axis(point: Vector3, family: String, route: String, heading: Vector3) -> Vector3:
     # The 5 serves the 2/5 platform at 149 St, not the nearby crossing 4 platform.
@@ -1367,6 +1381,8 @@ func _map_open_changed(opened: bool) -> void:
         borough_map.remember_mouse_mode(previous)
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     selector.map_open = opened
+    selector.visible = not opened
+    transfer_hud.visible = not opened
     _update_train_wait_button()
 
 func show_overview() -> void:
@@ -1429,7 +1445,7 @@ func _show_station(index: int, place_observer: bool) -> void:
     track_mesh.show()
     if citywide_mode: track_mesh.stream_view(body.global_position,12)
     selector.set_current_station(index)
-    transfer_hud.show()
+    transfer_hud.visible = not borough_map.opened
     _update_transfer_hint()
     _update_train_wait_button()
     arrivals.refresh()
@@ -1512,6 +1528,7 @@ func _prepare_street_paving() -> void:
 
 
 const BrightonLocal := preload("res://scripts/manhattan/brighton_local_headhouse.gd")
+const Lenox145 := preload("res://scripts/manhattan/lenox_145_public_access.gd")
 const Newkirk := preload("res://scripts/manhattan/newkirk_headhouse.gd")
 const StreetBuilder := preload("res://scripts/manhattan/street_builder.gd")
 var _last_street_scan := Vector3.INF
@@ -1534,8 +1551,10 @@ func _sync_street_links() -> void:
             and link.get_meta("official_id","") in StationKit.ChambersMezzanine.WEST_STAIRS
         var at_newkirk: bool = current_index>=0 and String(stops[current_index].id)==Newkirk.STOP \
             and link is Newkirk.Door
+        var at_lenox: bool = current_index>=0 and String(stops[current_index].id)==Lenox145.STOP \
+            and link is Lenox145.Door
         var enabled: bool = street_active or fly_camera.current \
-            or ((index == current_index or at_chambers or at_newkirk) and not is_instance_valid(active_passage))
+            or ((index == current_index or at_chambers or at_newkirk or at_lenox) and not is_instance_valid(active_passage))
         link.visible = enabled
         link.process_mode = Node.PROCESS_MODE_INHERIT if enabled else Node.PROCESS_MODE_DISABLED
         if link is BrightonLocal.Door:
@@ -1544,10 +1563,12 @@ func _sync_street_links() -> void:
             local_house.process_mode = link.process_mode
         if link is ContinuousEntrance:
             link.set_interior_visible(enabled and not street_active and not fly_camera.current)
-    var house := get_node_or_null("NewkirkPlazaHeadhouse") as Newkirk
-    if house != null:
-        house.visible = _street_links.values().any(func(link: Node3D) -> bool: return link.get_parent()==house and link.visible)
-        house.process_mode = Node.PROCESS_MODE_INHERIT if house.visible else Node.PROCESS_MODE_DISABLED
+    for group_name: String in ["NewkirkPlazaHeadhouse","Lenox145PublicAccess"]:
+        var house := get_node_or_null(group_name) as Node3D
+        if house != null:
+            house.visible = _street_links.values().any(func(link: Node3D) -> bool:
+                return link.get_parent()==house and not link.is_queued_for_deletion() and link.visible)
+            house.process_mode = Node.PROCESS_MODE_INHERIT if house.visible else Node.PROCESS_MODE_DISABLED
     if street_active and not fly_camera.current: track_mesh.visible = _brighton_street_view()
     for index: int in transfer_portals:
         var portal: Node3D = transfer_portals[index]
@@ -1579,6 +1600,7 @@ func _use_street_link(index: int) -> void:
         match String(stops[index].id):
             "137": paired = StationKit.ChambersMezzanine.WEST_STAIRS
             Newkirk.STOP: paired = Newkirk.STREET_DOORS
+            Lenox145.STOP: paired = Lenox145.STAIRS.keys()
     for official: String in paired:
         if not _street_links.values().any(func(link: Node3D) -> bool:
                 return link.get_meta("official_id","")==official):
@@ -1615,7 +1637,7 @@ func _index_street_pins() -> void:
             continue
         same_door[key] = official
         _street_records[official] = entry
-        if not entry.entry_allowed: continue
+        if not entry.entry_allowed and not Lenox145.STAIRS.has(official): continue
         var point: Vector3 = entry.point
         var cell := Vector2i(floori(point.x/96),floori(point.z/96))
         if not _street_index.has(cell): _street_index[cell] = []
@@ -1688,7 +1710,7 @@ func _stream_sidewalk(at: Vector3) -> void:
         var link := _street_links[index]
         var point: Vector3 = link.street_position()
         var distance := Vector2(at.x-point.x,at.z-point.z).length()
-        if distance > 95 and (not link is AuthoredStreetLink or link is Newkirk.Door or link is BrightonLocal.Door) \
+        if distance > 95 and (not link is AuthoredStreetLink or link is Newkirk.Door or link is BrightonLocal.Door or link is Lenox145.Door) \
                 and index != current_index:
             _street_links.erase(index)
             var removed := link.get_parent() if link is BrightonLocal.Door else link
@@ -1725,10 +1747,11 @@ func _stream_sidewalk(at: Vector3) -> void:
             _street_failed[pin] = true
         _last_street_scan = Vector3.INF
     if changed:
-        var house := get_node_or_null("NewkirkPlazaHeadhouse") as Newkirk
-        if house != null and not _street_links.values().any(func(link: Node3D) -> bool: return link.get_parent()==house):
-            remove_child(house)
-            house.queue_free()
+        for group_name: String in ["NewkirkPlazaHeadhouse","Lenox145PublicAccess"]:
+            var house := get_node_or_null(group_name) as Node3D
+            if house != null and not _street_links.values().any(func(link: Node3D) -> bool: return link.get_parent()==house):
+                remove_child(house)
+                house.queue_free()
         _sync_street_links()
         _publish_street_entrances()
 
@@ -1881,10 +1904,11 @@ func _walk_city_entrance(a: Vector3, b: Vector3) -> bool:
                 _sync_street_links()
                 break
     if not is_instance_valid(street_entrance) or current_index != street_entrance_index: return false
-    if street_entrance is Newkirk.Door:
+    if street_entrance is Newkirk.Door or street_entrance is Lenox145.Door:
+        var cluster: Node = street_entrance.get_parent()
         for key: int in _street_links:
             var door: Node3D = _street_links[key]
-            if door is Newkirk.Door and door.visible and door.exited_to_street(a,b):
+            if door.get_parent()==cluster and door.visible and door.exited_to_street(a,b):
                 _activate_mouth(key)
                 street_entrance = door
                 _enable_city_street()
@@ -2134,6 +2158,14 @@ func _build_station_model(index: int, parent: Node3D) -> Node3D:
                 finish["brighton_local_street"] = local.z
                 finish["connector_open"] = false
                 break
+        if id==Lenox145.STOP:
+            var sills := {}
+            for entry: Dictionary in StreetBuilder.options(self,index):
+                if not Lenox145.STAIRS.has(entry.id): continue
+                var local: Vector3 = placements[index].affine_inverse()*entry.point
+                sills[String(entry.id)] = local.z
+            finish["lenox_145_sills"] = sills
+            finish["connector_open"] = false
         if StationKit.WestFourth.supports(id):
             finish["west_fourth_mezzanine"] = true
         if StationKit.East53.supports(id):
@@ -2164,6 +2196,10 @@ static func _transfer_key_pair(a: String, b: String) -> String:
 
 static func _world_transfer_recipe(a: String, b: String, recipe: Dictionary) -> Dictionary:
     var profile := recipe.duplicate()
+    if _transfer_key_pair(a,b) == Passage.MYRTLE_PAIR:
+        profile["source"] = Passage.MYRTLE_SOURCE
+        profile["title"] = "Myrtle–Wyckoff Avs · L / M"
+        profile["myrtle_wyckoff_mezzanine"] = true
     if _transfer_key_pair(a,b) == "630|F11":
         profile["source"] = StationKit.East53.SOURCE
         profile["title"] = "51 St / Lexington Av–53 St"
@@ -2215,6 +2251,15 @@ func _plan_world_transfers(roster: Array[int]) -> void:
             var path: PackedVector3Array
             if transfer_layouts.get(Vector2i(index,target)) == "shared_platform":
                 path = PackedVector3Array([_landing(origin),_landing(destination)])
+            elif recipe.get("myrtle_wyckoff_mezzanine",false):
+                var lower_first := a_id == "L17"
+                path = planner.plan_myrtle_mezzanines(_landing(origin) if lower_first else _landing(destination),
+                    _landing(destination) if lower_first else _landing(origin),ao if lower_first else bo,
+                    bo if lower_first else ao,keepouts,rail_blocked)
+                if not lower_first: path.reverse()
+                if path.is_empty():
+                    path = planner.plan_network(_landing(origin),_landing(destination),ao,bo,
+                        keepouts,recipe,a_id,b_id,rail_blocked)
             elif recipe.get("jamaica_mezzanine",false):
                 path = planner.plan_jamaica_mezzanine(origin.global_transform,origin.to_global(origin.archer_transfer_landing()),
                     destination.to_global(destination.archer_transfer_landing()),rail_blocked)
@@ -2323,6 +2368,14 @@ func _finish(station: Dictionary) -> Dictionary:
         if id=="705":
             result["flushing_flyover"] = Flushing.FLYOVER
             result["flushing_flyover_x"] = flushing.station_middle(id)
+    if citywide_mode and queens_boulevard.has_station(id):
+        var outer := queens_boulevard.station_width(id,"local")
+        var inner := queens_boulevard.station_width(id,"express")
+        result["form"] = "dual" if id==QueensBoulevard.ISLAND_STOP else "side"
+        result["style"] = "ind"
+        result["queens_widths"] = Vector2(inner,outer)
+        result["tracks"] = 4
+        if id!=QueensBoulevard.ISLAND_STOP: result["platform_shift"] = outer-StationKit.TRACK_X
     return result
 
 func _attach_station_evidence(model: Node3D, station: Dictionary) -> void:
@@ -2502,11 +2555,17 @@ func _build_transfer_controls() -> void:
     transfer_hud.anchor_bottom = 1.0
     transfer_hud.offset_top = -52.0
     transfer_hud.offset_bottom = -18.0
+    transfer_hud.add_theme_font_override("font",Glass.body())
+    transfer_hud.add_theme_font_size_override("font_size",16)
+    transfer_hud.add_theme_color_override("font_color",Glass.TEXT)
+    transfer_hud.add_theme_color_override("font_outline_color",Color("#102035"))
+    transfer_hud.add_theme_constant_override("outline_size",4)
     transfer_hud.add_theme_color_override("font_shadow_color",Color("#111820"))
     transfer_hud.add_theme_constant_override("shadow_offset_x",1)
     transfer_hud.add_theme_constant_override("shadow_offset_y",2)
     controls.add_child(transfer_hud)
     layer.add_child(transfer_menu)
+    transfer_menu.theme = Glass.shared()
     transfer_menu.id_pressed.connect(func(id: int):
         if id >= 0 and id < transfer_targets.size():
             _portal_choice_station = -1
@@ -2515,6 +2574,7 @@ func _build_transfer_controls() -> void:
             _choose_street_path(_street_choices[id-10000]))
     transfer_menu.popup_hide.connect(_after_transfer_popup)
     layer.add_child(exit_menu)
+    exit_menu.theme = Glass.shared()
     exit_menu.id_pressed.connect(func(id: int):
         if id >= 0 and id < exit_options.size() and start_exit(exit_options[id]):
             Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)

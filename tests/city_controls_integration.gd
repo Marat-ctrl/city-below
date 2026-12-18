@@ -60,5 +60,10 @@ func run() -> void:
     expect(help.opened and manhattan.controls_context() == "manhattan_walk","Tab opens Manhattan walking keys")
     manhattan.borough_map.set_open(true)
     expect(not help.opened,"opening the map dismisses the contextual help")
+    expect(not manhattan.selector.visible and not manhattan.transfer_hud.visible,
+        "glass map does not show the station picker or walking hint underneath")
+    manhattan.borough_map.set_open(false)
+    expect(manhattan.selector.visible and manhattan.transfer_hud.visible,
+        "station picker and walking hint return together after closing the map")
     print("Both scene controls: %d checks, %d failures." % [checks,failures])
     quit(failures)

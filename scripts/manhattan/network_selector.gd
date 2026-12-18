@@ -1,17 +1,17 @@
 extends CanvasLayer
 
-const INK := Color("#12181f")
-const PANEL := Color("#171f28")
-const CONTROL := Color("#202a35")
-const BORDER := Color("#344452")
-const TEXT := Color("#eef4fa")
-const MUTED := Color("#a9b9c9")
-const ACCENT := Color("#299886")
+const Glass := preload("res://scripts/ui/city_glass_theme.gd")
+const INK := Glass.PANEL
+const PANEL := Glass.MAP_PANEL
+const BORDER := Glass.EDGE
+const TEXT := Glass.TEXT
+const MUTED := Glass.MUTED
+const ACCENT := Glass.ACCENT
 const LINE_CATALOG := "res://data/manhattan_line_descriptions.json"
 const JUNCTION_CATALOG := "res://data/nyc_public_junctions.json"
-const REFERENCE_INK := Color("#15171a")
-const REFERENCE_EDGE := Color("#3e4247")
-const REFERENCE_MUTED := Color("#bfc4ca")
+const REFERENCE_INK := Glass.NESTED
+const REFERENCE_EDGE := Glass.LINE
+const REFERENCE_MUTED := Glass.MUTED
 const SERVICE_TYPES := {
 	"local": "Локальная", "express": "Экспресс", "local_express": "Локальная и экспресс",
 	"mixed": "Локальная и экспресс", "shuttle": "Шаттл", "railway": "Железная дорога",
@@ -117,6 +117,7 @@ func set_current_station(index: int) -> void:
 func _ready() -> void:
 	layer = 13
 	var overlay := Control.new()
+	overlay.theme = Glass.shared()
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -136,7 +137,7 @@ func _ready() -> void:
 	_place_dock(dock)
 
 	var header := PanelContainer.new()
-	header.add_theme_stylebox_override("panel", _surface(INK, BORDER, 8))
+	header.add_theme_stylebox_override("panel", Glass.card())
 	dock.add_child(header)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
@@ -159,7 +160,7 @@ func _ready() -> void:
 	head.add_child(_toggle)
 
 	_menu = PanelContainer.new()
-	_menu.add_theme_stylebox_override("panel", _surface(PANEL, BORDER, 8))
+	_menu.add_theme_stylebox_override("panel", Glass.card(false))
 	_menu.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	dock.add_child(_menu)
 	var content := VBoxContainer.new()
@@ -199,7 +200,7 @@ func _ready() -> void:
 	_search.clear_button_enabled = true
 	_search.custom_minimum_size.y = 34.0
 	_search.add_theme_font_size_override("font_size", 15)
-	var input_style := _surface(Color("#0e151d"), BORDER, 4)
+	var input_style := Glass.pane(Color("#142a3dea"),BORDER,8)
 	input_style.content_margin_left = 9.0
 	input_style.content_margin_right = 5.0
 	_search.add_theme_stylebox_override("normal", input_style)
@@ -225,8 +226,8 @@ func _ready() -> void:
 	_list.add_theme_color_override("font_selected_color", Color.WHITE)
 	_list.add_theme_constant_override("v_separation", 8)
 	_list.add_theme_stylebox_override("panel", _surface(INK, BORDER, 4))
-	_list.add_theme_stylebox_override("selected", _surface(Color("#274941"), ACCENT, 4))
-	_list.add_theme_stylebox_override("selected_focus", _surface(Color("#274941"), ACCENT, 4))
+	_list.add_theme_stylebox_override("selected", Glass.button("pressed"))
+	_list.add_theme_stylebox_override("selected_focus", Glass.button("pressed"))
 	_list.allow_rmb_select = true
 	_list.item_clicked.connect(_select_result)
 	_list.item_activated.connect(_activate_result)
@@ -271,7 +272,7 @@ func _reference_tab(title: String, node_name: String) -> Button:
 	tab.name = node_name
 	tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tab.toggle_mode = true
-	tab.add_theme_stylebox_override("pressed", _surface(Color("#303439"), Color("#8a929b"), 4))
+	tab.add_theme_stylebox_override("pressed", Glass.button("pressed"))
 	return tab
 
 func _set_line_page(show_line: bool) -> void:
@@ -739,18 +740,9 @@ func _button(words: String) -> Button:
 	return button
 
 func _style_button(button: Button) -> void:
-	button.add_theme_font_size_override("font_size", 13)
-	for state in ["font_color", "font_hover_color", "font_pressed_color"]:
-		button.add_theme_color_override(state, TEXT)
-	var normal := _surface(CONTROL, BORDER, 4)
-	var hover := _surface(Color("#30414b"), Color("#607284"), 4)
-	for style in [normal, hover]:
-		style.content_margin_left = 8.0
-		style.content_margin_right = 8.0
-	button.add_theme_stylebox_override("normal", normal)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", hover)
-
+	button.add_theme_font_size_override("font_size", 14)
+	for state in ["normal","hover","pressed","disabled","focus"]:
+		button.add_theme_stylebox_override(state,Glass.button(state))
 func _margin(content: Control, amount: int) -> MarginContainer:
 	var margin := MarginContainer.new()
 	for edge in ["left", "top", "right", "bottom"]:
@@ -759,9 +751,4 @@ func _margin(content: Control, amount: int) -> MarginContainer:
 	return margin
 
 func _surface(fill: Color, outline: Color, radius: int) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = fill
-	style.border_color = outline
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(radius)
-	return style
+	return Glass.pane(fill,outline,radius)

@@ -2,6 +2,7 @@ extends Node3D
 ## Public station templates. Real names/services, illustrative architecture.
 
 const BrightonLocal := preload("res://scripts/manhattan/brighton_local_headhouse.gd")
+const Lenox145 := preload("res://scripts/manhattan/lenox_145_public_access.gd")
 const Newkirk := preload("res://scripts/manhattan/newkirk_headhouse.gd")
 const ChambersMezzanine := preload("res://scripts/manhattan/chambers_mezzanine.gd")
 const LineOneArt := preload("res://scripts/manhattan/line_one_station_art.gd")
@@ -147,6 +148,7 @@ var _setting := "subway"
 var _form := "side"
 var _newkirk_headhouse := false
 var _brighton_public_z := INF
+var _lenox_145_sills := {}
 var _open_four_tracks := false
 var _subway_four_tracks := false
 var _raised_passage := false
@@ -155,6 +157,7 @@ var _pelham_tracks := false
 var _willets_center := NAN
 var _flushing_flyover := 0.0
 var _flushing_flyover_x := 0.0
+var _queens_widths := Vector2.ZERO
 var _platform_shift := 0.0
 var _edge_x := EDGE_X
 var _wall_x := WALL_X
@@ -215,9 +218,11 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     _form = str(profile.get("form", "side"))
     _newkirk_headhouse = bool(profile.get("newkirk_headhouse",false))
     _brighton_public_z = float(profile.get("brighton_local_street",INF))
+    _lenox_145_sills = profile.get("lenox_145_sills",{})
     var culver := bool(profile.get("culver_tracks",false))
     _open_four_tracks = bool(profile.get("brighton_tracks",false)) or (culver and _style=="elevated")
-    _subway_four_tracks = bool(profile.get("fourth_tracks",false)) or (culver and _style!="elevated")
+    _queens_widths = profile.get("queens_widths",Vector2.ZERO)
+    _subway_four_tracks = bool(profile.get("fourth_tracks",false)) or (culver and _style!="elevated") or _queens_widths.x>0.0
     _carroll_tracks = culver and id=="F21"
     _pelham_tracks = bool(profile.get("pelham_tracks",profile.get("reversible_center",false)))
     _willets_center = float(profile.get("willets_center",NAN))
@@ -229,6 +234,16 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     _landing_x = LANDING_X if _subway_four_tracks or culver else LANDING_X+_platform_shift
     _track_offset = float(profile.get("through_offset",1.905))
     _bypass_offset = float(profile.get("bypass_offset",0.0))
+    if _queens_widths.x>0.0:
+        if _form=="dual":
+            _track_offset = _queens_widths.x
+            _edge_x = _queens_widths.x+1.43
+            _wall_x = _queens_widths.y-1.43
+            _platform_shift = (_wall_x+_edge_x)*.5-5.28
+        else:
+            _track_offset = _queens_widths.y
+            _bypass_offset = _queens_widths.x
+            _landing_x = LANDING_X+_platform_shift
     if _pelham_tracks and _form=="dual":
         _edge_x = 1.43
         _wall_x = _track_offset-1.43
@@ -288,7 +303,7 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     if is_finite(_willets_center): _willets_island()
     if _flushing_flyover>0.0: _flushing_upper_tracks()
     if _crosswalk: _platform_subway()
-    if _form=="side" and _bypass_offset>0.0: _bypass_partition()
+    if _form=="side" and _bypass_offset>0.0 and _queens_widths.x==0.0: _bypass_partition()
     if _raised_passage: _mezzanine_over_tracks()
     if _west_fourth_lower:
         WestFourth.build_lower(self,PLATFORM_Y)
@@ -669,29 +684,30 @@ func _archer_mezzanine() -> void:
 
 func _mezzanine_over_tracks() -> void:
     const HIGH := 4.77
-    const EAST := 9.91
-    var exit_stair_end := 13.69 if _carroll_tracks else 13.42
+    var east := _queens_widths.y+1.72 if _queens_widths.x>0.0 else 9.91
+    var exit_stair_end := east+3.51 if _queens_widths.x>0.0 else (13.69 if _carroll_tracks else 13.42)
+    var landing_x := exit_stair_end+.96 if _queens_widths.x>0.0 else LANDING_X
     var berth := (_edge_x+_wall_x)*.5
     var z := passage_z(_stop_id)
     var hall_width := 2.0*HALL_HALF
     var finish_y := PLATFORM_Y+LANDING_RISE
-    _landing = Vector3(LANDING_X,finish_y,z)
+    _landing = Vector3(landing_x,finish_y,z)
     set_meta("public_mezzanine_height_m",HIGH)
     var west := -berth-WELL_HALF-.14
-    _box("floor",Vector3((west+EAST)*.5,HIGH-.106,z),Vector3(EAST-west+.025,.212,hall_width),_stone,true)
-    _box("floor",Vector3((exit_stair_end+LANDING_X)*.5,finish_y-.106,z),
-        Vector3(LANDING_X-exit_stair_end+.023,.212,hall_width),_stone,true)
+    _box("floor",Vector3((west+east)*.5,HIGH-.106,z),Vector3(east-west+.025,.212,hall_width),_stone,true)
+    _box("floor",Vector3((exit_stair_end+landing_x)*.5,finish_y-.106,z),
+        Vector3(landing_x-exit_stair_end+.023,.212,hall_width),_stone,true)
     for side: float in [-1.0,1.0]:
         var x := side*berth
         _mezzanine_stair(Vector3(x,PLATFORM_Y,z+HALL_HALF+RUN),Vector3(x,HIGH,z+HALL_HALF),2.0*WELL_HALF)
-    _mezzanine_stair(Vector3(exit_stair_end,finish_y,z),Vector3(EAST,HIGH,z),hall_width)
+    _mezzanine_stair(Vector3(exit_stair_end,finish_y,z),Vector3(east,HIGH,z),hall_width)
     var top := HIGH+2.52
-    _box("structure",Vector3((west+LANDING_X)*.5,top+.11,z),
-        Vector3(LANDING_X-west+.12,.22,hall_width+.18),_stone)
-    _box("tile",Vector3((west+LANDING_X)*.5,(HIGH+top)*.5,z-HALL_HALF-.06),
-        Vector3(LANDING_X-west,top-HIGH,.12),_finish,true)
+    _box("structure",Vector3((west+landing_x)*.5,top+.11,z),
+        Vector3(landing_x-west+.12,.22,hall_width+.18),_stone)
+    _box("tile",Vector3((west+landing_x)*.5,(HIGH+top)*.5,z-HALL_HALF-.06),
+        Vector3(landing_x-west,top-HIGH,.12),_finish,true)
     var gaps := PackedVector2Array([Vector2(west,-berth-WELL_HALF),Vector2(-berth+WELL_HALF,berth-WELL_HALF),
-        Vector2(berth+WELL_HALF,EAST)])
+        Vector2(berth+WELL_HALF,east)])
     for span in gaps:
         _box("metal",Vector3((span.x+span.y)*.5,HIGH+.51,z+HALL_HALF+.05),
             Vector3(span.y-span.x,1.02,.1),_girder,true)
@@ -699,7 +715,7 @@ func _mezzanine_over_tracks() -> void:
         _box("diffuser",Vector3(x,top-.037,z),Vector3(.93,.048,.22),Color("#fff1d2"))
         _fixture_points.append(Vector3(x,top-.20,z))
     _box("tile",Vector3(west-.06,HIGH+1.15,z),Vector3(.12,2.30,hall_width),_finish,true)
-    _sign(Vector3(EAST-.3,HIGH+1.95,z),-1,"Exit / Transfer",[],false)
+    _sign(Vector3(east-.3,HIGH+1.95,z),-1,"Exit / Transfer",[],false)
 
 
 func _mezzanine_stair(low: Vector3, high: Vector3, width: float) -> void:
@@ -978,7 +994,7 @@ func _platform(side: int) -> void:
         Vector3(.564, .017, _length - .018), Color("#d5af38"))
     _box("structure", Vector3(inside + side * .054, PLATFORM_Y + .011, 0),
         Vector3(.080, .012, _length - .018), Color("#efd051"))
-    if (_open_four_tracks or _pelham_tracks) and _form=="dual":
+    if (_open_four_tracks or _pelham_tracks or _queens_widths.x>0.0) and _form=="dual":
         _box("tactile",Vector3(outer-side*.287,PLATFORM_Y+.006,0),
             Vector3(.564,.017,_length-.018),Color("#d5af38"))
     var lamp_x := outer - side * .86
@@ -1007,6 +1023,7 @@ func _platform(side: int) -> void:
                 continue
             if _newkirk_headhouse and _newkirk_stair_span(z,.45): continue
             if absf(z-_brighton_public_z)<BrightonLocal.CLEARANCE: continue
+            if _lenox_aperture(side,z,.34): continue
             if _style == "elevated" and absf(z) > 29.7:
                 continue
             var cy := (lamp_y + PLATFORM_Y) * .5
@@ -1109,11 +1126,12 @@ func _pelham_station_wall() -> void:
 
 func _outer_tracks(count: int) -> void:
     _landing = Vector3((EDGE_X+WALL_X)*.5,PLATFORM_Y,passage_z(_stop_id))
+    var width := _wall_x if _queens_widths.x>0.0 else WALL_X
     var reserve := clampi(count-2,1,2)
     for i in reserve:
         var side := 1 if i == 0 else -1
-        var center := (WALL_X+1.42)*side
-        var outer := (WALL_X+2.91)*side
+        var center := (width+1.42)*side
+        var outer := (width+2.91)*side
         _box("structure",Vector3(center,-.33,0),Vector3(2.61,.146,_length),Color("#57534e"),true)
         if not _subway_four_tracks:
             for lip: int in [-1,1]:
@@ -1129,14 +1147,15 @@ func _outer_tracks(count: int) -> void:
             ChelseaArt.fourteenth_wall(self,side,outer,_length)
         elif _stop_id == MidtownArt.TIMES:
             MidtownArt.times_track_wall(self,side,outer,_length)
-        _box("structure",Vector3(side*(WALL_X-.24),PLATFORM_Y+.007,0),Vector3(.48,.014,_length-.03),Color("#cba841"))
+        if _queens_widths.x==0.0:
+            _box("structure",Vector3(side*(width-.24),PLATFORM_Y+.007,0),Vector3(.48,.014,_length-.03),Color("#cba841"))
         var arched := _style in ["modern", "vault"]
-        _box("structure", Vector3(side * (WALL_X + 1.45), 4.09, 0),
+        _box("structure", Vector3(side * (width + 1.45), 4.09, 0),
             Vector3(3.10, .23, _length), _concrete_finish())
         if arched:
             # Downstand at the joint between the curved hall and the outer-track slab.
             var high := 4.78 if _style == "modern" else 4.38
-            _box("structure", Vector3(side * (WALL_X + .047), (high + 4.075) * .5, 0),
+            _box("structure", Vector3(side * (width + .047), (high + 4.075) * .5, 0),
                 Vector3(.228, high - 4.075, _length), _concrete_finish())
     if reserve == 1: _liner(-1)
 
@@ -1160,11 +1179,11 @@ func _track_tray(count: int) -> void:
     if _pelham_tracks:
         portals.insert(1,Vector2(0.0,RUNNING_HALF_WIDTH))
     elif _form == "dual":
-        var outer := WALL_X + 1.42
+        var outer := _queens_widths.y if _queens_widths.x>0.0 else WALL_X+1.42
         portals.append(Vector2(outer, OUTER_HALF_WIDTH))
         if clampi(count - 2, 1, 2) == 2:
             portals.push_front(Vector2(-outer, OUTER_HALF_WIDTH))
-    elif _subway_four_tracks:
+    elif _subway_four_tracks and _bypass_offset<=0.0:
         portals.insert(1,Vector2(-TRACK_X,RUNNING_HALF_WIDTH))
         portals.insert(2,Vector2(TRACK_X,RUNNING_HALF_WIDTH))
 
@@ -1275,9 +1294,26 @@ func _wall_segment(side: int, a: float, b: float, y: float, span: float) -> void
                         Vector3(.018, .025, .107 if dy == 0.0 else .056), Color("#d5c18a"))
 
 
+func _lenox_aperture(side: int,z: float,margin: float) -> bool:
+    if _lenox_145_sills.size()!=Lenox145.STAIRS.size(): return false
+    var width := Lenox145.WEST_ARCH_WIDTH if side<0 else Lenox145.EAST_ARCH_WIDTH
+    return Lenox145.portal_centres(side,_lenox_145_sills).any(func(at: float) -> bool:
+        return absf(at-z)<width*.5+margin)
+
+
 func _liner(side: int) -> void:
     var top := 4.67 if _style == "modern" else 4.25 if _style == "vault" else 4.12
     var depth := _length * .5
+    if _lenox_145_sills.size()==Lenox145.STAIRS.size():
+        var width := Lenox145.WEST_ARCH_WIDTH if side<0 else Lenox145.EAST_ARCH_WIDTH
+        var cursor := -depth
+        var head := PLATFORM_Y+2.133
+        for at: float in Lenox145.portal_centres(side,_lenox_145_sills):
+            _wall_segment(side,cursor,at-width*.5,top*.5,top)
+            _box("tile",Vector3(side*_wall_x,(head+top)*.5,at),Vector3(.203,top-head,width),_finish,true)
+            cursor = at+width*.5
+        _wall_segment(side,cursor,depth,top*.5,top)
+        return
     var street_gate := side < 0 and _stop_id == "138" and _connector_open \
         and _crosswalk and depth > CORTLANDT_WEST_Z+2.0
     if street_gate:
@@ -1325,7 +1361,7 @@ func _fixture_hanger(x: float, bottom: float, z: float) -> void:
 
 func _roof() -> void:
     var length := _length + 1.25
-    var span_width := _wall_x+2.98 if _pelham_tracks and _form=="dual" else _wall_x
+    var span_width := _wall_x+2.98 if (_pelham_tracks or _queens_widths.x>0.0) and _form=="dual" else _wall_x
     if _stop_id == LineOneArt.WTC:
         LineOneArt.wtc_roof(self,length,WALL_X,EDGE_X)
         return

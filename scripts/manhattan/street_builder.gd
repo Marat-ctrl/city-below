@@ -6,6 +6,7 @@ const ContinuousEntrance := preload("res://scripts/manhattan/continuous_entrance
 const AuthoredStreetLink := preload("res://scripts/manhattan/authored_street_link.gd")
 const AuthoredLineOne := preload("res://scripts/manhattan/authored_line_one.gd")
 const BrightonLocal := preload("res://scripts/manhattan/brighton_local_headhouse.gd")
+const Lenox145 := preload("res://scripts/manhattan/lenox_145_public_access.gd")
 const Newkirk := preload("res://scripts/manhattan/newkirk_headhouse.gd")
 const StationKit := preload("res://scripts/manhattan/station_kit.gd")
 const East53StreetLiner := preload("res://scripts/manhattan/east_fifty_third_street_liner.gd")
@@ -118,6 +119,8 @@ static func build(city: Node, index: int, official_id: String = "", held_mouth: 
         return _newkirk_mouth(city,index,official_id,candidates,frame,old,held_mouth)
     if BrightonLocal.supports(id):
         return _brighton_local_mouth(city,index,id,official_id,candidates,frame,old,held_mouth)
+    if id==Lenox145.STOP:
+        return _lenox_mouth(city,index,official_id,candidates,frame,old,held_mouth)
     var local := landing(city,index)
     if not local.is_finite() or local.x < 12.0: return false
     var rails := RailIndex.new(city.track_mesh)
@@ -220,6 +223,41 @@ static func _brighton_local_mouth(city: Node,index: int,id: String,official_id: 
         var removed := old.get_parent() if old is BrightonLocal.Door else old
         removed.get_parent().remove_child(removed)
         removed.queue_free()
+    city._street_links[index] = link
+    return true
+
+
+static func _lenox_mouth(city: Node,index: int,requested: String,candidates: Array[Dictionary],
+        frame: Transform3D,old: Node3D,held: Node3D) -> bool:
+    var id := String(Lenox145.STAIRS.keys()[0]) if requested.is_empty() else requested
+    if not Lenox145.STAIRS.has(id): return false
+    var house := city.get_node_or_null("Lenox145PublicAccess") as Lenox145
+    if house==null:
+        var records := {}
+        for candidate: Dictionary in candidates:
+            var key := String(candidate.id)
+            if not Lenox145.STAIRS.has(key): continue
+            if candidate.entry_allowed!=Lenox145.STAIRS[key][2] or not candidate.exit_allowed: continue
+            var at: Vector3 = candidate.point
+            at.y = city.terrain.ground_at(at.x,at.z)
+            if not at.is_finite(): continue
+            var record := candidate.duplicate()
+            record.point = frame.affine_inverse()*at
+            records[key] = record
+        if records.size()!=Lenox145.STAIRS.size(): return false
+        house = Lenox145.new()
+        house.name = "Lenox145PublicAccess"
+        city.add_child(house)
+        house.build(frame,records,StationKit.PLATFORM_Y)
+    var link := house.door(id)
+    if _shares_mouth(city,link,old,held):
+        link.free()
+        if not city._street_links.values().any(func(other: Node3D) -> bool: return other.get_parent()==house):
+            house.free()
+        return false
+    if is_instance_valid(old):
+        old.get_parent().remove_child(old)
+        old.queue_free()
     city._street_links[index] = link
     return true
 

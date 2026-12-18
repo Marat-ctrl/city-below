@@ -2,10 +2,11 @@ extends CanvasLayer
 
 signal wait_requested
 
-const PANEL := Color("#12191f")
-const LINE := Color("#3d4952")
-const TEXT := Color("#f4f6f7")
-const MUTED := Color("#aebac3")
+const Glass := preload("res://scripts/ui/city_glass_theme.gd")
+
+const LINE := Glass.LINE
+const TEXT := Glass.TEXT
+const MUTED := Glass.MUTED
 const NEAR := Color("#a0e6c6")
 const NO_BOARDING := Color("#f0c687")
 const DEFAULT_ROUTE := Color("#626e77")
@@ -33,13 +34,7 @@ class Board extends Control:
     var ui_scale := 1.0
     var forward: Array[Arrival] = []
     var backward: Array[Arrival] = []
-    var _surface := StyleBoxFlat.new()
-
-    func _ready() -> void:
-        _surface.bg_color = PANEL
-        _surface.border_color = LINE
-        _surface.set_border_width_all(1)
-        _surface.set_corner_radius_all(4)
+    var _surface := Glass.card()
 
     func arrivals(direction: int) -> Array[Arrival]:
         return forward if direction > 0 else backward
@@ -54,15 +49,17 @@ class Board extends Control:
         queue_redraw()
 
     func _draw() -> void:
-        var font := ThemeDB.get_fallback_font()
+        var font := Glass.body()
+        var strong := Glass.title()
         var pad := 14.0 * ui_scale
         var mid := size.x * .5
         var text_y := 28.0 * ui_scale
         draw_style_box(_surface, Rect2(Vector2.ZERO, size))
+        Glass.sheen(self,size)
         var title := "Следующие поезда" if size.x >= 410.0 * ui_scale else "Поезда"
-        draw_string(font, Vector2(pad, text_y), title,
+        draw_string(strong, Vector2(pad, text_y), title,
             HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_px(20), TEXT)
-        var station_x := font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px(20)).x + pad * 2.0
+        var station_x := strong.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,font_px(20)).x + pad * 2.0
         _label(font, Vector2(station_x,text_y), station_name, size.x - station_x - pad,
             font_px(14), MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
         var header_rule := 42.0 * ui_scale
@@ -84,7 +81,7 @@ class Board extends Control:
         draw_polyline(PackedVector2Array([chevron + Vector2(2.5 * s,3.8 * ui_scale),
             chevron - Vector2(1.5 * s,0),
             chevron + Vector2(2.5 * s,-3.8 * ui_scale)]),MUTED,1.4 * ui_scale,true)
-        _label(font, start + Vector2(17.0 * ui_scale,heading_y),
+        _label(Glass.title(), start + Vector2(17.0 * ui_scale,heading_y),
             "Направление %s" % ("1" if direction > 0 else "2"),
             width - 18.0 * ui_scale,font_px(13),MUTED)
         var top := 70.0
@@ -94,13 +91,14 @@ class Board extends Control:
             var row := rows[i]
             var baseline := start + Vector2(0,(top + 17.0) * ui_scale)
             var time_px := font_px(14)
-            var time_width := font.get_string_size(row.eta_text,HORIZONTAL_ALIGNMENT_LEFT,-1,time_px).x
+            var time_font := font if row.is_at_platform else Glass.digits()
+            var time_width := time_font.get_string_size(row.eta_text,HORIZONTAL_ALIGNMENT_LEFT,-1,time_px).x
             var badge_center := start + Vector2(12.0 * ui_scale,(top + 12.0) * ui_scale)
             _draw_badge(font,row,badge_center)
             var name_x := 34.0 * ui_scale
             var name_width := width - name_x - time_width - 8.0 * ui_scale
             _label(font,baseline + Vector2(name_x,0),row.destination,name_width,font_px(14),TEXT)
-            _label(font,baseline + Vector2(width - time_width,0),row.eta_text,time_width + 1.0,
+            _label(time_font,baseline + Vector2(width - time_width,0),row.eta_text,time_width + 1.0,
                 time_px,NEAR if row.is_at_platform else TEXT)
             if not row.status.is_empty():
                 _label(font,baseline + Vector2(name_x,13.0 * ui_scale),row.status,
@@ -109,18 +107,26 @@ class Board extends Control:
 
     func _draw_badge(font: Font, row: Arrival, center: Vector2) -> void:
         var radius := 11.6 * ui_scale
+        var fill := row.route_color
+        var ink := Glass.darkest_safe_trim(fill)
+        var luminance := fill.srgb_to_linear().get_luminance()
+        if ink == Color.WHITE and luminance > .183:
+            fill = fill.darkened(.13)
+        var edge := Color(Color.WHITE,.28)
         if row.express:
             var point := radius + 1.5 * ui_scale
-            draw_colored_polygon(PackedVector2Array([center + Vector2(0,-point),center + Vector2(point,0),
-                center + Vector2(0,point),center + Vector2(-point,0)]),row.route_color)
+            var shape := PackedVector2Array([center+Vector2(0,-point),center+Vector2(point,0),
+                center+Vector2(0,point),center+Vector2(-point,0)])
+            draw_colored_polygon(shape,fill)
+            shape.append(shape[0])
+            draw_polyline(shape,edge,1.0,true)
         else:
-            draw_circle(center,radius,row.route_color,true,-1.0,true)
+            draw_circle(center,radius,fill,true,-1.0,true)
+            draw_circle(center,radius-.6,edge,false,1.0,true)
         var font_size := font_px(12)
-        var ink := Color("#172027") if row.route_color.get_luminance() > .40 else Color.WHITE
         var baseline := center.y + (font.get_ascent(font_size) - font.get_descent(font_size)) * .5
         draw_string(font,Vector2(center.x-radius,baseline), row.route,
             HORIZONTAL_ALIGNMENT_CENTER,2.0 * radius,font_size,ink)
-
     func _line(left: float, right: float, y: float) -> void:
         draw_line(Vector2(left,y),Vector2(right,y),LINE)
 
@@ -173,12 +179,8 @@ func _ready() -> void:
     _wait_button.tooltip_text = "Оставить до ближайшей посадки не больше 30 секунд"
     _wait_button.focus_mode = Control.FOCUS_NONE
     _wait_button.mouse_filter = Control.MOUSE_FILTER_STOP
-    _wait_button.add_theme_stylebox_override("normal", _wait_style(Color("#252f37"), Color("#52636d")))
-    _wait_button.add_theme_stylebox_override("hover", _wait_style(Color("#34454e"), Color("#9bb3bd")))
-    _wait_button.add_theme_stylebox_override("pressed", _wait_style(Color("#3a5c62"), Color("#a0d4c8")))
-    _wait_button.add_theme_stylebox_override("disabled", _wait_style(PANEL, LINE))
-    _wait_button.add_theme_color_override("font_color", TEXT)
-    _wait_button.add_theme_color_override("font_disabled_color", Color("#7d92a2"))
+    _wait_button.theme = Glass.shared()
+    _wait_button.add_theme_font_override("font",Glass.title())
     _wait_button.pressed.connect(func() -> void: wait_requested.emit())
     _board.add_child(_wait_button)
     set_wait_state(_wait_available, _wait_message)
@@ -203,14 +205,6 @@ func set_wait_state(available: bool, message: String = "") -> void:
     _wait_button.disabled = not available
     _board.wait_message = message
     _board.queue_redraw()
-
-func _wait_style(fill: Color, outline: Color) -> StyleBoxFlat:
-    var box := StyleBoxFlat.new()
-    box.bg_color = fill
-    box.border_color = outline
-    box.set_border_width_all(1)
-    box.set_corner_radius_all(3)
-    return box
 
 func _process(delta: float) -> void:
     if _suppressed.is_valid() and bool(_suppressed.call()):

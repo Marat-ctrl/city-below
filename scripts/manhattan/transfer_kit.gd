@@ -17,6 +17,9 @@ const APPROACH := 4.75
 const MAX_FLIGHT_GRADE := .44
 const WALL_TOE := .105
 const END_RECESS := .74
+const MYRTLE_PAIR := "L17|M08"
+const MYRTLE_RISE := 26.0*.3048
+const MYRTLE_SOURCE := "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=630"
 const PEEK_TAIL := 5.40
 const LEVELS := {
     # Western mezzanines and public escalators, MTA asset inventory.
@@ -60,6 +63,7 @@ uniform vec2 module;
 uniform float emission_strength = 0.05;
 uniform bool wall_finish = false;
 uniform bool tiled_bands = false;
+uniform bool myrtle_tile = false;
 uniform vec4 band_color : source_color;
 uniform vec4 teal : source_color;
 uniform vec4 ochre : source_color;
@@ -103,6 +107,10 @@ void fragment() {
     if (wall_finish) {
         float height = UV2.x;
         glaze = mix(glaze, band_color.rgb, stripe(height, 2.125, 2.271));
+        if (myrtle_tile) {
+            glaze = mix(glaze, band_color.rgb, stripe(height, 0.18, 0.283));
+            glaze = mix(glaze, band_color.rgb, stripe(height, 1.18, 1.283));
+        }
         if (tiled_bands) {
             glaze = mix(glaze, teal.rgb, stripe(height, 1.957, 2.043));
             glaze = mix(glaze, ochre.rgb, stripe(height, 1.789, 1.875));
@@ -140,6 +148,8 @@ var _fixture_index := 0
 var _deck_origin := Vector3.ZERO
 var _deck_heading := Vector3.FORWARD
 var _wall_travel := Vector2.ZERO
+var _myrtle_tile := false
+var _myrtle_glazing := false
 var _portal_origin := Vector3.ZERO
 var _portal_out := Vector3.ZERO
 
@@ -175,7 +185,14 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
     set_meta("continuous_world",continuous)
     var spans := PackedFloat32Array()
     var jamaica_mezzanine := continuous and bool(recipe.get("jamaica_mezzanine",false))
-    if jamaica_mezzanine:
+    var myrtle_mezzanines := continuous and _has_myrtle_flight(route,recipe)
+    _myrtle_tile = myrtle_mezzanines
+    if myrtle_mezzanines:
+        set_meta("level_order","documented_order")
+        set_meta("level_variant","myrtle_wyckoff_mezzanine")
+        set_meta("level_source",MYRTLE_SOURCE)
+        set_meta("approximate_geometry",true)
+    elif jamaica_mezzanine:
         set_meta("level_order","documented_order")
         set_meta("level_variant","jamaica_mezzanine")
         set_meta("level_source",recipe.get("source",""))
@@ -213,7 +230,20 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
         if i + 1 < route.size() - 1:
             exit -= direction * HALF_WIDTH
         if spans.is_empty() or spans[i] <= 0.0:
-            _leg(entry, exit, i == 0, i == route.size() - 2,"escalator" if jamaica_mezzanine else "stairs")
+            var measured_flight := myrtle_mezzanines and absf(absf(exit.y-entry.y)-MYRTLE_RISE)<.012
+            var upper_level := maxf(first_anchor.y,last_anchor.y)
+            _myrtle_glazing = myrtle_mezzanines and absf(entry.y-upper_level)<.012 and absf(exit.y-upper_level)<.012
+            _leg(entry, exit, i == 0, i == route.size() - 2,
+                "escalator" if jamaica_mezzanine or measured_flight else "stairs")
+            _myrtle_glazing = false
+            if measured_flight:
+                var lower := exit.y<entry.y
+                var ahead := "Lower mezzanine" if lower else "Upper mezzanine"
+                var behind := "Upper mezzanine" if lower else "Lower mezzanine"
+                var ahead_route := _route_codes("L" if lower else "M")
+                var behind_route := _route_codes("M" if lower else "L")
+                _wayfinding(entry,exit,ahead,behind,ahead_route,behind_route)
+                _wayfinding(exit,entry,behind,ahead,behind_route,ahead_route)
         else:
             _profile_leg(entry,exit,travelled,spans[i])
             travelled += spans[i]
@@ -253,7 +283,7 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
     if continuous:
         _seal_floor_joint(first,route[1])
         _seal_floor_joint(last,route[-2])
-    set_meta("route_note","Documented levels / schematic layout" if not _profile.is_empty() else display_kind)
+    set_meta("route_note","Documented levels / schematic layout" if myrtle_mezzanines or not _profile.is_empty() else display_kind)
     _finish_meshes()
 
 
@@ -342,6 +372,75 @@ func plan_jamaica_mezzanine(frame: Transform3D, upper: Vector3, lower: Vector3,
         for cut in range(1,samples+1):
             if rail_blocked.call(from.lerp(to,float(cut)/samples)): return PackedVector3Array()
     return route
+
+
+# ES332 and ES333 connect the mezzanines, not the two platform floors.
+func plan_myrtle_mezzanines(lower: Vector3, upper: Vector3, lower_out: Vector3, upper_out: Vector3,
+        keepouts: Array[Dictionary], rail_blocked: Callable) -> PackedVector3Array:
+    var mezz_low := upper.y-MYRTLE_RISE
+    if mezz_low<lower.y+.65: return PackedVector3Array()
+    var boxes: Array[Dictionary] = []
+    for item in keepouts:
+        var frame: Transform3D = item.frame
+        var volume := item.duplicate()
+        volume["inverse"] = frame.affine_inverse()
+        boxes.append(volume)
+    var shortest := INF
+    var best := PackedVector3Array()
+    for entry_lead: float in [5.4,8.0,12.0,19.0]:
+        var start := lower+lower_out*entry_lead
+        for exit_lead: float in [5.4,8.0,12.0,19.0]:
+            var finish := upper+upper_out*exit_lead
+            var forward := _flat_heading(start,finish)
+            var across := Vector3.UP.cross(forward)
+            var span := Vector2(finish.x-start.x,finish.z-start.z).length()
+            var low_flight := (mezz_low-lower.y)/.385+2.0*HALF_WIDTH
+            var main_flight := MYRTLE_RISE/.398+2.0*HALF_WIDTH
+            for offset: float in [0.0,5.0,-5.0,10.0,-10.0,17.0,-17.0]:
+                for walk_up: float in [0.0,4.0,8.0]:
+                    var low_a := start+forward*walk_up
+                    var low_b := low_a+forward*low_flight+across*offset
+                    low_b.y = mezz_low
+                    var main_a := low_b+forward*6.2
+                    var main_b := main_a+forward*main_flight
+                    main_b.y = upper.y
+                    if walk_up+low_flight+6.2+main_flight+4.0>span: continue
+                    var route := PackedVector3Array([lower,start])
+                    if walk_up>0.0: route.append(low_a)
+                    route.append_array([low_b,main_a,main_b,finish,upper])
+                    if _usable_route_length(route)<0.0: continue
+                    var length := 0.0
+                    for i in range(1,route.size()): length += route[i-1].distance_to(route[i])
+                    if length>=shortest or not _screen_myrtle(route,boxes,rail_blocked): continue
+                    best = route
+                    shortest = length
+    return best
+
+
+func _screen_myrtle(route: PackedVector3Array, keepouts: Array[Dictionary], rail_blocked: Callable) -> bool:
+    for i in range(1,route.size()):
+        var a := route[i-1]
+        var b := route[i]
+        var walk := _flat_heading(a,b)
+        if _hits_building(a,keepouts) or _hits_building(b,keepouts): return false
+        if rail_blocked.is_valid() and (rail_blocked.call(a) or rail_blocked.call(b)): return false
+        if i>1: a += walk*HALF_WIDTH
+        if i+1<route.size(): b -= walk*HALF_WIDTH
+        var run := Vector2(a.x-b.x,a.z-b.z).length()
+        if absf(a.y-b.y)>MAX_FLIGHT_GRADE*run: return false
+        var steps := maxi(1,ceili(a.distance_to(b)/.75))
+        for probe in range(steps+1):
+            var point := a.lerp(b,float(probe)/steps)
+            if _hits_building(point,keepouts) or (rail_blocked.is_valid() and rail_blocked.call(point)):
+                return false
+    return true
+
+
+func _has_myrtle_flight(route: PackedVector3Array, recipe: Dictionary) -> bool:
+    if not recipe.get("myrtle_wyckoff_mezzanine",false): return false
+    for i in range(1,route.size()):
+        if absf(absf(route[i].y-route[i-1].y)-MYRTLE_RISE)<.012: return true
+    return false
 
 
 # The paid network includes crossing platforms and parallel, stacked halls.
@@ -773,14 +872,21 @@ func _step_surfaces(a: Vector3, b: Vector3, flight: String) -> void:
         var finish := a+forward*(i+1)*tread
         start.y = lerpf(a.y,b.y,(i+.5)/steps)
         finish.y = start.y
-        var lip := start if b.y>a.y else finish
-        _quad("escalator" if metal else "step",[start-half,start+half,finish+half,finish-half],
-            uv,Vector3.UP,false)
+        var rising := b.y>a.y
+        var lip := start if rising else finish
         var mark := minf(.039,tread*.24)
-        var middle := lip+forward*(mark if b.y>a.y else -mark)
-        var edge := Vector3.UP*.004
-        _quad("step_edge" if metal or i==0 or i==steps-1 else "trim",
-            [lip-half+edge,lip+half+edge,middle+half+edge,middle-half+edge],uv,Vector3.UP,false)
+        var middle := lip+forward*(mark if rising else -mark)
+        var tread_key := "escalator" if metal else "step"
+        var paint_key := "step_edge" if metal or i==0 or i==steps-1 else "trim"
+        if _myrtle_tile:
+            var bare_from := middle if rising else start
+            var bare_to := finish if rising else middle
+            _quad(tread_key,[bare_from-half,bare_from+half,bare_to+half,bare_to-half],uv,Vector3.UP,false)
+            _quad(paint_key,[lip-half,lip+half,middle+half,middle-half],uv,Vector3.UP,false)
+        else:
+            _quad(tread_key,[start-half,start+half,finish+half,finish-half],uv,Vector3.UP,false)
+            var edge := Vector3.UP*.004
+            _quad(paint_key,[lip-half+edge,lip+half+edge,middle+half+edge,middle-half+edge],uv,Vector3.UP,false)
         var top := finish
         top.y = lerpf(a.y,b.y,minf(1.0,(i+1.5)/steps))
         var normal := -forward if b.y>a.y else forward
@@ -905,7 +1011,10 @@ func _segment(a: Vector3, b: Vector3, flight: String = "") -> void:
 
 
 func _wall_run(a: Vector3, b: Vector3, normal: Vector3, side: int, is_stepped := false) -> void:
-    _wall(a,b,normal,_wall_travel[side],is_stepped)
+    if _myrtle_glazing and side==1 and a.distance_to(b)>5.6:
+        _myrtle_windows(a,b,normal,_wall_travel[side])
+    else:
+        _wall(a,b,normal,_wall_travel[side],is_stepped)
     _wall_travel[side] += Vector2(b.x-a.x,b.z-a.z).length()
 
 
@@ -921,6 +1030,45 @@ func _wall(a: Vector3, b: Vector3, normal: Vector3, travel: float, is_stepped :=
     _faces.append_array(PackedVector3Array([a,b,b+roof,a,b+roof,a+roof]))
     var base := normal*.012+Vector3.UP*(.023 if is_stepped else .063)
     _beam("trim",a+base,b+base,.034,.222 if is_stepped else .116)
+
+
+func _myrtle_windows(a: Vector3, b: Vector3, normal: Vector3, travel: float) -> void:
+    var direction := _flat_heading(a,b)
+    var length := a.distance_to(b)
+    var count := clampi(floori((length-1.42)/2.12),2,8)
+    var module := (length-1.42)/count
+    var first := .71
+    const SILL := 1.31
+    const HEADER := 2.37
+    for i in count:
+        var begin := first+module*i
+        var left := a+direction*begin
+        var right := left+direction*(module-.23)
+        if i==0: _wall(a,left,normal,travel)
+        if i<count-1: _wall(right,right+direction*.23,normal,travel+begin+module-.23)
+        _myrtle_wall_panel(left,right,normal,travel+begin,-WALL_TOE,SILL)
+        _myrtle_wall_panel(left,right,normal,travel+begin,HEADER,HEIGHT)
+        var width := left.distance_to(right)
+        var center := (left+right)*.5
+        _box("myrtle_window",center-normal*.018+Vector3.UP*(SILL+HEADER)*.5,
+            Vector3(width,HEADER-SILL,.016),normal)
+        for h: float in [SILL,(SILL+HEADER)*.5,HEADER]:
+            _box("steel",center+normal*.026+Vector3.UP*h,Vector3(width+.06,.051,.082),normal)
+        for side: float in [-.5,0,.5]:
+            _box("steel",center+direction*width*side+normal*.024+Vector3.UP*(SILL+HEADER)*.5,
+                Vector3(.054,HEADER-SILL,.082),normal)
+        var lintel := center+Vector3.UP*(HEIGHT-.047)
+        _box("soffit",lintel+normal*HALF_WIDTH,Vector3(.229,.094,HALF_WIDTH*2+.041),direction)
+    var end := a+direction*(first+module*count-.23)
+    _wall(end,b,normal,travel+first+module*count-.23)
+    _faces.append_array(PackedVector3Array([a,b,b+Vector3.UP*HEIGHT,a,b+Vector3.UP*HEIGHT,a+Vector3.UP*HEIGHT]))
+
+
+func _myrtle_wall_panel(a: Vector3, b: Vector3, normal: Vector3, travel: float, bottom: float, top: float) -> void:
+    var end := travel+a.distance_to(b)
+    var uv := [Vector2(travel,a.y+bottom),Vector2(end,b.y+bottom),Vector2(end,b.y+top),Vector2(travel,a.y+top)]
+    _polygon("tile",[a+Vector3.UP*bottom,b+Vector3.UP*bottom,b+Vector3.UP*top,a+Vector3.UP*top],
+        uv,normal,false,[bottom,bottom,top,top])
 
 
 func _recess(anchor: Vector3, toward: Vector3) -> void:
@@ -1248,10 +1396,13 @@ func _material(key: String) -> Material:
     material.shader = _tiles
     var is_route := key.begins_with("route:")
     var color: Color = Color(key.trim_prefix("route:")) if is_route else FINISH.get(key,Color("#a76b3d"))
+    if key == "myrtle_window": color = Color("#98acb5")
     if key == "tile":
         material.set_shader_parameter("wall_finish",true)
+        material.set_shader_parameter("myrtle_tile",_myrtle_tile)
+        if _myrtle_tile: color = Color("#ddd4c4")
         material.set_shader_parameter("tiled_bands",_tile_bands)
-        material.set_shader_parameter("band_color",Color("#4c4256"))
+        material.set_shader_parameter("band_color",Color("#29343d") if _myrtle_tile else Color("#4c4256"))
         material.set_shader_parameter("teal",Color("#567570"))
         material.set_shader_parameter("ochre",Color("#9b7b54"))
         material.set_shader_parameter("blue",Color("#5c6c84"))
@@ -1263,5 +1414,5 @@ func _material(key: String) -> Material:
         material.set_shader_parameter("portal_size",Vector2(HALF_WIDTH,HEIGHT))
     var module := Vector2(.42, .42) if key == "floor" else Vector2(.244, .244) if key == "tile" else Vector2.ZERO
     material.set_shader_parameter("module", module)
-    material.set_shader_parameter("emission_strength",1.12 if key == "lamp" or is_route else .044)
+    material.set_shader_parameter("emission_strength",1.12 if key == "lamp" or is_route else .35 if key == "myrtle_window" else .044)
     return material

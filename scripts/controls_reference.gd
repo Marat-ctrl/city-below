@@ -1,10 +1,9 @@
 extends CanvasLayer
 
-const PANEL := Color("#12191f")
-const BORDER := Color("#3d4952")
-const TEXT := Color("#f4f6f7")
-const MUTED := Color("#aebac3")
-const KEY_BG := Color("#202b33")
+const Glass := preload("res://scripts/ui/city_glass_theme.gd")
+const BORDER := Glass.LINE
+const TEXT := Glass.TEXT
+const MUTED := Glass.MUTED
 const HEADER := 62.0
 const SIDE := 14.0
 const ROW := 26.0
@@ -122,16 +121,17 @@ class ReferenceCard extends Control:
         queue_redraw()
 
     func _draw() -> void:
-        var font := ThemeDB.get_fallback_font()
-        draw_style_box(Ink.panel(),Rect2(Vector2.ZERO,size))
-        draw_string(font,Vector2(SIDE,28),"Управление",HORIZONTAL_ALIGNMENT_LEFT,-1.0,19,TEXT)
+        var font := Glass.body()
+        draw_style_box(Glass.card(),Rect2(Vector2.ZERO,size))
+        Glass.sheen(self,size)
+        draw_string(Glass.title(),Vector2(SIDE,28),"Управление",HORIZONTAL_ALIGNMENT_LEFT,-1.0,19,TEXT)
         Ink.key(self,font,"Tab",Rect2(size.x - SIDE - 42.0,12.0,42.0,22.0))
-        draw_string(font,Vector2(SIDE,48),PAGE_TITLES[context],HORIZONTAL_ALIGNMENT_LEFT,-1.0,13,MUTED)
+        draw_string(font,Vector2(SIDE,48),PAGE_TITLES[context],HORIZONTAL_ALIGNMENT_LEFT,-1.0,14,MUTED)
         draw_line(Vector2(SIDE,55),Vector2(size.x-SIDE,55),BORDER)
         var rows: Array = PAGES[context]
         var per_column := ceili(float(rows.size()) / columns)
         var column_width := (size.x - SIDE * 2.0) / columns
-        var px := 13 if row_height >= 22.0 else 11
+        var px := 14 if row_height >= 22.0 else 12
         for i in rows.size():
             var column := floori(float(i) / per_column)
             var slot := i % per_column
@@ -145,35 +145,19 @@ class ReferenceCard extends Control:
 
 class ReferenceHint extends Control:
     func _draw() -> void:
-        var font := ThemeDB.get_fallback_font()
-        draw_style_box(Ink.panel(),Rect2(Vector2.ZERO,size))
+        var font := Glass.body()
+        draw_style_box(Glass.card(),Rect2(Vector2.ZERO,size))
+        Glass.sheen(self,size)
         Ink.key(self,font,"Tab",Rect2(5,4,34,20))
-        draw_string(font,Vector2(45,19),"Управление",HORIZONTAL_ALIGNMENT_LEFT,-1.0,12,TEXT)
+        draw_string(Glass.title(),Vector2(45,20),"Управление",HORIZONTAL_ALIGNMENT_LEFT,-1.0,13,TEXT)
 
 class Ink:
-    static var _cap: StyleBoxFlat
-    static var _card: StyleBoxFlat
-
-    static func panel() -> StyleBoxFlat:
-        if _card == null:
-            _card = _surface(PANEL,4)
-        return _card
-
     static func key(canvas: Control, font: Font, label: String, cap: Rect2) -> void:
-        if _cap == null:
-            _cap = _surface(KEY_BG,3)
-        canvas.draw_style_box(_cap,cap)
+        canvas.draw_style_box(Glass.keycap(),cap)
         var px := 12 if cap.size.y >= 18.0 else 10
         var y := cap.position.y + (cap.size.y + font.get_ascent(px) - font.get_descent(px)) * .5
         canvas.draw_string(font,Vector2(cap.position.x,y),label,HORIZONTAL_ALIGNMENT_CENTER,cap.size.x,px,TEXT)
 
-    static func _surface(color: Color, radius: int) -> StyleBoxFlat:
-        var box := StyleBoxFlat.new()
-        box.bg_color = color
-        box.border_color = BORDER
-        box.set_border_width_all(1)
-        box.set_corner_radius_all(radius)
-        return box
 
 var opened := false
 var _context: Callable
@@ -196,7 +180,7 @@ func _ready() -> void:
     _hint = ReferenceHint.new()
     _hint.name = "ControlHint"
     _hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    _hint.size = Vector2(131, 28)
+    _hint.size = Vector2(142, 30)
     add_child(_hint)
     get_viewport().size_changed.connect(_place)
     _place()

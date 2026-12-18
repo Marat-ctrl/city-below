@@ -1,6 +1,7 @@
 extends RefCounted
 
 const ARCHIVE := "res://data/mta_pelham_running_tracks.json"
+const OUTER_APPROACH := "res://data/mta_pelham_outer_approach.json"
 const EXPRESS_STOPS := ["619","613","608"]
 const STOPS := ["619","618","617","616","615","614","613","612","611","610","609","608"]
 const SOUTH_SEAM := [40.812079,-73.928587]
@@ -56,16 +57,35 @@ func configure(lines: Array, stops: Array, project: Callable, rough_level: Calla
         _grade_marks.append(Vector2(chainage+PLATFORM_STRAIGHT,level))
     _south = locations["619"]
     _north = locations["608"]
+    var approach := _outer_approach()
     for line: Dictionary in lines:
         if line.id not in ["6","6X"]: continue
         for i in line.paths.size():
             var path: Array = line.paths[i]
+            if not approach.is_empty(): path = _attach_outer_approach(path,approach)
             var a := path.find(SOUTH_SEAM)
             var b := path.find(NORTH_SEAM)
             if a<0 or b<0 or a==b: continue
             var middle := replacement.duplicate()
             if a>b: middle.reverse()
             line.paths[i] = path.slice(0,mini(a,b)+1)+middle+path.slice(maxi(a,b))
+
+
+static func _outer_approach() -> Array:
+    var source: Variant = JSON.parse_string(FileAccess.get_file_as_string(OUTER_APPROACH))
+    if not source is Dictionary or not source.get("path") is Array or source.path.size()<3:
+        return []
+    return source.path
+
+
+static func _attach_outer_approach(path: Array, approach: Array) -> Array:
+    var south := path.find(approach[0])
+    var north := path.find(approach[-1])
+    if south<0 or north<0 or south==north: return path
+    var middle := approach.slice(1,-1)
+    if south>north: middle.reverse()
+    return path.slice(0,mini(south,north)+1)+middle+path.slice(maxi(south,north))
+
 
 static func _horizontal(point: Vector3) -> Vector3:
     return Vector3(point.x,0.0,point.z)
