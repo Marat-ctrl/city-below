@@ -12,15 +12,16 @@ Open `project.godot` in **Godot 4.7.2**, wait for the assets to import, and pres
 
 - **Line 1:** The R62A already leaves South Ferry when the player spawns. It stops, opens its doors, waits and reverses automatically between South Ferry and Rector St. Press **T** to take that same train’s controls. Press **F2** to visit any of the line’s 38 stops on foot. Through service beyond the demo is not drivable.
 - **Manhattan:** Press **F3** from the Line 1 demo to open the Manhattan map. The preview has 153 station records across 121 station complexes, with explorable platforms, schematic transfers and public exits. Walk on terrain made from NYC elevation and street data, without modeled buildings.
-- **Citywide 3D preview:** Press **F4**. Visit 475 subway station records and 21 stops on the separate Staten Island Railway. All 28 subway designations and the SIR use simulated service, with departure boards for the available directions. Walk up to an open door and press **E** to ride. Use **WASD** inside the car and press **E** at an open door to get off. Nearby trains show the original R62A body, interior, glass and sliding doors; distant trains use lighter models. Platforms, grades, tracks and passages remain schematic outside the detailed demo.
+- **Citywide 3D preview:** Press **F4**. Visit 475 subway station records and 21 stops on the separate Staten Island Railway. All 28 subway designations and the SIR use simulated service, with departure boards for the available directions. Walk straight through an open door of a stopped train. Walk out through an open door at the platform when the train stops. Nearby trains show the original R62A body, interior, glass and sliding doors; distant trains use lighter models. Platforms, grades, tracks and passages remain schematic outside the detailed demo.
 - **Map:** Press **M** for the full map. The bottom-left minimap follows you. The **Вся сеть** toggle in the Manhattan preview shows a citywide 2D overview; the F4 map also includes Staten Island Railway. **Tab** opens a context-specific controls card, and **F2 → Линии** opens the line reader. Click an entrance marker or an item in the entrances list to travel there. Colored diamonds are simulated trains, not live MTA positions.
 
 | Mode | Controls |
 | --- | --- |
 | On foot | Click to capture the mouse; **WASD** to move, **Space** to jump, **Esc** to release. **E** interacts where prompted. |
 | Waiting on a platform | **J**, or release the cursor with **Esc** and click **Ждать поезд** on the arrivals board. This advances the simulation to 30 seconds before a train you can board from this platform. If the train is already there or closer than 30 seconds, time stays put. |
+| Game audio | Open the map with **M** and use the volume slider in the lower-right corner. **Shift+M** toggles mute. The level is saved. |
 | Line 1 cab | **T** takes the controls, **W/S** applies power or brakes, **E** operates doors at platforms, **V** switches view, **C** changes car, and **R** changes ends at the terminus. **F** lets you leave the cab when stopped. **Shift+M** toggles Line 1 sound. |
-| Manhattan | **F2** searches stations; **Home** opens the full Manhattan overview on the map. **E** uses transfers, **X** lists public exits, and **T** starts a surface walk where indicated. **E/X** returns from the surface. |
+| Manhattan | **F2** searches stations; **Home** opens the full Manhattan overview on the map. walk through a signed Transfer entrance to switch platforms, **X** lists public exits, and **T** starts a surface walk where indicated. **E/X** returns from the surface. |
 
 ## Sources and limits
 

@@ -120,7 +120,13 @@
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "617",
       "name": "Atlantic Av-Barclays Ctr",
-      "title": "Atlantic Av–Barclays Ctr · 2/3/4/5 ↔ B/Q"
+      "title": "Atlantic Av–Barclays Ctr · 2/3/4/5 ↔ B/Q",
+      "detail_ru": "Из вестибюля Brighton пройти в центральный пассажирский коридор, из которого есть подъёмы к платформам 2/3/4/5. Игровая трасса условная.",
+      "public_layout_source": {
+        "label": "NYS ESD: действующие пассажирские уровни Atlantic Av, стр. 82",
+        "url": "https://esd.ny.gov/sites/default/files/media/document/2014-AY-4D-Operational-Transportation.pdf#page=82"
+      },
+      "public_layout_model": "one_shared_passenger_concourse"
     },
     {
       "from": "235",
@@ -141,7 +147,13 @@
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "617",
       "name": "Atlantic Av-Barclays Ctr",
-      "title": "Atlantic Av–Barclays Ctr · 2/3/4/5 ↔ D/N/R"
+      "title": "Atlantic Av–Barclays Ctr · 2/3/4/5 ↔ D/N/R",
+      "detail_ru": "Из вестибюля Fourth Avenue пройти в центральный пассажирский коридор и подняться к платформам 2/3/4/5. Игровая трасса условная.",
+      "public_layout_source": {
+        "label": "NYS ESD: действующие пассажирские уровни Atlantic Av, стр. 82",
+        "url": "https://esd.ny.gov/sites/default/files/media/document/2014-AY-4D-Operational-Transportation.pdf#page=82"
+      },
+      "public_layout_model": "one_shared_passenger_concourse"
     },
     {
       "from": "239",
@@ -479,7 +491,13 @@
       "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
       "complex": "617",
       "name": "Atlantic Av-Barclays Ctr",
-      "title": "Atlantic Av–Barclays Ctr · B/Q ↔ D/N/R"
+      "title": "Atlantic Av–Barclays Ctr · B/Q ↔ D/N/R",
+      "detail_ru": "Один центральный пассажирский коридор соединяет вестибюли Brighton и Fourth Avenue. Игровая трасса условная.",
+      "public_layout_source": {
+        "label": "NYS ESD: действующие пассажирские уровни Atlantic Av, стр. 82",
+        "url": "https://esd.ny.gov/sites/default/files/media/document/2014-AY-4D-Operational-Transportation.pdf#page=82"
+      },
+      "public_layout_model": "one_shared_passenger_concourse"
     },
     {
       "from": "F09",

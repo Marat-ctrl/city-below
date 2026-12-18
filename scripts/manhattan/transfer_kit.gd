@@ -208,8 +208,12 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
         last_name = "Exit" if name.is_empty() else "Exit   " + name
     _wayfinding(first,route[1],last_name,first_name,to_routes,from_routes)
     _wayfinding(last,route[-2],first_name,last_name,from_routes,to_routes)
+    var walk_through := bool(recipe.get("walk_through",false)) and not is_public_exit
     _portal_frame(first,route[1])
-    _recess(first,route[1])
+    if walk_through:
+        _through_approach(first,route[1])
+    else:
+        _recess(first,route[1])
     if is_public_exit:
         # Keep the street approach open even though the rest of the staged shell is isolated.
         _portal_origin = last + _world_origin
@@ -217,7 +221,10 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
     else:
         _portal_out = Vector3.ZERO
         _portal_frame(last,route[-2])
-        _recess(last,route[-2])
+        if walk_through:
+            _through_approach(last,route[-2])
+        else:
+            _recess(last,route[-2])
     set_meta("route_note","Documented levels / schematic layout" if not _profile.is_empty() else display_kind)
     _finish_meshes()
 
@@ -506,7 +513,23 @@ func _recess(anchor: Vector3, toward: Vector3) -> void:
     _wall(outer-side,outer+side,direction,0.0)
 
 
-func _corner(prev: Vector3, center: Vector3, next: Vector3) -> void:
+func _through_approach(anchor: Vector3, interior: Vector3) -> void:
+    var out := _flat_heading(interior,anchor)
+    if out.is_zero_approx(): return
+    var across := Vector3.UP.cross(out)
+    var bend := anchor+out*3.78
+    var turn_from := bend-out*HALF_WIDTH
+    var turn_to := bend+across*HALF_WIDTH
+    var far := bend+across*2.85
+    _segment(anchor,turn_from)
+    _flight_lamps(anchor,turn_from)
+    _corner(anchor,bend,far,false)
+    _segment(turn_to,far)
+    _flight_lamps(turn_to,far)
+    _recess(far,turn_to)
+
+
+func _corner(prev: Vector3, center: Vector3, next: Vector3, add_waypoint := true) -> void:
     var incoming := _flat_heading(prev, center)
     var onward := _flat_heading(center, next)
     var right_in := Vector3.UP.cross(incoming)
@@ -542,7 +565,8 @@ func _corner(prev: Vector3, center: Vector3, next: Vector3) -> void:
             continue
         _pad_triangle(center,a,b)
     _lamp(center,incoming,1.36)
-    _points.append(center + _world_origin)
+    if add_waypoint:
+        _points.append(center + _world_origin)
 
 
 func _pad_triangle(center: Vector3, a: Vector3, b: Vector3) -> void:
@@ -628,15 +652,38 @@ func _wayfinding(from: Vector3, toward: Vector3, onward: String, reverse: String
     if forward.is_zero_approx(): return
     var run := Vector2(toward.x-from.x,toward.z-from.z).length()
     var sign_at := minf(2.84,run*.72)
-    var center := from.lerp(toward,sign_at/run) + Vector3.UP*2.324
+    var floor := _floor_below_sign(from.lerp(toward,sign_at/run))
+    var center := floor + Vector3.UP*2.324
     var side := Vector3.UP.cross(forward)
     _box("wayfinding",center,Vector3(GUIDE_WIDTH,GUIDE_HEIGHT,.070),forward)
     _box("portal_edge",center+Vector3.UP*(GUIDE_HEIGHT*.5-.011),
         Vector3(GUIDE_WIDTH,.021,.075),forward)
-    for x in [-.99,.99]:
-        _box("portal",center+side*x+Vector3.UP*.311,Vector3(.036,.202,.038),forward)
+    var bracket_base := center.y+GUIDE_HEIGHT*.5-.014
+    var bracket_top := floor.y+HEIGHT+.020
+    for x: float in [-.99,.99]:
+        var hanger := center+side*x
+        hanger.y = (bracket_base+bracket_top)*.5
+        _box("portal",hanger,Vector3(.036,bracket_top-bracket_base,.038),forward)
     _guide_face(center-forward*.046,-forward,"↑   " + onward,onward_routes)
     _guide_face(center+forward*.046,forward,"↑   " + reverse,reverse_routes)
+
+
+func _floor_below_sign(at: Vector3) -> Vector3:
+    var floor := at
+    var best := INF
+    for i in range(1,_points.size()):
+        var a := _points[i-1]-_world_origin
+        var b := _points[i]-_world_origin
+        var run := Vector2(b.x-a.x,b.z-a.z)
+        if run.length_squared() < .00001: continue
+        var offset := Vector2(at.x-a.x,at.z-a.z)
+        var t := clampf(offset.dot(run)/run.length_squared(),0.0,1.0)
+        var sample := a.lerp(b,t)
+        var error := at.distance_squared_to(sample)
+        if error < best:
+            best = error
+            floor.y = sample.y
+    return floor
 
 
 func _guide_face(center: Vector3, normal: Vector3, name: String, routes: Array[String]) -> void:

@@ -5,6 +5,8 @@ const Passage := preload("res://scripts/manhattan/transfer_kit.gd")
 const PUBLIC_TYPES := ["stair", "stair/escalator", "escalator", "elevator", "station house", "easement - street"]
 const DECK_LENGTH := 4.1
 const DECK_WIDTH := 3.8
+const RAIL_HEIGHT := 1.12
+const END_RAIL_Z := DECK_LENGTH - .074
 const STREET_COLOR := Color("#89949a")
 const HANDRAIL := Color("#5c7075")
 const MARK := Color("#72dce3")
@@ -152,17 +154,10 @@ func _build_deck(street: Vector3, heading: Vector3, entry: Dictionary) -> void:
     for i in 4:
         _box(_deck, Vector3(0, .002, (i + 1) * .79),
             Vector3(DECK_WIDTH - .2, .007, .02), Color("#697981"), false)
-    for side: int in [-1, 1]:
-        var x := side * (DECK_WIDTH * .5 - .11)
-        _box(_deck, Vector3(x, .92, DECK_LENGTH * .5),
-            Vector3(.076, .075, DECK_LENGTH), HANDRAIL, true)
-        _box(_deck, Vector3(x, .23, DECK_LENGTH * .5),
-            Vector3(.077, .38, DECK_LENGTH), HANDRAIL, true)
-        for z in [0.12, DECK_LENGTH * .51, DECK_LENGTH - .12]:
-            _box(_deck, Vector3(x, .44, z), Vector3(.073, .88, .072), HANDRAIL, false)
-    _box(_deck, Vector3(0, .43, DECK_LENGTH - .06),
-        Vector3(DECK_WIDTH, .86, .09), HANDRAIL, true)
-    _box(_deck, Vector3(0, 1.43, DECK_LENGTH - .074),
+    _build_guardrails()
+    for x in [-1.12, 1.12]:
+        _box(_deck,Vector3(x,.69,END_RAIL_Z),Vector3(.080,1.42,.080),HANDRAIL,false)
+    _box(_deck, Vector3(0, 1.43, END_RAIL_Z),
         Vector3(2.84, .63, .075), Color("#213843"), false)
     var street_name := String(entry.get("name","")).strip_edges()
     _deck_sign("EXIT",Vector3(0,1.53,DECK_LENGTH-.118),.0042,2.62)
@@ -196,6 +191,30 @@ func _build_deck(street: Vector3, heading: Vector3, entry: Dictionary) -> void:
     ring.position.y = .07
     ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     marker.add_child(ring)
+
+func _build_guardrails() -> void:
+    var end := DECK_WIDTH * .5 - .11
+    for side: int in [-1,1]:
+        var x := side * end
+        var mid_z := DECK_LENGTH * .5
+        _box(_deck,Vector3(x,RAIL_HEIGHT-.044,mid_z),
+            Vector3(.076,.088,DECK_LENGTH),HANDRAIL,false)
+        _box(_deck,Vector3(x,.23,mid_z),
+            Vector3(.077,.38,DECK_LENGTH),HANDRAIL,false)
+        for z in [.10,DECK_LENGTH*.51,END_RAIL_Z]:
+            _box(_deck,Vector3(x,RAIL_HEIGHT*.5,z),
+                Vector3(.073,RAIL_HEIGHT,.072),HANDRAIL,false)
+        _collider(_deck,Vector3(x,RAIL_HEIGHT*.5,mid_z),
+            Vector3(.082,RAIL_HEIGHT,DECK_LENGTH))
+    var span := 2.0 * end + .073
+    _box(_deck,Vector3(0,.43,END_RAIL_Z),Vector3(span,.86,.09),HANDRAIL,false)
+    _box(_deck,Vector3(0,RAIL_HEIGHT-.044,END_RAIL_Z),
+        Vector3(span,.088,.09),HANDRAIL,false)
+    _box(_deck,Vector3(0,RAIL_HEIGHT*.5,END_RAIL_Z),
+        Vector3(.073,RAIL_HEIGHT,.072),HANDRAIL,false)
+    # The street beyond this rail is scenery; T opens the walkable street view.
+    _collider(_deck,Vector3(0,RAIL_HEIGHT*.5,END_RAIL_Z),
+        Vector3(span,RAIL_HEIGHT,.095))
 
 func _build_pavement() -> void:
     var pavement := Node3D.new()
@@ -266,16 +285,19 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color, solid: bool)
     visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     parent.add_child(visual)
     if solid:
-        var body := StaticBody3D.new()
-        body.collision_layer = 1
-        body.collision_mask = 0
-        body.position = at
-        parent.add_child(body)
-        var shape := BoxShape3D.new()
-        shape.size = size
-        var collider := CollisionShape3D.new()
-        collider.shape = shape
-        body.add_child(collider)
+        _collider(parent,at,size)
+
+func _collider(parent: Node3D, at: Vector3, size: Vector3) -> void:
+    var body := StaticBody3D.new()
+    body.collision_layer = 1
+    body.collision_mask = 0
+    body.position = at
+    parent.add_child(body)
+    var shape := BoxShape3D.new()
+    shape.size = size
+    var collision := CollisionShape3D.new()
+    collision.shape = shape
+    body.add_child(collision)
 
 func _material(color: Color, emissive := false) -> StandardMaterial3D:
     var material := StandardMaterial3D.new()

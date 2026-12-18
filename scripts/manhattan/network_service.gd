@@ -14,6 +14,8 @@ const STATION_DWELL := 19.0
 const END_DWELL := 24.0
 const DEPARTURE_DWELL := 7.0
 const TURN_TIME := 11.0
+const TERMINAL_CLOSED_HOLD := 3.0
+const DEPARTURE_PRIORITY := 12.0
 const OFFSTAGE := 28.0
 const HALF_BODY_CENTRES := .5 * CAR_PITCH * (CAR_COUNT - 1)
 const HALF_CONSIST := .5 * CAR_PITCH * CAR_COUNT
@@ -147,7 +149,7 @@ func ride_state(train_id: String, car_index: int = 0) -> Dictionary:
     return {"id":train_id,"route":run.corridor.route,"pose":pose,"has_pose":not head.is_empty(),
         "direction":direction,"heading":heading,"station_id":station,"last_station_id":previous,
         "next_station_id":following,"phase":phase_tag,"physical":physical,
-        "visible":physical and not turnback,"dwell":dwell,"turnaround":turnback,
+        "visible":physical and bool(head.get("rail_visible",false)),"dwell":dwell,"turnaround":turnback,
         "boards":physical and dwell and not exit_only,"exit_only":exit_only,
         "departs_in":run.start_times[segment+1]-phase if dwell else 0.0,
         "speed":float(head.get("speed",0.0)),"call_kind":call_kind}
@@ -203,7 +205,7 @@ func map_snapshot(include_cars := true) -> Array[Dictionary]:
 
 
 func sample_near(world_position: Vector3, radius: float = 420.0, height_range: float = 4.8,
-        routes: Array = []) -> Array[Dictionary]:
+        routes: Array = [], prefer_trains: Array = []) -> Array[Dictionary]:
     _refresh_heads()
     var neighbors: Array[Dictionary] = []
     var radius_squared := radius * radius
@@ -214,11 +216,18 @@ func sample_near(world_position: Vector3, radius: float = 420.0, height_range: f
         var pose: Transform3D = head.pose
         var delta := pose.origin-world_position
         if absf(delta.y)>height_range or delta.length_squared()>radius_squared: continue
-        if head.turnaround or not _has_rail(head): continue
+        if not head.rail_visible or not _has_rail(head): continue
         neighbors.append(head)
+    var preferred := {}
+    for train_id in prefer_trains:
+        preferred[String(train_id)] = true
     neighbors.sort_custom(func (a: Dictionary,b: Dictionary) -> bool:
-        if a.dwell != b.dwell: return a.dwell
-        return String(a.run.id) < String(b.run.id))
+        # Keep a visible consist when two schedules briefly use the same rendered track.
+        var a_id := String(a.run.id)
+        var b_id := String(b.run.id)
+        if preferred.has(a_id) != preferred.has(b_id): return preferred.has(a_id)
+        if a.station_priority != b.station_priority: return a.station_priority
+        return a_id < b_id)
     var rows: Array[Dictionary] = []
     for head: Dictionary in neighbors:
         if not _overlaps_visible_consist(head,rows):
@@ -535,8 +544,8 @@ func _add_direction(legs: Array[Dictionary], calls: Array[Dictionary],
     if not String(arrival.station_id).is_empty():
         var role := "terminal_arrival" if arrival.is_service_end else "crop_arrival"
         _add_hold(legs,to,String(arrival.station_id),journey,END_DWELL,role)
-    # No track switches are modeled. At a playable end the map keeps the consist at the
-    # same location during the logical lane change, while the 3D renderer omits it.
+    # No track switches are modeled. The map follows the logical turnback; the 3D
+    # train is shown only while parked on an existing arrival or departure track.
     var playable: bool = arrival.has_turnback
     legs.append({"kind":Leg.TURNBACK if playable else Leg.OFFSTAGE,
         "distance":float(arrival.center),"direction":direction,"station_id":String(arrival.station_id),
@@ -584,17 +593,24 @@ func _refresh_heads() -> void:
         var velocity := 0.0
         var is_turnback: bool = leg.kind == Leg.TURNBACK
         var is_dwell: bool = leg.kind == Leg.DWELL
+        var rail_visible := true
+        var station_priority := is_dwell
         if leg.kind == Leg.RUNNING:
+            station_priority = segment > 0 and elapsed < DEPARTURE_PRIORITY and run.legs[segment-1].kind == Leg.DWELL
             var motion := _running_motion(leg,elapsed)
             distance += direction*motion.x
             velocity = motion.y
         elif is_turnback:
-            var progress := elapsed/float(leg.duration)
-            side *= 1.0-2.0*smoothstep(0.,1.,progress)
-            if progress >= .5: direction *= -1
+            var duration := float(leg.duration)
+            var departure_hold := duration-TERMINAL_CLOSED_HOLD
+            rail_visible = elapsed <= TERMINAL_CLOSED_HOLD or elapsed >= departure_hold
+            station_priority = rail_visible
+            side *= 1.0-2.0*smoothstep(TERMINAL_CLOSED_HOLD,departure_hold,elapsed)
+            if elapsed >= .5*duration: direction *= -1
             distance += direction*HALF_BODY_CENTRES
         var head := {"run":run,"distance":distance,"speed":velocity,"station_id":String(leg.station_id),
             "segment":segment,"direction":direction,"track_side":side,"turnaround":is_turnback,"dwell":is_dwell,
+            "rail_visible":rail_visible,"station_priority":station_priority,
             "call_kind":String(leg.get("call_kind","")),
             "departs_in":float(leg.duration)-elapsed if is_dwell else 0.0,
             "pose":_pose(run.corridor,distance,direction,side)}

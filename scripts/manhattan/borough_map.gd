@@ -14,6 +14,9 @@ const OUTER_SOURCE := "res://data/outer_shuttles.json"
 const SHORE := Color("#5b7779")
 const LAND := Color("#26383b")
 const PARK := Color("#31483d")
+const VolumePanel := preload("res://scripts/line_1/volume.gd")
+
+var audio_control := VolumePanel.new()
 const WATER := Color("#10232e")
 
 class MapText:
@@ -1099,6 +1102,7 @@ func _ready() -> void:
 	bottom.add_child(_label("● Вы", 12, PLAYER))
 	_footer_help = _label("Колесо: масштаб · Перетащи карту", 12, MUTED)
 	bottom.add_child(_footer_help)
+	bottom.add_child(audio_control)
 	_station_info("")
 	_load_network()
 	_load_evidence()

@@ -3,6 +3,8 @@ extends Node3D
 
 const TRACK_X := 1.905
 const PLATFORM_Y := 1.0922
+const TRACK_SLAB_TOP := -.48
+const TRACK_SLAB_THICKNESS := .28
 const EDGE_X := TRACK_X + 1.43
 const WALL_X := 6.63
 const PASSAGE_Z := -18.0
@@ -11,6 +13,8 @@ const LANDING_X := 14.38
 const LANDING_RISE := 1.17
 const FIXTURE_LIGHT_COUNT := 8
 const FIXTURE_CULL_DISTANCE := 22.0
+const SHADOW_REACH := 11.0
+const SHADOW_SWITCH_MARGIN := 5.3
 const DETAIL_CELL := 32.0
 const DETAIL_CULL_DISTANCE := 59.0
 const BOARD_CULL_DISTANCE := 94.0
@@ -125,6 +129,7 @@ var _landing := Vector3(LANDING_X, PLATFORM_Y + LANDING_RISE, PASSAGE_Z)
 var _fixture_points: Array[Vector3] = []
 var _fixture_lights: Array[OmniLight3D] = []
 var _shadow_light: SpotLight3D
+var _shadow_anchor := Vector3.INF
 var _lighting_active := true
 var _last_light_view := Vector3.INF
 var _last_light_forward := Vector3.ZERO
@@ -146,6 +151,7 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     _fixture_points.clear()
     _fixture_lights.clear()
     _shadow_light = null
+    _shadow_anchor = Vector3.INF
     _last_light_view = Vector3.INF
     _label_count = 0
     _name = str(station.get("name", station.get("stop_name", "Station")))
@@ -216,6 +222,7 @@ func set_lighting_active(active: bool) -> void:
     if _lighting_active == active:
         return
     _lighting_active = active
+    _shadow_anchor = Vector3.INF
     _last_light_view = Vector3.INF
     set_process(active)
     if not active:
@@ -247,29 +254,36 @@ func update_lighting(viewer_world: Vector3) -> void:
         lamp.visible = i < nearby.size()
         if lamp.visible:
             lamp.position = nearby[i]
-            lamp.light_energy = lamp.get_meta("fixture_power") * (.33 if i == shadow_source else 1.0)
+            var fill := .56 if _style == "elevated" else .42
+            lamp.light_energy = lamp.get_meta("fixture_power") * (fill if i == shadow_source else 1.0)
 
 
 func _update_shadow_pool(viewer: Vector3, forward: Vector3, nearby: Array[Vector3]) -> int:
-    if nearby.is_empty():
-        _shadow_light.hide()
-        return -1
-    var focus := viewer + Vector3(forward.x, 0, forward.z) * 4.8
-    var chosen := 0
+    var focus := viewer + Vector3(forward.x, 0, forward.z)*3.35
     var best := INF
-    for i in mini(nearby.size(), FIXTURE_LIGHT_COUNT):
-        var distance := nearby[i].distance_squared_to(focus)
+    var chosen := -1
+    var retained := -1
+    for i in mini(nearby.size(),FIXTURE_LIGHT_COUNT):
+        var point := nearby[i]
+        if point.distance_squared_to(viewer) >= SHADOW_REACH*SHADOW_REACH:
+            continue
+        var distance := point.distance_squared_to(focus)
         if distance < best:
             best = distance
             chosen = i
-    var source := nearby[chosen]
-    _shadow_light.visible = source.distance_squared_to(viewer) < 121.0
-    if not _shadow_light.visible:
+        if _shadow_anchor.is_finite() and point.is_equal_approx(_shadow_anchor):
+            retained = i
+    if chosen < 0:
+        _shadow_light.hide()
+        _shadow_anchor = Vector3.INF
         return -1
-    var side := signf(source.x)
-    var lateral := 0.0 if _form == "island" else .58
-    _shadow_light.position = source + Vector3(side * lateral, -.10, -.61)
-    _shadow_light.basis = Basis.looking_at(Vector3(side * -.31, -1, 0), Vector3.BACK)
+    if retained >= 0 and nearby[retained].distance_squared_to(focus) <= best + SHADOW_SWITCH_MARGIN:
+        chosen = retained
+    _shadow_anchor = nearby[chosen]
+    _shadow_light.visible = true
+    var side := signf(_shadow_anchor.x)
+    _shadow_light.position = _shadow_anchor + Vector3(side*.112,-.083,0)
+    _shadow_light.basis = Basis.looking_at(Vector3(-side*.215,-1,0),Vector3.BACK)
     return chosen
 
 
@@ -301,26 +315,27 @@ func _make_lighting() -> void:
         lamp.hide()
         _kit.add_child(lamp)
         _fixture_lights.append(lamp)
-    if _style != "elevated":
-        # One narrow-angle depth pass, not a cubemap per ceiling fixture.
-        _shadow_light = SpotLight3D.new()
-        _shadow_light.spot_angle = 56.0
-        _shadow_light.spot_range = 5.8
-        _shadow_light.spot_attenuation = .74
-        _shadow_light.spot_angle_attenuation = .82
-        _shadow_light.light_color = fixture_tint
-        _shadow_light.light_energy = 1.62
-        _shadow_light.light_specular = .12
-        _shadow_light.shadow_enabled = true
-        _shadow_light.shadow_bias = .038
-        _shadow_light.shadow_normal_bias = .46
-        _shadow_light.shadow_opacity = .82
-        _shadow_light.distance_fade_enabled = true
-        _shadow_light.distance_fade_begin = 7.0
-        _shadow_light.distance_fade_length = 4.0
-        _shadow_light.distance_fade_shadow = 11.0
-        _shadow_light.hide()
-        _kit.add_child(_shadow_light)
+    # Reuse one narrow cone near the active camera; never enable a global sun shadow here.
+    var sheltered := _style == "elevated"
+    _shadow_light = SpotLight3D.new()
+    _shadow_light.name = "PlatformFixtureShadow"
+    _shadow_light.spot_angle = 57.0
+    _shadow_light.spot_range = 5.40 if sheltered else 5.80
+    _shadow_light.spot_attenuation = .74
+    _shadow_light.spot_angle_attenuation = .82
+    _shadow_light.light_color = fixture_tint
+    _shadow_light.light_energy = .58 if sheltered else 1.40
+    _shadow_light.light_specular = .11
+    _shadow_light.shadow_enabled = true
+    _shadow_light.shadow_bias = .030
+    _shadow_light.shadow_normal_bias = .38
+    _shadow_light.shadow_opacity = .58 if sheltered else .78
+    _shadow_light.distance_fade_enabled = true
+    _shadow_light.distance_fade_begin = 6.7
+    _shadow_light.distance_fade_length = 4.3
+    _shadow_light.distance_fade_shadow = SHADOW_REACH
+    _shadow_light.hide()
+    _kit.add_child(_shadow_light)
     set_process(_lighting_active)
 
 
@@ -531,12 +546,12 @@ func _outer_tracks(count: int) -> void:
         var side := 1 if i == 0 else -1
         var center := (WALL_X+1.42)*side
         var outer := (WALL_X+2.91)*side
-        _box("structure",Vector3(center,-.33,0),Vector3(2.61,.146,_length),Color("#57534e"))
+        _box("structure",Vector3(center,-.33,0),Vector3(2.61,.146,_length),Color("#57534e"),true)
         for lip: int in [-1,1]:
             _box("metal",Vector3(center+lip*.752425,-.086,0),Vector3(.06985,.172,_length),Color("#777973"))
         for j in range(-floori(_length/1.82),floori(_length/1.82)+1):
             _box("structure",Vector3(center,-.21,j*.91),Vector3(2.39,.06,.22),Color("#58514b"))
-        _box("tile",Vector3(outer,2.06,0),Vector3(.18,4.12,_length),_finish)
+        _box("tile",Vector3(outer,2.06,0),Vector3(.18,4.12,_length),_finish,true)
         _box("structure",Vector3(side*(WALL_X-.24),PLATFORM_Y+.007,0),Vector3(.48,.014,_length-.03),Color("#cba841"))
         var arched := _style in ["modern", "vault"]
         _box("structure", Vector3(side * (WALL_X + 1.45), 4.09, 0),
@@ -568,18 +583,18 @@ func _track_tray(count: int) -> void:
         if clampi(count - 2, 1, 2) == 2:
             portals.push_front(Vector2(-outer, OUTER_HALF_WIDTH))
 
-    _box("structure", Vector3(0, -.62, 0), Vector3(reach * 2.0, .28, _length + THROAT_LENGTH * 2.0), bed)
+    _track_floor(reach, _length + THROAT_LENGTH*2.0, bed)
     for side: int in [-1, 1]:
         var wall_x := WALL_X + (2.91 if _form == "dual" and (side > 0 or count >= 4) else 0.0)
         _box("structure", Vector3(side * wall_x, -.229, 0),
-            Vector3(.18, .552, _length + .205), bed)
+            Vector3(.18, .552, _length + .205), bed, true)
     for end: int in [-1, 1]:
         var z := end * (_length * .5 + THROAT_LENGTH * .5)
         _box("structure", Vector3(0, THROAT_HEIGHT + .139, z),
             Vector3(reach * 2.0, .278, THROAT_LENGTH + .235), liner)
         for side: int in [-1, 1]:
             _box("structure", Vector3(side * (reach - .067), 1.924, z),
-                Vector3(.212, 4.908, THROAT_LENGTH + .217), liner)
+                Vector3(.212, 4.908, THROAT_LENGTH + .217), liner, true)
 
         # Opaque returns narrow the open view to the train openings and join the two roof heights.
         var front := end * (_length * .5 + .18)
@@ -594,10 +609,16 @@ func _track_tray(count: int) -> void:
         _throat_return(left, reach, SILL, THROAT_HEIGHT + .011, front, liner)
 
 
+func _track_floor(half_width: float, length: float, tint: Color) -> void:
+    # Render the same slab the player lands on; railhead and platform datums stay untouched.
+    _box("structure",Vector3(0,TRACK_SLAB_TOP-TRACK_SLAB_THICKNESS*.5,0),
+        Vector3(half_width*2.0,TRACK_SLAB_THICKNESS,length),tint,true)
+
+
 func _throat_return(left: float, right: float, low: float, high: float, z: float, tint: Color) -> void:
     if right > left:
         _box("structure", Vector3((left + right) * .5, (low + high) * .5, z),
-            Vector3(right - left, high - low, .208), tint)
+            Vector3(right - left, high - low, .208), tint, true)
 
 
 func _concrete_finish() -> Color:
@@ -698,9 +719,11 @@ func _roof() -> void:
 
 
 func _elevated() -> void:
+    _track_floor(EDGE_X + .11,_length,Color("#4f5049"))
     var outer := WALL_X
     for side in [-1, 1]:
         var px := float(side) * (EDGE_X + outer) * .5
+        _end_guards(side)
         if _stop_id != "D43":
             _box("structure", Vector3(px, 4.13, 0), Vector3(WALL_X - EDGE_X + .54, .146, 62), _girder)
             for x_offset in [-1.284, 0, 1.284]:
@@ -748,6 +771,20 @@ func _elevated() -> void:
                 var vector := end - foot
                 _box("structure", (foot + end) * .5, Vector3(vector.length(), .192, .173),
                     _girder, false, atan2(vector.y, vector.x))
+
+
+func _end_guards(side: int) -> void:
+    var inner := side*(EDGE_X+.098)
+    var outer := side*(WALL_X-.033)
+    var span := absf(outer-inner)
+    var finish := _girder.lightened(.095)
+    for end: int in [-1,1]:
+        var z := end*(_length*.5-.092)
+        var x := (inner+outer)*.5
+        for height: float in [.467,.901]:
+            _box("metal",Vector3(x,PLATFORM_Y+height,z),Vector3(span,.077,.081),finish,true)
+        for post: float in [inner,x,outer]:
+            _box("metal",Vector3(post,PLATFORM_Y+.48,z),Vector3(.089,.96,.091),_girder)
 
 
 func _stillwell_shed_height(x: float) -> float:

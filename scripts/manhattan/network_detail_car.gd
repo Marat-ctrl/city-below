@@ -3,26 +3,19 @@ extends Node3D
 const LEAF_TRAVEL := .636
 const DOOR_SECONDS := .9
 const WHEEL_RADIUS := .4318
-const BADGE_CODE := """
-shader_type spatial;
-render_mode unshaded, cull_disabled;
-uniform sampler2D badges : source_color, filter_linear_mipmap, repeat_disable;
-instance uniform int slot = 0;
+const BODY_HALF_WIDTH := 1.35
+const BODY_HALF_LENGTH := 7.49
+const DOOR_HALF_WIDTH := .634
+const DOOR_PITCH := 4.8006
+const FLOOR_LEVEL := 1.11125
+const ROOF_LEVEL := 3.42
+const WALKER_HEIGHT := 1.77
 
-void fragment() {
-    vec2 face = (UV - 0.5) * vec2(1.20,1.23) + 0.5;
-    vec2 tile = vec2(float(slot % 8),float(slot / 8));
-    vec4 mark = texture(badges, (tile + clamp(face,vec2(0.015),vec2(0.985))) / vec2(8.0,4.0));
-    ALBEDO = mix(vec3(0.012,0.014,0.017), mark.rgb, mark.a);
-}
-"""
-
-static var _badge_mesh: QuadMesh
-static var _badge_material: ShaderMaterial
+static var _shadow_mesh: PlaneMesh
 
 var model: Node3D
 var body: MeshInstance3D
-var _front_badge: MeshInstance3D
+var _sign_meshes: Array[MeshInstance3D] = []
 var leaves: Array[Node3D] = []
 var wheels: Array[Node3D] = []
 var opening := 0.0
@@ -32,7 +25,7 @@ var _wheel_angle := 0.0
 var _last_position := Vector3.INF
 
 
-func configure(source: Node3D, skin: ShaderMaterial, glass: ShaderMaterial, badges: Texture2D) -> void:
+func configure(source: Node3D, skin: ShaderMaterial, glass: ShaderMaterial) -> void:
     model = source.duplicate() as Node3D
     add_child(model)
     model.position = Vector3.ZERO
@@ -45,31 +38,28 @@ func configure(source: Node3D, skin: ShaderMaterial, glass: ShaderMaterial, badg
             wheels.append(node)
     for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
         part.set_surface_override_material(0, skin)
+        if part == body or "_Interior" in part.name:
+            _sign_meshes.append(part)
         if part.mesh.get_surface_count() > 1:
             part.set_surface_override_material(1, glass)
         part.lod_bias = 8.0
         part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    if prefix == "A_":
-        _make_front_badge(badges)
+    _make_contact_shadow()
 
 
-func _make_front_badge(badges: Texture2D) -> void:
-    if _badge_mesh == null:
-        _badge_mesh = QuadMesh.new()
-        _badge_mesh.size = Vector2(.49, .458)
-        var shader := Shader.new()
-        shader.code = BADGE_CODE
-        _badge_material = ShaderMaterial.new()
-        _badge_material.shader = shader
-        _badge_material.set_shader_parameter("badges", badges)
-    _front_badge = MeshInstance3D.new()
-    _front_badge.name = "ServiceBadge"
-    _front_badge.mesh = _badge_mesh
-    _front_badge.material_override = _badge_material
-    _front_badge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    model.add_child(_front_badge)
-    _front_badge.position = Vector3(-.82, 2.64, -7.519)
-    _front_badge.rotation.y = PI
+func _make_contact_shadow() -> void:
+    if _shadow_mesh == null:
+        _shadow_mesh = PlaneMesh.new()
+        _shadow_mesh.size = Vector2(2.42, 14.8)
+        var material := ShaderMaterial.new()
+        material.shader = preload("res://materials/network_bogie_shadow.gdshader")
+        _shadow_mesh.material = material
+    var shadow := MeshInstance3D.new()
+    shadow.name = "BedContact"
+    shadow.mesh = _shadow_mesh
+    shadow.position.y = -.222
+    shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(shadow)
 
 
 func show_car(plate: int, reversed: bool, route_badge: int, lamp: float) -> void:
@@ -77,9 +67,8 @@ func show_car(plate: int, reversed: bool, route_badge: int, lamp: float) -> void
     model.rotation.y = PI if reversed else 0.0
     body.set_instance_shader_parameter("plate", plate)
     body.set_instance_shader_parameter("cab_end", lamp)
-    body.set_instance_shader_parameter("route_badge", route_badge)
-    if is_instance_valid(_front_badge):
-        _front_badge.set_instance_shader_parameter("slot", route_badge)
+    for face in _sign_meshes:
+        face.set_instance_shader_parameter("route_badge", route_badge)
     reset_motion()
     visible = true
 
@@ -110,3 +99,43 @@ func position_car(pose: Transform3D, lamp: float, side: int, open: bool, delta: 
         var leaf_side := -1 if i < 2 else 1
         var slide := LEAF_TRAVEL * smoothstep(0.0, 1.0, opening) if leaf_side == local_side else 0.0
         leaves[i].position.z = -slide if i % 2 == 0 else slide
+
+
+static func hull_blocks_step(from: Vector3, to: Vector3, radius: float, platform_side: int) -> bool:
+    var start := Vector2(from.x, from.z)
+    var motion := Vector2(to.x-from.x, to.z-from.z)
+    if motion.length_squared() < .00000001:
+        return false
+    var bounds := Vector2(BODY_HALF_WIDTH + radius, BODY_HALF_LENGTH + radius)
+    if absf(start.x) < bounds.x and absf(start.y) < bounds.y:
+        # A passing car can approach an observer who is already inside its
+        # swept margin. Permit stepping outward along the nearest hull face.
+        var axis := 0 if bounds.x-absf(start.x) < bounds.y-absf(start.y) else 1
+        if start[axis] * motion[axis] >= 0.0:
+            return false
+    var first := 0.0
+    var last := 1.0
+    var face := -1
+    for axis in 2:
+        if absf(motion[axis]) < .00001:
+            if absf(start[axis]) > bounds[axis]:
+                return false
+            continue
+        var a := (-bounds[axis]-start[axis])/motion[axis]
+        var b := (bounds[axis]-start[axis])/motion[axis]
+        var entry := minf(a,b)
+        if entry >= first:
+            first = entry
+            face = axis
+        last = minf(last,maxf(a,b))
+        if last < first:
+            return false
+    var foot := lerpf(from.y,to.y,first)
+    if foot >= ROOF_LEVEL or foot + WALKER_HEIGHT <= FLOOR_LEVEL:
+        return false
+    var at := start + motion * first
+    if face == 0 and platform_side != 0 and at.x*platform_side > 0.0 and absf(foot-FLOOR_LEVEL) < .34:
+        var bay := roundf(at.y/DOOR_PITCH)
+        if absf(bay) <= 1.0 and absf(at.y-bay*DOOR_PITCH) <= DOOR_HALF_WIDTH-radius:
+            return false
+    return true

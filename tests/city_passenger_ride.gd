@@ -127,4 +127,7 @@ func run() -> void:
                 "ride from %s ends on the platform at %s" % [ride_from,ahead])
     expect(boarded == 5,"passenger boarding exercised across all five boroughs")
     print("City passenger ride: %d checks, %d failures; lines: %s." % [checks,failures,", ".join(tested_routes)])
+    scene.queue_free()
+    await process_frame
+    await process_frame
     quit(failures)

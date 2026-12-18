@@ -105,6 +105,8 @@ var _source: Node3D
 var _detailed: Dictionary = {}
 var _spares: Dictionary = {true: [], false: []}
 var _door_cars: Array[Dictionary] = []
+var _open_sides: Dictionary = {}
+var _visible_consists: Array[String] = []
 var _poses: Dictionary = {}
 var _passenger_id := ""
 var _passenger_car := -1
@@ -151,6 +153,22 @@ func door_cars() -> Array[Dictionary]:
     return _door_cars
 
 
+func visible_consist_ids() -> Array[String]:
+    return _visible_consists.duplicate()
+
+
+func blocks_walking_step(from: Vector3, to: Vector3, radius := .26, allow_open_doors := true) -> bool:
+    for key in _poses:
+        var pose: Transform3D = _poses[key]
+        if pose.origin.distance_squared_to(from) > 101.0:
+            continue
+        var inverse := pose.affine_inverse()
+        var side := int(_open_sides.get(key, 0)) if allow_open_doors else 0
+        if DetailCar.hull_blocks_step(inverse * from, inverse * to, radius, side):
+            return true
+    return false
+
+
 func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callable(),
         platform_center := Vector3.INF, platform_id := "", door_side: Callable = Callable(), delta := -1.0) -> void:
     if _batches.is_empty():
@@ -166,14 +184,16 @@ func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callabl
             return String(a.id) == _passenger_id
         var pa: Vector3 = a["position"]
         var pb: Vector3 = b["position"]
-        var first := pa.distance_squared_to(viewer)
-        var second := pb.distance_squared_to(viewer)
+        var first := pa.distance_to(viewer) - (5.0 if String(a.id) in _visible_consists else 0.0)
+        var second := pb.distance_to(viewer) - (5.0 if String(b.id) in _visible_consists else 0.0)
         return String(a.id) < String(b.id) if is_equal_approx(first, second) else first < second)
     var visible: Array[Dictionary] = []
+    var visible_consists: Array[String] = []
     var trains := 0
     var pinned_key := _key(_passenger_id, _passenger_car)
     _poses.clear()
     _door_cars.clear()
+    _open_sides.clear()
     for row in candidates:
         if trains == MAX_TRAINS:
             break
@@ -200,6 +220,8 @@ func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callabl
             any_car = true
         if any_car:
             trains += 1
+            visible_consists.append(id)
+    _visible_consists = visible_consists
     var preferred: Array[Dictionary] = []
     for car in visible:
         if car.id == pinned_key or float(car.distance) <= DETAIL_METERS + (LOD_MARGIN if _detailed.has(car.id) else 0.0):
@@ -257,13 +279,16 @@ func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callabl
 
 
 func reset_after_time_warp() -> void:
+    _visible_consists.clear()
     _poses.clear()
     _door_cars.clear()
+    _open_sides.clear()
     for state: Dictionary in _detailed.values():
         state.node.reset_motion()
 
 
 func clear() -> void:
+    _visible_consists.clear()
     for batch in _batches:
         batch.multimesh.visible_instance_count = 0
     for key in _detailed.keys():
@@ -271,6 +296,7 @@ func clear() -> void:
     _previous_lod.clear()
     _poses.clear()
     _door_cars.clear()
+    _open_sides.clear()
     set_meta("visible_trains", 0)
     set_meta("visible_cars", 0)
     set_meta("detailed_cars", 0)
@@ -303,6 +329,8 @@ func _update_detail(car: Dictionary, platform_center: Vector3, platform_id: Stri
     var can_open := at_platform and side != 0 and float(row.get("departs_in", 2.0)) > .95
     detail.position_car(pose, float(car.lamp), side, can_open, delta)
     if can_open and detail.opening >= .9:
+        if bool(row.get("boards", true)):
+            _open_sides[key] = side
         _door_cars.append({"id": String(row.id), "route": String(row.route), "car_index": index,
             "pose": pose, "side": side, "opening": detail.opening,
             "boards": bool(row.get("boards", true)), "exit_only": bool(row.get("exit_only", false))})
@@ -317,7 +345,7 @@ func _borrow_detail(cab: bool) -> Node3D:
     var detail := DetailCar.new()
     detail.name = "FullR62A"
     add_child(detail, true)
-    detail.configure(_source.get_node("CarA" if cab else "CarB"), _detail_skin, _detail_glass, _steel.get_shader_parameter("badges"))
+    detail.configure(_source.get_node("CarA" if cab else "CarB"), _detail_skin, _detail_glass)
     return detail
 
 

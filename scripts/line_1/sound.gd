@@ -27,7 +27,7 @@ const FX := {
 var players := {}
 var hall := AudioEffectReverb.new()
 var bus: StringName
-var control := preload("res://scripts/line_1/volume.gd").new()
+var control: PanelContainer
 var settings_file := "user://city_below_audio.cfg"
 var volume := 80
 var muted := false
@@ -55,9 +55,7 @@ func _ready() -> void:
     hall.wet = .17
     AudioServer.add_bus_effect(i,hall)
     AudioServer.add_bus_effect(i,AudioEffectLimiter.new())
-    viewer.hud.add_child(control)
-    control.adjusted.connect(_adjust)
-    control.toggle_requested.connect(_toggle)
+    _attach_map_control.call_deferred()
     var cfg := ConfigFile.new()
     if cfg.load(settings_file)==OK:
         volume = clampi(int(cfg.get_value("sound","volume",80)),1,100)
@@ -74,6 +72,14 @@ func _ready() -> void:
     var alignment = $"../Railway".layout
     switch_begin = ride.route.get_closest_offset(alignment.center[alignment.diamond_begin])
     switch_end = ride.route.get_closest_offset(alignment.center[alignment.diamond_end])
+
+func _attach_map_control() -> void:
+    var map = get_node("../FullLine1").borough_map
+    control = map.audio_control
+    control.adjusted.connect(_adjust)
+    control.toggle_requested.connect(_toggle)
+    control.display(volume,muted)
+
 
 func _exit_tree() -> void:
     if pending_save>0: _save()
@@ -110,7 +116,7 @@ func _apply() -> void:
     var i := AudioServer.get_bus_index(bus)
     AudioServer.set_bus_volume_db(i,linear_to_db(pow(volume/100.0,1.6)))
     AudioServer.set_bus_mute(i,muted)
-    control.display(volume,muted)
+    if is_instance_valid(control): control.display(volume,muted)
     viewer.hud.muted = muted
 
 func _save() -> void:

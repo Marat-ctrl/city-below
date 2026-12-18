@@ -7,6 +7,8 @@ const DOOR_Z := [-4.8006, 0.0, 4.8006]
 const AISLE_X := .72
 const AISLE_Z := 6.32
 const OPEN_FOR_PASSENGERS := .86
+const WALK_CLEAR_Z := .36
+const THRESHOLD_X := DOOR_X+.34
 
 var train_id := ""
 var route := ""
@@ -91,11 +93,11 @@ static func _over_platform(local: Vector3, platform: Dictionary, margin: float) 
     return width >= float(platform.edge)+margin and width <= float(platform.outer)-margin
 
 
-static func is_on_platform(feet: Vector3, platform: Dictionary) -> bool:
+static func is_on_platform(feet: Vector3, platform: Dictionary, margin := -.06) -> bool:
     if platform.is_empty(): return false
     var frame: Transform3D = platform.frame
     var local := frame.affine_inverse()*feet
-    return absf(local.y-PLATFORM_Y) <= .32 and _over_platform(local,platform,-.06)
+    return absf(local.y-PLATFORM_Y) <= .32 and _over_platform(local,platform,margin)
 
 
 func boarding_point(cars: Array, platform: Dictionary, feet: Vector3) -> Dictionary:
@@ -112,6 +114,76 @@ func boarding_point(cars: Array, platform: Dictionary, feet: Vector3) -> Diction
                 best = distance
                 nearest = _choice(car,z,landing)
     return nearest
+
+
+func walking_entry(cars: Array, platform: Dictionary, feet: Vector3, motion: Vector3) -> Dictionary:
+    if motion.length_squared() < .000001 or not is_on_platform(feet,platform):
+        return {}
+    var gone := 2.0
+    var entry: Dictionary = {}
+    for car: Dictionary in cars:
+        if not car.get("boards",false) or float(car.opening) < OPEN_FOR_PASSENGERS:
+            continue
+        var pose: Transform3D = car.pose
+        var to_car := pose.affine_inverse()
+        var local := to_car*feet
+        var step := to_car.basis*motion
+        var side := int(car.side)
+        var lateral := -step.x*side
+        var from := local.x*side
+        if lateral < .25*step.length() or from < DOOR_X-.09:
+            continue
+        for z: float in DOOR_Z:
+            var landing := doorway_landing(pose,side,z,platform)
+            if not landing.is_finite(): continue
+            # Cross just before the platform stops supporting the capsule.
+            var reach := maxf(THRESHOLD_X,side*(to_car*landing).x-.17)
+            var across := (from-reach)/lateral
+            if across > 1.0 or across >= gone: continue
+            across = maxf(0.0,across)
+            var through := local.z+step.z*across
+            if absf(through-z) > WALK_CLEAR_Z: continue
+            var lane := doorway_landing(pose,side,through,platform)
+            if not lane.is_finite(): continue
+            gone = across
+            entry = _choice(car,through,lane)
+    return entry
+
+
+func walking_exit(cars: Array, platform: Dictionary, motion: Vector3) -> Dictionary:
+    if not is_aboard() or platform.is_empty() or motion.length_squared() < .000001:
+        return {}
+    for car: Dictionary in cars:
+        if car.id != train_id or int(car.car_index) != car_index or float(car.opening) < OPEN_FOR_PASSENGERS:
+            continue
+        var side := int(car.side)
+        var lateral := motion.x*side
+        if lateral < .25*motion.length(): continue
+        var across := clampf((AISLE_X-floor_local.x*side)/lateral,0.0,2.0)
+        if across > 1.0: continue
+        var through := floor_local.z+motion.z*across
+        for z: float in DOOR_Z:
+            if absf(through-z) > WALK_CLEAR_Z: continue
+            var landing := doorway_landing(car.pose,side,through,platform)
+            if landing.is_finite():
+                return _choice(car,through,landing)
+    return {}
+
+
+static func track_return_point(feet: Vector3, platform: Dictionary) -> Vector3:
+    if platform.is_empty(): return Vector3.INF
+    var frame: Transform3D = platform.frame
+    var local := frame.affine_inverse()*feet
+    if local.y < -1.05 or local.y > PLATFORM_Y-.48 or absf(local.z) > float(platform.half_length)-.65:
+        return Vector3.INF
+    var x := absf(local.x)
+    var edge: float = platform.edge
+    var island: bool = platform.form == "island"
+    var gap := x-edge if island else edge-x
+    if gap < -.10 or gap > .94 or is_zero_approx(local.x): return Vector3.INF
+    local.x = signf(local.x)*(edge+(-.46 if island else .46))
+    local.y = PLATFORM_Y+.05
+    return frame*local
 
 
 func alighting_point(cars: Array, platform: Dictionary) -> Dictionary:
