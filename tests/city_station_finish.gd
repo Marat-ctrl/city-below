@@ -36,7 +36,7 @@ func run() -> void:
         expect(model.get_meta("station_setting", "") == spec.setting, spec.id + " setting from public evidence")
         var kit := model.get_node("PublicStation")
         var pads := kit.get_node_or_null("Tactile") as MultiMeshInstance3D
-        expect(is_instance_valid(pads) and pads.multimesh.instance_count == 2, spec.id + " two warning strips")
+        expect(is_instance_valid(pads) and pads.multimesh.instance_count == (8 if spec.id=="D43" else 2), spec.id + " warning strips along each edge")
         if is_instance_valid(pads):
             var pad := pads.multimesh.get_instance_transform(0)
             expect(pad.origin.y + pad.basis.y.length() * .5 <= Kit.PLATFORM_Y + .025,

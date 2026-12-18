@@ -285,6 +285,13 @@ static func track_return_point(feet: Vector3, platform: Dictionary) -> Vector3:
     var floor_y := float(platform.get("floor_y",PLATFORM_Y))
     if local.y < floor_y-2.15 or local.y > floor_y-.48 or absf(local.z) > float(platform.half_length)-.65:
         return Vector3.INF
+    if platform.has("platform_spans"):
+        for span: Vector2 in platform.platform_spans:
+            if local.x < span.x-.94 or local.x > span.y+.94: continue
+            var landing := Vector3(clampf(local.x,span.x+.46,span.y-.46),floor_y+.05,local.z)
+            if _over_platform(landing,platform,WALKER_RADIUS):
+                return _world_coordinates(landing,platform)
+        return Vector3.INF
     var x := absf(local.x)
     if is_zero_approx(local.x): return Vector3.INF
     for face: Vector2 in _boardable_edges(platform):

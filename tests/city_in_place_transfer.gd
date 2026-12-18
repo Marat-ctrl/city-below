@@ -26,13 +26,14 @@ func walk_to(scene: Node3D, at: Vector3, tolerance: float = .10) -> bool:
     return false
 
 func run() -> void:
-    Engine.max_fps = 0
+    Engine.max_fps = 30
     var scene = (load("res://scenes/city_preview.tscn") as PackedScene).instantiate()
     root.add_child(scene)
     if not scene.network_built: await scene.network_ready
+    scene._spawn_on_city_street()
     scene.set_process(false)
     scene.set_physics_process(false)
-    expect(scene.street_active and scene.stops[scene.current_index].id=="R26","main starts on the linked Rector street entrance")
+    expect(scene.street_active and scene.stops[scene.current_index].id=="R26","Rector street fixture is ready")
     if is_instance_valid(scene.street_entrance):
         var stair: Node3D = scene.street_entrance
         print("Screened linked street entries: ",scene._street_links.values().map(func(e): return e.get_meta("official_id")))

@@ -49,7 +49,7 @@ func run() -> void:
         var has_special_deck := bool(finish.get("brighton_tracks",false)) \
             or bool(finish.get("fourth_tracks",false)) or bool(finish.get("culver_tracks",false)) \
             or bool(finish.get("pelham_tracks",false)) or id in Flatbush.IRT_STOPS+Flatbush.BRIGHTON_STOPS+QueensBoulevard.STOPS+Flushing.STOPS
-        if has_special_deck:
+        if has_special_deck or id=="D43":
             var model: Node3D = scene._build_station_model(i,scene)
             deck[id]=model.boarding_geometry()
             model.free()

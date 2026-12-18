@@ -62,6 +62,7 @@ func run() -> void:
     var scene = (load("res://scenes/city_preview.tscn") as PackedScene).instantiate()
     root.add_child(scene)
     if not scene.network_built: await scene.network_ready
+    scene._spawn_on_city_street()
     await settle_key()
     var home: Transform3D = scene.body.global_transform
     var street := street_target(scene, home.origin)

@@ -29,10 +29,11 @@ func walk_to(scene: Node3D, at: Vector3, tolerance := .145) -> bool:
 
 
 func run() -> void:
-    Engine.max_fps = 0
+    Engine.max_fps = 30
     var scene = (load("res://scenes/city_preview.tscn") as PackedScene).instantiate()
     root.add_child(scene)
     if not scene.network_built: await scene.network_ready
+    scene._spawn_on_city_street()
     await process_frame
     scene.set_process(false)
     scene.set_physics_process(false)

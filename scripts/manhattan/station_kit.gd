@@ -1,4 +1,6 @@
 extends Node3D
+
+const Stillwell := preload("res://scripts/manhattan/stillwell.gd")
 ## Public station templates. Real names/services, illustrative architecture.
 
 const BrightonLocal := preload("res://scripts/manhattan/brighton_local_headhouse.gd")
@@ -269,37 +271,40 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     _length = clampf(float(profile.get("platform_m", profile.get("length", station.get("platform_m", nominal)))), 145.0, 187.0)
     _choose_palette(station, profile, id)
 
-    if _style == "elevated":
-        _elevated()
-        if _stop_id == "D43":
-            _stillwell_train_shed()
+    if _stop_id == "D43":
+        _form = "terminal"
+        _crosswalk = true
+        Stillwell.build(self)
     else:
-        _roof()
-        _track_tray(int(profile.get("tracks", 4)))
-    if _form == "island":
-        _island()
-        for side in [-1,1]:
-            _wall_segment(side, -_length*.5, _length*.5, 2.104, 4.208)
-            if _style == "modern":
-                _box("large_tile", Vector3(side * (WALL_X - .030), 4.432, 0),
-                    Vector3(.071, .482, _length), _finish)
-    else:
-        for side in [-1, 1]:
-            _platform(side)
-            if _style != "elevated" and _form != "dual":
-                _liner(side)
-        if _form == "mixed":
-            _island(_bypass_offset)
-        elif _form == "dual":
-            if _pelham_tracks:
-                _landing = Vector3((_edge_x+_wall_x)*.5,PLATFORM_Y,passage_z(_stop_id))
-                if _style!="elevated": _pelham_station_wall()
-            elif not _open_four_tracks:
-                _outer_tracks(int(profile.get("tracks",4)))
-        elif _connector_open and not _raised_passage:
-            _concourse()
+        if _style == "elevated":
+            _elevated()
         else:
-            _landing = Vector3.INF
+            _roof()
+            _track_tray(int(profile.get("tracks", 4)))
+        if _form == "island":
+            _island()
+            for side in [-1,1]:
+                _wall_segment(side, -_length*.5, _length*.5, 2.104, 4.208)
+                if _style == "modern":
+                    _box("large_tile", Vector3(side * (WALL_X - .030), 4.432, 0),
+                        Vector3(.071, .482, _length), _finish)
+        else:
+            for side in [-1, 1]:
+                _platform(side)
+                if _style != "elevated" and _form != "dual":
+                    _liner(side)
+            if _form == "mixed":
+                _island(_bypass_offset)
+            elif _form == "dual":
+                if _pelham_tracks:
+                    _landing = Vector3((_edge_x+_wall_x)*.5,PLATFORM_Y,passage_z(_stop_id))
+                    if _style!="elevated": _pelham_station_wall()
+                elif not _open_four_tracks:
+                    _outer_tracks(int(profile.get("tracks",4)))
+            elif _connector_open and not _raised_passage:
+                _concourse()
+            else:
+                _landing = Vector3.INF
     if is_finite(_willets_center): _willets_island()
     if _flushing_flyover>0.0: _flushing_upper_tracks()
     if _crosswalk: _platform_subway()
@@ -318,8 +323,9 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     if _archer_deck > 0:
         _archer_shaft_guards()
         _archer_mezzanine()
-    _add_platform_markers()
-    _add_public_fixtures()
+    if _stop_id != "D43":
+        _add_platform_markers()
+        _add_public_fixtures()
     _commit_batches()
     _box_shapes.clear()
     _make_lighting()
@@ -498,10 +504,12 @@ func boarding_geometry() -> Dictionary:
         "island_edge":maxf(0.0,_bypass_offset-1.43),"outer":_wall_x,"half_length":.5*_length}
     if is_finite(_willets_center):
         geometry["platform_spans"] = [Vector2(-_wall_x,-_edge_x),_willets_edges()]
+    if _stop_id=="D43": geometry["platform_spans"] = Stillwell.decks()
     return geometry
 
 
 func walk_spawn(side: int = 1) -> Vector3:
+    if _stop_id=="D43": return Vector3(4.85,PLATFORM_Y+.024,66.0)
     if _form == "island": return Vector3(-.69,PLATFORM_Y+.024,0)
     return Vector3((-1 if side < 0 else 1) * (_edge_x + _wall_x) * .5, PLATFORM_Y + .024, 0)
 
@@ -894,10 +902,12 @@ static func passage_z(id: String) -> float:
 
 
 func _hall_z() -> float:
+    if _stop_id=="D43": return Stillwell.MOUTH.z
     if _east_53_irt: return East53.LOCAL_HALL_Z
     return -36.0 if _form == "side" else passage_z(_stop_id)
 
 func _stair_centres() -> Array:
+    if _stop_id=="D43": return Stillwell.CENTRES
     var offset := 5.28+_platform_shift
     if is_finite(_willets_center):
         var edges := _willets_edges()
@@ -925,12 +935,13 @@ func _deck(kind: String, at: Vector3, size: Vector3, tint: Color, solid := false
 
 func _platform_subway() -> void:
     var z := _hall_z()
-    var y := SUBWAY_FLOOR
+    var y := Stillwell.MOUTH.y if _stop_id=="D43" else SUBWAY_FLOOR
     var centres := _stair_centres()
     set_meta("stair_bounds",centres.map(func(x: float) -> Rect2:
         return Rect2(x-WELL_HALF-.08,z-HALL_HALF-.1,2*WELL_HALF+.16,RUN+2*HALL_HALF+.1)))
     var left := East53.LOCAL_MOUTH_X if _east_53_irt else float(centres[0])-WELL_HALF
     var right := LANDING_X if _form != "side" else float(centres[-1])+WELL_HALF
+    if _stop_id=="D43": right = Stillwell.MOUTH.x
     if _form != "side": _landing = Vector3(right,y,z)
     _box("floor",Vector3((left+right)*.5,y-.1,z),Vector3(right-left,.2,HALL_HALF*2),_stone,true)
     if not _east_53_irt:
@@ -1011,8 +1022,8 @@ func _platform(side: int) -> void:
             continue
         _detail_box("metal", Vector3(lamp_x, lamp_y + .054, z), Vector3(.271, .071, lamp_len + .082), Color("#929b9b"))
         _box("diffuser", Vector3(lamp_x, lamp_y + .007, z), Vector3(.212, .028, lamp_len), Color("#e7dbc2"))
-        if (j % 2 == 0 and _style in ["modern", "vault"]) or _stop_id == "D43":
-            _fixture_hanger(lamp_x, lamp_y + (.109 if _stop_id == "D43" else .151), z)
+        if j % 2 == 0 and _style in ["modern", "vault"]:
+            _fixture_hanger(lamp_x, lamp_y + .151, z)
         _fixture_points.append(Vector3(lamp_x - side * .039, lamp_y - .19, z))
     if _style != "vault":
         for j in range(-floori(_length / 12.2), floori(_length / 12.2) + 1):
@@ -1040,10 +1051,6 @@ func _platform(side: int) -> void:
             ChelseaArt.column_plate(self,_stop_id,side,px,cy,z,j)
             MidtownArt.column_sign(self,_stop_id,side,px,cy,z,j)
             PennArt.column_number(self,_stop_id,side,px,cy,z,j)
-            if _stop_id == "D43":
-                var base := cy + h*.5
-                var cap := _stillwell_shed_height(px) - .095
-                _box("structure",Vector3(px,(base+cap)*.5,z),Vector3(.247,cap-base,.222),_girder)
             if round_iron: continue
             for y in [PLATFORM_Y + .061, lamp_y - .065]:
                 _detail_box("metal", Vector3(px, y, z), Vector3(.351, .117, .32), _girder.lightened(.15))
@@ -1347,8 +1354,6 @@ func _fixture_hanger(x: float, bottom: float, z: float) -> void:
     var top := 4.01
     if _stop_id == LineOneArt.WTC:
         top = LineOneArt.WTC_CEILING-.072
-    elif _stop_id == "D43":
-        top = _stillwell_shed_height(x) - .085
     elif _style in ["modern", "vault"]:
         var half_span := WALL_X + .12
         var step := half_span / 7.0
@@ -1423,21 +1428,20 @@ func _elevated() -> void:
     for side in [-1, 1]:
         var px := float(side) * (_edge_x + outer) * .5
         _end_guards(side)
-        if _stop_id != "D43":
-            var canopy := [Vector2(-31.0,31.0)]
-            if _newkirk_headhouse:
-                canopy = [Vector2(-31.0,Newkirk.STAIR_TOP-2.5),Vector2(Newkirk.STAIR_BOTTOM+1.25,31.0)]
-            if is_finite(_brighton_public_z):
-                var low := clampf(_brighton_public_z-BrightonLocal.CLEARANCE,-31.0,31.0)
-                var high := clampf(_brighton_public_z+BrightonLocal.CLEARANCE,-31.0,31.0)
-                canopy = [Vector2(-31.0,low),Vector2(high,31.0)]
-            for span: Vector2 in canopy:
-                if span.y-span.x<=.01: continue
-                var z := (span.x+span.y)*.5
-                var length := span.y-span.x
-                _box("structure",Vector3(px,4.13,z),Vector3(_wall_x-_edge_x+.54,.146,length),_girder)
-                for x_offset: float in [-1.284,0,1.284]:
-                    _box("metal",Vector3(px+x_offset,4.198,z),Vector3(.043,.054,length+.10),_girder.lightened(.16))
+        var canopy := [Vector2(-31.0,31.0)]
+        if _newkirk_headhouse:
+            canopy = [Vector2(-31.0,Newkirk.STAIR_TOP-2.5),Vector2(Newkirk.STAIR_BOTTOM+1.25,31.0)]
+        if is_finite(_brighton_public_z):
+            var low := clampf(_brighton_public_z-BrightonLocal.CLEARANCE,-31.0,31.0)
+            var high := clampf(_brighton_public_z+BrightonLocal.CLEARANCE,-31.0,31.0)
+            canopy = [Vector2(-31.0,low),Vector2(high,31.0)]
+        for span: Vector2 in canopy:
+            if span.y-span.x<=.01: continue
+            var z := (span.x+span.y)*.5
+            var length := span.y-span.x
+            _box("structure",Vector3(px,4.13,z),Vector3(_wall_x-_edge_x+.54,.146,length),_girder)
+            for x_offset: float in [-1.284,0,1.284]:
+                _box("metal",Vector3(px+x_offset,4.198,z),Vector3(.043,.054,length+.10),_girder.lightened(.16))
         _box("structure", Vector3(side * (_edge_x + .24), .566, 0), Vector3(.24, .394, _length), _girder)
         if _setting == "viaduct":
             _box("metal", Vector3(side * (_edge_x + .51), -.445, 0),
@@ -1553,49 +1557,6 @@ func _end_guards(side: int) -> void:
             _box("metal",Vector3(x,PLATFORM_Y+height,z),Vector3(span,.077,.081),finish,true)
         for post: float in [inner,x,outer]:
             _box("metal",Vector3(post,PLATFORM_Y+.48,z),Vector3(.089,.96,.091),_girder)
-
-
-func _stillwell_shed_height(x: float) -> float:
-    return 4.92 + 2.19 * (1.0 - pow(x / 7.15, 2.0))
-
-
-func _stillwell_train_shed() -> void:
-    # The solar-glass shed is recognizable, but spans the existing two game tracks.
-    const SPAN := 14.3
-    const BAY := 8.6
-    const CROSSWISE := 12
-    var shell := Color("#d0d5d3")
-    var points := PackedVector2Array()
-    for i in CROSSWISE + 1:
-        var ratio := i / float(CROSSWISE) * 2.0 - 1.0
-        var x := ratio * SPAN*.5
-        points.append(Vector2(x,_stillwell_shed_height(x)))
-    for i in CROSSWISE:
-        var chord := points[i+1] - points[i]
-        var center := (points[i] + points[i+1]) * .5
-        var glaze := Color("#698f9d") if i in [0,5,6,11] else Color("#37556b")
-        _box("train_shed",Vector3(center.x,center.y,0),Vector3(chord.length()+.017,.041,BAY*14.0),
-            glaze,false,chord.angle())
-        var p := points[i]
-        _box("structure",Vector3(p.x,p.y-.042,0),Vector3(.073,.073,BAY*14.0),shell.darkened(.12))
-        for bay in range(-7,8):
-            var width := .22 if bay % 2 == 0 else .077
-            _box("structure",Vector3(center.x,center.y-.096,bay*BAY),
-                Vector3(chord.length()+.08,width,width),shell,false,chord.angle())
-    for side: int in [-1,1]:
-        var x := side*(SPAN*.5-.158)
-        var ground := PLATFORM_Y
-        var roof := points[0].y
-        for bay in range(-6,7,2):
-            var z := bay*BAY
-            if absf(z-passage_z(_stop_id))<PASSAGE_WIDTH:
-                continue
-            _box("structure",Vector3(x,(ground+roof)*.5,z),
-                Vector3(.148,roof-ground,.171),Color("#496381"))
-            var a := Vector3(x,roof-.93,z)
-            var b := Vector3(x - side*.98,roof+.44,z)
-            var delta := b-a
-            _box("structure",(a+b)*.5,Vector3(delta.length(),.082,.091),shell,false,atan2(delta.y,delta.x))
 
 
 func _cortlandt_west_landing() -> void:

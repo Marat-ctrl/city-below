@@ -192,7 +192,14 @@ func _arrival_rows() -> Array:
     if current_index < 0 or current_index >= stops.size() or not traffic.has_method("next_arrivals"):
         return []
     var stop := String(stops[current_index]["id"])
-    return traffic.next_arrivals(stop,4,[],1) + traffic.next_arrivals(stop,4,[],-1)
+    var routes := []
+    if citywide_mode and stop == "D43":
+        var local := placements[current_index].affine_inverse()*body.global_position
+        if local.y > 0:
+            for route: String in StationKit.Stillwell.AXIS:
+                if absf(local.x-StationKit.Stillwell.AXIS[route]) <= StationKit.Stillwell.EDGE:
+                    routes.append(route)
+    return traffic.next_arrivals(stop,4,routes,1) + traffic.next_arrivals(stop,4,routes,-1)
 
 func _arrival_title() -> String:
     return String(stops[current_index]["name"]) if current_index >= 0 and current_index < stops.size() else ""
@@ -241,7 +248,8 @@ func wait_for_train() -> Dictionary:
     return arrival
 
 func _same_deck_door(poses: Array[Transform3D], platform: Dictionary, feet: Vector3) -> bool:
-    var deck := signf(PassengerRide.platform_coordinates(feet,platform).x)
+    var foot_x := PassengerRide.platform_coordinates(feet,platform).x
+    var deck := signf(foot_x)
     var island: bool = platform.form == "island"
     for pose in poses:
         var side := PassengerRide.platform_side(pose,platform)
@@ -249,7 +257,11 @@ func _same_deck_door(poses: Array[Transform3D], platform: Dictionary, feet: Vect
         if island: return true
         for z in PassengerRide.platform_door_slots(pose,side,platform):
             var landing := PassengerRide.doorway_landing(pose,side,z,platform)
-            if signf(PassengerRide.platform_coordinates(landing,platform).x) == deck: return true
+            var at := PassengerRide.platform_coordinates(landing,platform).x
+            if platform.has("platform_spans"):
+                for span: Vector2 in platform.platform_spans:
+                    if minf(foot_x,at)>=span.x and maxf(foot_x,at)<=span.y: return true
+            elif signf(at) == deck: return true
     return false
 
 
@@ -351,7 +363,11 @@ func _load_network() -> void:
         get_tree().remove_meta(PENDING_ENTRY)
     if citywide_mode:
         _index_street_pins()
-        if not _spawn_on_city_street(): select_station(_first_station())
+        select_station(int(by_id.get("D43",_first_station())))
+        if stops[current_index].id == "D43":
+            body.rotate_y(deg_to_rad(18.0))
+            camera.rotation.x = deg_to_rad(3.0)
+        Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     elif not queued is Dictionary or queued.is_empty() or not teleport_to_entrance(queued):
         select_station(_first_station())
         show_overview()
@@ -861,6 +877,7 @@ func _locate_stations() -> void:
                 and not pelham.has_station(id):
             nearest.x = position.x
             nearest.z = position.z
+        if citywide_mode and id=="D43": forward = Vector3(-.14,0,-1).normalized()
         var frame := Transform3D(Basis(forward.cross(Vector3.UP),Vector3.UP,-forward),nearest)
         if citywide_mode and id in [CityScope.SUTPHIN_LOWER,CityScope.JAMAICA_LOWER]:
             frame.basis = placements[by_id[String(station.public_stop_id)]].basis
@@ -983,6 +1000,9 @@ func _line_one_right(route: String, point: Vector3, fallback: Vector3) -> Vector
 
 func _local_spacing(point: Vector3, family: String, route := "", variant := "") -> float:
     if citywide_mode:
+        if route in StationKit.Stillwell.AXIS and by_id.has("D43"):
+            var d := point.distance_to(placements[by_id["D43"]].origin)
+            if d<188: return lerpf(StationKit.Stillwell.HALF_PAIR,1.905,smoothstep(98,188,d))
         var flushing_width := flushing.spacing(point,route)
         if is_finite(flushing_width): return flushing_width
         var queens_width := queens_boulevard.spacing(point,route,variant)
@@ -1035,6 +1055,12 @@ static func _station_axis_influence(frame: Transform3D, local: Vector3, heading:
 func _platform_axis(point: Vector3, family: String, route := "", heading := Vector3.ZERO, variant := "") -> Vector3:
     var fitted := _station_axis(point,family,route,heading)
     if not citywide_mode: return fitted
+    if route in StationKit.Stillwell.AXIS and by_id.has("D43"):
+        var frame := placements[by_id["D43"]]
+        var local := frame.affine_inverse()*point
+        if local.length_squared()<220*220:
+            var target := frame*Vector3(StationKit.Stillwell.AXIS[route],0,local.z)
+            return target.lerp(fitted,smoothstep(95,220,local.length()))
     fitted = flatbush.align(point,fitted,route,variant)
     fitted = flushing.align(point,pelham.align(point,fitted,route),route)
     return queens_boulevard.align(point,fitted,route,variant)
@@ -1066,6 +1092,10 @@ func _station_axis(point: Vector3, family: String, route: String, heading: Vecto
     return transform*local
 
 func _platform_lead(point: Vector3, family: String, outward: Vector3) -> Vector3:
+    if citywide_mode and by_id.has("D43"):
+        var terminal := placements[by_id["D43"]]
+        if point.distance_to(terminal.origin)<12:
+            return terminal*Vector3(0,0,92*signf(outward.dot(terminal.basis.z)))
     var rule := _nearest_rule(point,family,23.0,85.0)
     if rule.is_empty(): return point
     var transform: Transform3D = rule[0]

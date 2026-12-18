@@ -82,6 +82,7 @@ static func landing(city: Node, index: int) -> Vector3:
     if city.station_nodes.has(index):
         return city.station_nodes[index].transfer_landing()
     var stop: Dictionary = city.stops[index]
+    if stop.id=="D43": return StationKit.Stillwell.MOUTH
     if stop.id=="G05": return StationKit.archer_street_landing(true,StationKit.jamaica_z_sign(city.placements[index].basis))
     if stop.id=="G06": return StationKit.archer_street_landing()
     if stop.id==StationKit.East53.IND: return StationKit.East53.street_mouth(StationKit.PLATFORM_Y)
