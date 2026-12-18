@@ -64,14 +64,39 @@ func _test() -> void:
             verify_track(south, side*5.2133, side*3.81, 1.0922, s)
         for s in [-72.5, 0.0, 71.5]:
             verify_track(rector, side*1.905, side*3.3337, 1.076325, s)
+    check(world.find_children("NYCBuildingShells", "MeshInstance3D", true, false).size(), 0, "no exterior buildings")
+    check(south.get_node("Model").find_children("GEO-Street entrance*", "MeshInstance3D", true, false).size(), 4, "South Ferry entrances")
+    check(rector.get_node("Model").find_children("GEO-Street entrance*", "MeshInstance3D", true, false).size(), 6, "Rector Street entrances")
+    check(root.scaling_3d_scale, 0.8, "Mac render scale")
+    check(int(root.msaa_3d), Viewport.MSAA_DISABLED, "no extra MSAA")
+    check(Engine.max_fps, 30, "FPS cap")
     for i in range(1,8):
         observer.jump_to(i)
         for f in range(6): await physics_frame
         if i <= 4:
             check(float(observer.is_on_floor()), 1, "spawn %d" % i)
             check(observer.position.y, 1.0922 if i%2 else 1.076325, "floor %d" % i, 0.005)
+        elif i <= 6:
+            check(float(observer.flying), 0, "street walking %d" % i)
+            for frame in range(45): await physics_frame
+            check(float(observer.is_on_floor()), 1, "street floor %d" % i)
+            check(observer.position.y, 15.2182 if i == 5 else 8.44, "street grade %d" % i, 0.03)
         else:
             check(float(observer.flying), 1, "aerial %d" % i)
+    observer.jump_to(1)
+    var safe_position := observer.global_position
+    var inspect_key := InputEventKey.new()
+    inspect_key.physical_keycode = KEY_F
+    inspect_key.pressed = true
+    observer._unhandled_input(inspect_key)
+    check(float(observer.flying), 0, "plain F does not start noclip")
+    inspect_key.shift_pressed = true
+    observer._unhandled_input(inspect_key)
+    check(float(observer.flying), 1, "Shift+F starts inspection")
+    observer.global_position += Vector3(15, 8, 15)
+    observer._unhandled_input(inspect_key)
+    check(float(observer.flying), 0, "Shift+F returns to walk mode")
+    check(observer.global_position.distance_to(safe_position), 0, "return to safe starting point")
     print("Station checks: %d measurements, %d failures." % [measurements, failures])
     await finish(world)
 

@@ -15,6 +15,9 @@ assert bpy.app.background
 BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE))
 import architecture
+import south_seals
+import rector_seals
+import vertical_profile as levels
 
 DST = BASE.parent / "assets" / "stations"
 DST.mkdir(exist_ok=True, parents=True)
@@ -786,6 +789,59 @@ def rector():
         flush("Stairways and full height gates")
 
 
+def escalator(x,s,d,count,total_rise):
+    """Station escalator form: comb plates, channel treads and steel skirt."""
+    width = 1.14
+    tread = .286
+    rise = total_rise/count
+    end = s + d*count*tread
+    top = level + rise*count
+    left,right = x-width/2,x+width/2
+    a,c = s-d*.18,end-d*.18
+    face("dark",[(left,a,level),(right,a,level),(right,c,top),(left,c,top)],reverse=d<0)
+    proxy = flush("Walk slope")
+    proxy.hide_render = True
+    for i in range(count):
+        y = s+d*(i+.5)*tread
+        z = level+(i+1)*rise
+        box("iron",x,y,z-.071,width-.024,tread-.009,.142)
+        box("dark",x,y,z-.006,width-.024,tread-.003,.014)
+        for line in range(-5,6):
+            box("nickel",x+line*.086,y,z+.002,.012,tread-.026,.004)
+        box("yellow",x,y-d*.124,z+.003,width-.012,.026,.005)
+    flush("Visual treads")
+    def returns(y, z, outward):
+        # The rubber belt dips back into the rounded newel at each landing.
+        return [
+            (y + outward*(.31 + .17*m.sin(k*m.pi/16)),
+             z + .92 - .17*(1-m.cos(k*m.pi/16)), z+.04)
+            for k in range(9)
+        ]
+
+    points = [*reversed(returns(s,level,-d)),(s,level+.92,level+.04),
+              (end,top+.92,top+.04),*returns(end,top,d)]
+    if d<0:
+        points.reverse()
+    for sign in BOTH:
+        xx = x+sign*(width*.5+.045)
+        left, right = xx-.043, xx+.043
+        for (a,ha,lo_a),(c,hc,lo_c) in itertools.pairwise(points):
+            za,zc = ha-.037,hc-.037
+            for edge,flip in ((left,True),(right,False)):
+                face("silver",[(edge,a,lo_a),(edge,c,lo_c),(edge,c,zc),(edge,a,za)],
+                     abs(c-a), .84, reverse=flip)
+            face("steel",[(left,a,za),(right,a,za),(right,c,zc),(left,c,zc)])
+            face("iron",[(left,a,lo_a),(left,c,lo_c),(right,c,lo_c),(right,a,lo_a)])
+            rod("rubber",(xx,a,ha),(xx,c,hc),.045,12)
+        for (y,height,lo),flip in ((points[0],False),(points[-1],True)):
+            face("silver",[(left,y,lo),(right,y,lo),(right,y,height-.026),(left,y,height-.026)],reverse=flip)
+    for y,z in [(s-d*.21,level),(end+d*.12,top)]:
+        box("nickel",x,y,z-.014,width-.016,.27,.028)
+        for sign in BOTH:
+            box("yellow",x+sign*width*.44,y,z+.004,.057,.27,.010)
+    flush("Escalator skirts and landings")
+
+
 def ferry():
     z = level
     layer("07 | Terminal cladding")
@@ -828,9 +884,15 @@ def ferry():
         bin_at(0, y + 2.035)
     flush("Stainless benches")
     layer("10 | Passenger circulation")
-    for y, d in [(-52, -1), (-7, 1), (39, 1)]:
-        stairs(0, y, d, 2.334, 22)
+    for y, d, key in [(-45,-1,"plaza"),(-7,1,"middle"),(39,1,"battery")]:
+        count, rise = levels.flight(key)
+        stairs(0,y,d,2.334,count,rise=rise/count)
+        paired = key!="middle"
+        if paired:
+            escalator(-2.035,y,d,count,rise)
         for side in BOTH:
+            if paired and side < 0:
+                continue
             x = side * 1.479
             box("china", x, y + d * 0.356, z + 1.617, 0.61, 0.725, 3.234)
             box("rose", x, y + d * 0.356, z + 0.086, 0.626, 0.747, 0.172)
@@ -958,7 +1020,7 @@ def details():
             help_point(0.542, y, 1)
         for side in BOTH:
             for i, cy in enumerate((-80.1, -74.7)):
-                poster(side * (edge - 56 * INCH), cy, -side, "diagram" if i == 0 else "poster")
+                poster(side * (edge - 56 * INCH), cy, -side, "diagram" if i == 0 else ("advert_1" if side<0 else "advert_2"))
         for d in BOTH:
             for y in [-49.8, -0.1, 36.3, 60.8]:
                 x = (wall - 0.059) * d
@@ -974,7 +1036,7 @@ def details():
                 if side < 0 and j == 3:
                     continue
                 if j % 3 != 1:
-                    poster(side * wall, j * 15 * FT, side, "diagram" if i % 2 == 0 else "poster")
+                    poster(side * wall, j * 15 * FT, side, "diagram" if i % 2 == 0 else f"advert_{((0 if side<0 else 3)+i//2)%6}")
             # Lateral fixings for conduit, weathered utility boxes and the sign band.
             for j in (-12, -6, 0, 6, 12):
                 y = j * 15 * FT + 1.23
@@ -1076,7 +1138,7 @@ for title, sf in [("south_ferry", True), ("rector_st", False)]:
     faces = []
     uvs = []
     mats = []
-    blocked = [(-92, -65), (-59, -51), (-8, 1), (18, 22), (38, 46), (67, 91)]
+    blocked = [(-92, -43), (-8, 1), (18, 22), (38, 52), (67, 91)]
     set_track()
     trackwork()
     slabs()
@@ -1086,4 +1148,6 @@ for title, sf in [("south_ferry", True), ("rector_st", False)]:
         rector()
     details()
     architecture.build(sys.modules[__name__])
+    south_seals.build(sys.modules[__name__])
+    rector_seals.build(sys.modules[__name__])
     save_scene()

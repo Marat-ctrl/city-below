@@ -9,12 +9,13 @@ var hud := Hud.new()
 @onready var rector: Node3D = $"../RectorSt"
 @onready var camera: Camera3D = $Camera
 var flying := false
+var fly_return := Transform3D.IDENTITY
+var fly_pitch := 0.0
+var has_fly_return := false
 var stairs: Array[Vector3] = []
 const EYE := 1.64
 
 func _ready() -> void:
-    get_viewport().scaling_3d_scale = 1.0
-    get_viewport().msaa_3d = Viewport.MSAA_2X
     floor_snap_length = 0.18
     floor_constant_speed = true
     # Keep the treads visible and let the capsule ride their smooth proxy.
@@ -52,6 +53,7 @@ func _ready() -> void:
     jump_to(1)
 
 func jump_to(index: int) -> void:
+    has_fly_return = false
     if ride.active:
         camera.make_current()
         ride.leave_controls()
@@ -60,11 +62,20 @@ func jump_to(index: int) -> void:
         2: _pose(rector, Vector3(5.14, 2.73, 2.09), -10, -4)
         3: _pose(south, Vector3(3.14, 2.74, 59.55), 200, -8)
         4: _pose(rector, Vector3(3.89, 2.73, -13.1), 16, -12)
-        5: _pose(south, Vector3(6, 10.96, 80), 22, -9, true)
-        6: _pose(rector, Vector3(11, 11.1, -92), 155, -13, true)
-        7: _pose(south, Vector3(0, 6.5, 0), 0, -5, true)
+        5: _pose(south, Vector3(2.58, 17.21, 82.4), 3, -9)
+        6: _pose(rector, Vector3(11, 11.1, -92), 155, -13)
+        7: _pose(south, Vector3(0, 6.6222, -4.8), 0, -5, true)
         8: _track_view(0.108, 2.76, 0.0)
         9: _track_view(0.31, 2.35, -1.95)
+        0: _transfer_view()
+
+func _transfer_view() -> void:
+    var layout = $"../Railway".layout
+    var start: Vector3 = layout.sf_point(-60.35,4.75)
+    var end: Vector3 = layout.sf_point(-60.35,16.0)
+    var direction := (end-start).normalized()
+    _pose(get_parent(),start+Vector3.UP*(9.1222+EYE),
+        rad_to_deg(atan2(-direction.x,-direction.z)), -3.0)
 
 func _track_view(fraction: float, height: float, lateral: float) -> void:
     var layout = $"../Railway".layout
@@ -101,7 +112,9 @@ func _unhandled_input(event: InputEvent) -> void:
             elif ride.at_station():
                 jump_to(1 if ride.progress == ride.departure else 2)
             return
-        if k >= KEY_1 and k <= KEY_9:
+        if k == KEY_0:
+            jump_to(0)
+        elif k >= KEY_1 and k <= KEY_9:
             jump_to(k - KEY_1 + 1)
         elif k == KEY_ESCAPE:
             hud.visible = true
@@ -113,9 +126,23 @@ func _unhandled_input(event: InputEvent) -> void:
                 KEY_E: ride.toggle_doors()
                 KEY_R: ride.change_ends()
             return
-        elif k == KEY_F:
-            flying = not flying
-            velocity = Vector3.ZERO
+        elif k == KEY_F and event.shift_pressed:
+            if flying:
+                if has_fly_return:
+                    flying = false
+                    has_fly_return = false
+                    global_transform = fly_return
+                    camera.rotation.x = fly_pitch
+                    velocity = Vector3.ZERO
+                    reset_physics_interpolation()
+                else:
+                    jump_to(2 if global_position.z < -400 else 1)
+            else:
+                fly_return = global_transform
+                fly_pitch = camera.rotation.x
+                has_fly_return = true
+                flying = true
+                velocity = Vector3.ZERO
     if event is InputEventMouseButton and event.pressed:
         match event.button_index:
             MOUSE_BUTTON_LEFT: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -166,7 +193,10 @@ func _physics_process(delta: float) -> void:
 
 func _walking_hints() -> void:
     hud.location = ""
-    if flying: return
+    if flying:
+        hud.location = "Обзор без коллизий"
+        hud.on_foot = "Shift + F: вернуться к ходьбе"
+        return
     var best := INF
     var nearest := Vector3.ZERO
     for foot in stairs:
@@ -179,7 +209,11 @@ func _walking_hints() -> void:
             nearest = foot
     if best>90: return
     hud.location = "South Ferry" if nearest.z > -400 else "Rector St"
-    if global_position.y > 8.38:
+    var sf_pos := south.to_local(global_position)
+    if sf_pos.x > 3.7 and sf_pos.x < 49.0 and sf_pos.z > 28.0 and sf_pos.z < 73.0 and global_position.y < 14.30:
+        hud.location = "Whitehall St"
+        hud.on_foot = "Переход на R / W"
+    elif global_position.y > (14.30 if nearest.z > -400 else 8.38):
         hud.on_foot = "На поверхности"
     elif global_position.y > 1.4:
         hud.on_foot = "Выход на улицу"

@@ -10,7 +10,7 @@ const FINISHES := {
 }
 const COURSES := {"rose": 0, "porcelain": 0, "edge": 1, "yellow": 2, "charcoal": 3}
 
-static func apply(station: Node3D, shadows: Texture2D) -> MeshInstance3D:
+static func apply(station: Node3D) -> MeshInstance3D:
     var platform: MeshInstance3D
     var finishes := {}
     for part: MeshInstance3D in station.get_node("Model").find_children("*", "MeshInstance3D", true, false):
@@ -23,7 +23,7 @@ static func apply(station: Node3D, shadows: Texture2D) -> MeshInstance3D:
             var key := original.resource_name.trim_prefix("CB_")
             if is_deck and COURSES.has(key):
                 if not finishes.has(key):
-                    finishes[key] = _platform(key, original, shadows)
+                    finishes[key] = _platform(key, original)
                     finishes[key].set_shader_parameter("island", station.name == &"SouthFerry")
             elif FINISHES.has(key) or ceiling and key in ["ivory", "concrete"]:
                 if not finishes.has(key):
@@ -45,11 +45,10 @@ static func _finish(original: StandardMaterial3D, kind: int) -> ShaderMaterial:
     surface.set_shader_parameter("metal", original.metallic)
     return surface
 
-static func _platform(key: String, original: StandardMaterial3D, shadows: Texture2D) -> ShaderMaterial:
+static func _platform(key: String, original: StandardMaterial3D) -> ShaderMaterial:
     var surface := ShaderMaterial.new()
     surface.shader = PLATFORM
     surface.set_shader_parameter("course", COURSES[key])
-    surface.set_shader_parameter("visibility", shadows)
     surface.set_shader_parameter("patina", PATINA)
     surface.set_shader_parameter("slabs", STONE)
     # The source UV spans 4 original tiles, the stone map spans 8 larger slabs.

@@ -15,8 +15,8 @@ var desk: OmniLight3D
 var underground := Sky.new()
 
 func _ready() -> void:
-    south_deck = Surfaces.apply(sf, preload("res://materials/south_ferry_shadow.png"))
-    rector_deck = Surfaces.apply(rc, preload("res://materials/rector_st_shadow.png"))
+    south_deck = Surfaces.apply(sf)
+    rector_deck = Surfaces.apply(rc)
     underground.sky_material = ShaderMaterial.new()
     underground.sky_material.shader = preload("res://materials/concourse.gdshader")
     underground.process_mode = Sky.PROCESS_MODE_QUALITY
@@ -38,8 +38,9 @@ func _station_lights() -> void:
         for side: int in [-1,1]:
             var energy := 1.64 + .18 * sin(2.4*i + side)
             _pool(rc.to_global(Vector3(side*4.95,3.58,(i+.5)*4.572)),Color("fff3e1"),energy,5.95)
-    for s in [-62,-68,3,9,49,55]:
-        _pool(layout.sf_point(s,0)+Vector3.UP*7.58,Color("fff2e3"),1.82,6.7)
+    for at in [Vector2(-62,11.8),Vector2(-70,12.7),Vector2(3,7.6),
+               Vector2(9,8.0),Vector2(52,10.0),Vector2(59,10.4)]:
+        _pool(layout.sf_point(at.x,0)+Vector3.UP*at.y,Color("fff2e3"),1.82,6.7)
     for x in [-5.865,5.865]:
         for s in [-76,-81,75,80]:
             _pool(rc.to_global(Vector3(x,7.42,-s)),Color("fff4db"),1.69,5.8)
@@ -85,7 +86,9 @@ func _process(_delta: float) -> void:
     var cam := get_viewport().get_camera_3d()
     if not cam: return
     var p := cam.global_position
-    var outdoor := smoothstep(6.7,9.43,p.y)
+    var ferry := 1.0 - smoothstep(163.0,465.0,-p.z)
+    var exterior_y := lerpf(8.44,14.55,ferry)
+    var outdoor := smoothstep(exterior_y-1.74,exterior_y+.99,p.y)
     cam.far = lerpf(250,1450,outdoor)
     var tunnel := tunnel_factor(p)
     _platform_shade()
@@ -110,7 +113,7 @@ func _platform_shade() -> void:
 
 func _reflections(p: Vector3, tunnel: float, outdoor: float) -> void:
     # The upper landing sees daylight before the stairs are in direct sun.
-    var street := p.y > 5.42
+    var street := outdoor > 0.02 or p.y > (11.4 if p.z > -180.0 else 5.42)
     environment.sky = daylight if street else underground
     var yaw := lerp_angle(sf.rotation.y, rc.rotation.y, smoothstep(122, 341, -p.z))
     environment.sky_rotation = Vector3.ZERO if street else Vector3.UP * yaw

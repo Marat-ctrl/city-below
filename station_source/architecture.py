@@ -5,6 +5,9 @@ with the rail and platform meshes, including at the edges of stair openings.
 from itertools import pairwise
 from math import sin, cos, pi, radians
 from mathutils import Vector, geometry
+import public_access
+import vertical_profile as levels
+import fare_fixtures
 
 STREET = 8.44
 TREAD = .286
@@ -30,6 +33,23 @@ def aperture(x, width, a, end):
     return (x - width/2, x + width/2, min(a,end), max(a,end))
 
 
+def lower_aperture(x, width, a, end, paired=False):
+    left, right, lo, hi = aperture(x,width,a,end)
+    if paired:
+        left = -2.035 - 1.14/2
+    return left,right,lo,hi
+
+
+def _clear_runs(x,a,end,openings):
+    cuts = sorted([(max(a,lo),min(end,hi)) for left,right,lo,hi in openings if left<x<right and lo<end and hi>a])
+    for lo,hi in cuts:
+        if a<lo:
+            yield a,lo
+        a = max(a,hi)
+    if a<end:
+        yield a,end
+
+
 def ceiling(b, openings):
     b.layer("14 | Platform ceiling and services")
     half = b.throat
@@ -39,17 +59,23 @@ def ceiling(b, openings):
         # Long recessed light coves, ventilator grilles and a segmented soffit.
         for side in SIDES:
             for x in (1.69, 3.06):
-                b.strip("aluminium", side*x, -half, half, low-.058, .29, 1, .116)
-                b.strip("dark", side*x, -half, half, low-.119, .216, 1, .012)
+                for start,end in _clear_runs(side*x,-half,half,openings):
+                    b.strip("aluminium", side*x, start, end, low-.058, .29, 1, .116)
+                    b.strip("dark", side*x, start, end, low-.119, .216, 1, .012)
                 for j in range(-31,32):
                     y = j*3.048
+                    if any(l<side*x<r and a-1.55<y<c+1.55 for l,r,a,c in openings):
+                        continue
                     for k in SIDES:
                         b.box("lamp", side*x+.048*k,y,low-.138,.051,2.88,.03)
                     b.box("nickel",side*x,y+1.47,low-.133,.248,.055,.042)
             for x in (1.35, 2.06, 2.62, 3.53):
-                b.strip("nickel",side*x,-half,half,low-.018,.023,1,.036)
+                for start,end in _clear_runs(side*x,-half,half,openings):
+                    b.strip("nickel",side*x,start,end,low-.018,.023,1,.036)
             for i in range(-15,16):
                 y = i*6.096
+                if any(l<side*2.35<r and a-2<y<c+2 for l,r,a,c in openings):
+                    continue
                 b.box("aluminium",side*2.35,y,low-.026,1.98,.034,.051)
                 b.box("dark",side*2.35,y+1.37,low-.028,.382,1.72,.056)
                 for j in range(-3,4):
@@ -151,9 +177,13 @@ def headhouse(b, x, a, end, width, d, name, key):
     if b.sf:
         b.box("canopy",x,mid,z+3.37,width+.69,length+.84,.053)
         b.box("canopy",x,rear,z+2.09,width, .032,2.18)
-    # The route bullet faces pedestrians coming from the plaza.
-    signboard(b,name,x,gate-.23*d,z+(2.802 if b.sf else 2.482),width,.3125*width,-d)
-    b.rect(key,x,gate-.283*d,z+(2.802 if b.sf else 2.482),width-.06,.215*width,"S" if d>0 else "N")
+    # Both visible street faces carry the station name, not an interior exit arrow.
+    plate = name
+    if b.sf and name == "headhouse":
+        plate = "plaza_portal" if key == "ferry" else "battery_portal" if end > 50 else "headhouse"
+    height = width * (320/1820 if plate == "plaza_portal" else .3125)
+    signboard(b,plate,x,gate-.23*d,z+(2.802 if b.sf else 2.482),width,height,-d)
+    b.rect(plate,x,gate-.287*d,z+(2.802 if b.sf else 2.482),width,height,"S" if d>0 else "N")
     for side in SIDES:
         if name=="greenwich" and key=="edgar" and ((x<8)==(side>0)):
             continue
@@ -166,16 +196,16 @@ def headhouse(b, x, a, end, width, d, name, key):
     b.flush("Street entrance")
 
 
-def hall(b,x,start,d,width,key,name,street_holes,central=False,twin=0):
+def hall(b,x,start,d,width,key,name,street_holes,central=False,twin=0,transfer=False,level_key=None):
     """Continue the lower flight through fare control to a skylit street stair."""
-    z = b.level + (22 if b.sf else 21)*.172
-    w = 3.16 if b.sf else 2.02
+    z = b.level + (levels.LOWER_RISE[level_key] if b.sf else 21*.172)
+    w = (10.5*.3048 if level_key=="plaza" else 3.16) if b.sf else 2.02
     room = 3.35 if b.sf else 1.87
     # The downtown middle exit is offset outside the platform wall.
     if central:
         x = -9.32
     run = 8.92 if b.sf else (6.1 if key=="rector" else 3.21)
-    n = 21 if b.sf else 22
+    n = round((STREET-z)/.172) if b.sf else 22
     base = start+d*run
     end = base+d*n*TREAD
     hole = base + 1.17*d
@@ -190,7 +220,8 @@ def hall(b,x,start,d,width,key,name,street_holes,central=False,twin=0):
         b.box(floor,(-5.256+x+room)/2,9.144,z-.12,-5.256-x-room,2.80,.24)
         for y in [7.674,10.614]:
             b.box("steel",-7.13,y,z+.57,.82,.08,1.14)
-    slot = [] if central or twin<0 else [aperture(x,width,a,start)]
+    paired = b.sf and level_key in ("plaza","battery")
+    slot = [] if central or twin<0 else [lower_aperture(x,width,a,start,paired)]
     slab(b, floor, x-room,x+room,low,high,z-.164,z,slot)
     slab(b,"ivory",x-room,x+room,min(a,hole),max(a,hole),STREET-.34,STREET-.012)
     for side in SIDES:
@@ -203,21 +234,38 @@ def hall(b,x,start,d,width,key,name,street_holes,central=False,twin=0):
             if twin>0:
                 b.box("china",xx,(a+start)*.5,(z+STREET-.03)/2,.166,abs(a-start),STREET-z-.03)
         if side!=twin:
-            b.strip(sidewall,xx,left,right,(z+STREET-.032)/2,.166,1.22,STREET-z-.032)
+            openings = [public_access.PAID_OPENING] if transfer and side>0 else []
+            cursor = left
+            for cut_lo,cut_hi in openings:
+                if cursor < cut_lo:
+                    b.strip(sidewall,xx,cursor,cut_lo,(z+STREET-.032)/2,.166,1.22,STREET-z-.032)
+                cursor = cut_hi
+                header_bottom = z+3.14
+                header_top = STREET-.025
+                b.strip(sidewall,xx,cut_lo,cut_hi,(header_bottom+header_top)/2,
+                        .166,1.22,header_top-header_bottom)
+            b.strip(sidewall,xx,cursor,right,(z+STREET-.032)/2,.166,1.22,STREET-z-.032)
         left, right = max(left,min(base,a))+.008, min(right,max(base,a))-.008
         if side!=twin:
-            b.strip("charcoal",xx-.096*side,left,right,z+.104,.033,1,.206)
-            b.strip("burgundy" if b.sf else "paint",xx-.09*side,left,right,z+2.34,.024,1,.18)
+            runs = [(left,right)]
+            if transfer and side>0:
+                cut_lo,cut_hi = public_access.PAID_OPENING
+                runs = [(left,min(cut_lo,right)),(max(cut_hi,left),right)]
+            for a_trim,e_trim in runs:
+                if a_trim<e_trim:
+                    b.strip("charcoal",xx-.096*side,a_trim,e_trim,z+.104,.033,1,.206)
+                    b.strip("burgundy" if b.sf else "paint",xx-.09*side,a_trim,e_trim,z+2.34,.024,1,.18)
         b.strip("aluminium",x+side*(room-.49),left,right,STREET-.408,.24,1,.126)
         for j in range(int(right-left)//2):
             b.box("lamp",x+side*(room-.49),left+1+j*2,STREET-.488,.156,1.83,.045)
-        # Guard the sides of the lower opening from the concourse.
-        if not central and twin>=0:
-            gx = x+side*(width/2+.045)
+        # Guard the outside rim, not the gap between two paired flights.
+        if slot:
+            gx = (slot[0][0] if side<0 else slot[0][1])+side*.045
+            guard_end = start-d*.33 if paired and side<0 else start
             for i in range(6):
-                b.box("steel",gx,a+(start-a)*i/5,z+.548,.064,.064,1.096)
+                b.box("steel",gx,a+(guard_end-a)*i/5,z+.548,.064,.064,1.096)
             for h in (.19,.58,1.077):
-                b.strip("steel",gx,min(a,start),max(a,start),z+h,.056,1,.061)
+                b.strip("steel",gx,min(a,guard_end),max(a,guard_end),z+h,.056,1,.061)
         # Return walls prevent falling into the void beside the street stair.
         bx = x+side*(room+w/2)*.5
         b.strip(sidewall,bx,min(base,hole),max(base,hole),(z+STREET-.34)/2,room-w/2,1.22,STREET-z-.34)
@@ -227,36 +275,24 @@ def hall(b,x,start,d,width,key,name,street_holes,central=False,twin=0):
     b.box("concrete",x,end+.079*d,(z+STREET-.025)/2,room*2+(.0 if twin else .32),.158,STREET-z-.025)
     # Suspend the two-sided direction board with a clear 2.24 m walk underneath.
     sy = start+1.49*d
-    for side in SIDES:
-        b.box("iron",x+side*.88,sy,(STREET-.34+z+2.69)/2,.04,.045,STREET-.34-z-2.69)
-    signboard(b,key,x,sy,z+2.486,2.05,.448,d)
-    b.rect(name,x,sy+.053*d,z+2.486,1.45,.448,"N" if d>0 else "S")
-    if b.sf or key=="rector" or central:
+    if twin>=0:
+        board_x = x+1.72 if twin>0 else x
+        board_width = 2.72 if twin>0 else 2.05
+        for side in SIDES:
+            b.box("iron",board_x+side*.88,sy,(STREET-.34+z+2.69)/2,.04,.045,STREET-.34-z-2.69)
+        signboard(b,key,board_x,sy,z+2.486,board_width,.448,d)
+        b.rect(name,board_x,sy+.057*d,z+2.486,board_width,.448,"N" if d>0 else "S")
+    if twin>=0:
         # Stainless fare pedestals, OMNY readers and an open wide lane on axis.
         for side in SIDES:
             for k in range(3 if b.sf else 1):
-                gx = x + side*(.74+k*1.04)
+                gx = x + side*((.74 if b.sf or key=="rector" else 1.01)+k*1.04)
                 gy = start+d*(4.1 if b.sf else 3.76)
-                b.box("silver",gx,gy,z+.491,.282,1.414,.982)
-                b.box("blackgreen",gx,gy,z+.992,.298,1.38,.074)
-                b.box("steel",gx,gy,z+.147,.303,1.426,.269)
-                for hand in SIDES:
-                    b.box("black",gx,gy+.511*hand,z+1.053,.218,.268,.092)
-                    b.box("teal",gx,gy+.511*hand,z+1.102,.157,.161,.014)
-                    b.box("globe",gx,gy+.715*hand,z+.821,.105,.025,.089)
-                b.rod("steel",(gx,gy,z+.808),(gx,gy+.56,z+.808),.043)
-                if k:
-                    b.rod("steel",(gx,gy,z+.753),(gx-side*.803,gy,z+.753),.026)
-            if b.sf:
-                # A glazed booth and system diagram flank the circulation space.
-                bx = x+side*(room-.64)
+                fare_fixtures.turnstile(b,gx,gy,z,d,arms=-side if k else False)
+            if b.sf and side<0:
+                bx = x+side*(room-.70)
                 by = start+6.84*d
-                b.box("silver",bx,by,z+.51,1.26,1.91,1.02)
-                b.box("glass",bx,by,z+1.62,1.236,1.89,1.20)
-                b.box("black",bx,by,z+2.35,1.33,2.006,.26)
-                for u in (-.91,0,.91):
-                    b.box("steel",bx-side*.623,by+u,z+1.62,.04,.043,1.24)
-                b.rect("diagram" if side<0 else "poster",bx,by-.966*d,z+1.61,.71,.99,"S" if d>0 else "N")
+                fare_fixtures.booth(b,bx,by,z,d,"diagram")
     b.flush("Fare hall")
     b.stairs(x,base,d,w,n,z,(STREET-z)/n,landing=False)
     street_holes.append(aperture(x,w,hole,end))
@@ -297,34 +333,41 @@ def pavement(b, holes):
         center = (v[f[0]]+v[f[1]]+v[f[2]]) / 3
         if any(inside(center,loop) for loop in loops[1:]):
             continue
-        b.face("paving",[(v[i].x,v[i].y,STREET) for i in f])
+        def height(point):
+            northing = -point.x*sin(turn)+point.y*cos(turn)+origin[1]
+            return levels.street(northing)
+        b.face("paving",[(v[i].x,v[i].y,height(v[i])) for i in f])
         b.uvs[-3:] = [(v[i].x/4.8,v[i].y/4.8) for i in f]
     b.flush("Plaza",warp=False)
 
 
 def build(b):
+    global STREET
     flights = []
     holes, roads = [], []
     if b.sf:
-        for start,d,key in [(-52,-1,"ferry"),(-7,1,"park"),(39,1,"park")]:
-            flights.append((0,start,d,2.334,key,"headhouse"))
+        for start,d,key,level_key in [(-45,-1,"ferry","plaza"),(-7,1,"park","middle"),(39,1,"park","battery")]:
+            flights.append((0,start,d,2.334,key,"headhouse",level_key))
     else:
         for sign in SIDES:
             for d in SIDES:
                 y = 66.42 if d>0 and sign>0 else 68.93*d
                 flights.append((sign*(b.wall-1.025),y,d,1.902,"rector" if d>0 else "edgar",
-                                "greenwich" if sign>0 else "southbound"))
+                                "greenwich" if sign>0 else "southbound",None))
         holes.append(aperture(-b.wall+.831,1.53,3.144,15.144))
     b.layer("15 | Fare halls and street entrances")
-    for x,start,d,width,key,name in flights:
-        end = start+d*TREAD*(22 if b.sf else 21)
-        holes.append(aperture(x,width,start+1.21*d,end))
+    for x,start,d,width,key,name,level_key in flights:
+        steps = levels.flight(level_key)[0] if b.sf else 21
+        STREET = levels.BATTERY if level_key=="battery" else levels.PLAZA if b.sf else levels.RECTOR
+        end = start+d*TREAD*steps
+        paired = b.sf and level_key in ("plaza","battery")
+        holes.append(lower_aperture(x,width,start+1.21*d,end,paired))
         twin = not b.sf and x>0 and d<0
-        hall(b,x,end,d,width,key,name,roads,twin=1 if twin else 0)
+        hall(b,x,end,d,width,key,name,roads,twin=1 if twin else 0,
+             transfer=b.sf and key=="ferry",level_key=level_key)
         if twin:
             hall(b,x+3.74,end,d,width,key,name,roads,twin=-1)
     if not b.sf:
-        # Enclose the middle landing above the two opposing stair flights.
         x = -b.wall+.831
         for sign in SIDES:
             b.box("china",x,9.144+sign*6.08,6.426,2.52,.166,3.98)
@@ -333,6 +376,9 @@ def build(b):
             b.box("china",-7.39,y,6.426,.12,4.60,3.98)
         b.box("ivory",-6.32,9.144,8.218,2.42,12.18,.396)
         hall(b,x,7.744,1,1.53,"rector","exitonly",roads,True)
+    STREET = levels.PLAZA if b.sf else levels.RECTOR
+    if b.sf:
+        public_access.draw(b,roads,aperture,headhouse)
     ceiling(b,holes)
     b.layer("16 | Street")
     pavement(b,roads)

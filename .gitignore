@@ -1,3 +1,5 @@
 .godot/
 .DS_Store
 *.tmp
+
+/local_posters/

@@ -16,17 +16,22 @@ func _test() -> void:
     layout = scene.get_node("Railway").layout
     for i in 8: await physics_frame
     viewer.set_physics_process(false)
-    for station in [sf,rc]:
-        for side: int in [-1,1]:
-            for d: int in [-1,1]:
-                var x := 0.0 if station==sf else 5.8647*side
-                var start := (-52.0 if d<0 else (-7.0 if side<0 else 39.0)) if station==sf else (66.42 if d>0 and side>0 else 68.93*d)
-                if station==sf and d<0 and side>0: continue
-                var end := start+d*(21.218 if station==sf else (18.398 if d>0 else 15.508))
-                var lane := x if station==sf or (side>0 and d>0) else side*6.278
-                var path := [point(station,lane,start-(1.4 if station==sf else 3.0)*d),point(station,lane,start),
-                        point(station,x,start+5*d),point(station,x,start+8*d),point(station,x,end+2.6*d)]
-                walk(path, station)
+    for flight in [[-45.0,-1,8.030,15.2182],[-7.0,1,3.890,15.2182],[39.0,1,5.883,14.3832]]:
+        var start: float = flight[0]
+        var d: int = flight[1]
+        var lower := roundf(flight[2]/.172)*.286
+        var upper := roundf((flight[3]-1.0922-flight[2])/.172)*.286
+        var end := start+d*(lower+8.92+upper)
+        walk([point(sf,0,start-1.6*d),point(sf,0,start),point(sf,0,start+d*(lower+.6)),
+            point(sf,0,end+2.6*d)],sf,false,flight[3])
+    for side: int in [-1,1]:
+        for d: int in [-1,1]:
+            var x := 5.8647*side
+            var start := 66.42 if d>0 and side>0 else 68.93*d
+            var end := start+d*(18.398 if d>0 else 15.508)
+            var lane := x if side>0 and d>0 else side*6.278
+            walk([point(rc,lane,start-3.0*d),point(rc,lane,start),point(rc,x,start+5*d),
+                point(rc,x,start+8*d),point(rc,x,end+2.6*d)],rc)
     walk([point(rc,6.278,-65.93),point(rc,6.278,-68.93),point(rc,5.8647,-76.55),
         point(rc,9.6047,-76.55),point(rc,9.6047,-87.04)],rc)
     for d: int in [-1,1]:
@@ -47,18 +52,18 @@ func _test() -> void:
         var route := [viewer.global_position,lead.to_global(Vector3(.82,1.11,-4.8))]
         if station==sf:
             route.append_array([lead.to_global(Vector3(-2.10,1.11,-4.8)),point(sf,3.10,68),point(sf,2.24,61),
-                point(sf,2.21,37.6),point(sf,0,37.6),point(sf,0,46),point(sf,0,63)])
+                point(sf,2.21,37.6),point(sf,0,37.6),point(sf,0,49),point(sf,0,72.0)])
         else:
             route.append_array([lead.to_global(Vector3(1.89,1.11,-4.8)),point(rc,3.8,65.48),point(rc,5.8647,65.48),
                 point(rc,5.8647,87.4)])
-        walk(route, station, true)
+        walk(route, station, true, 14.3832 if station==sf else 8.44)
     print("Exits: ",walked," trips, ",failures," failures.")
     await finish(scene)
 
 func point(station: Node3D,x: float,s: float) -> Vector3:
     return layout.sf_point(s,x) if station==sf else station.to_global(Vector3(x,0,-s))
 
-func walk(route: Array, station: Node3D, from_train := false) -> void:
+func walk(route: Array, station: Node3D, from_train := false, street_y := 8.44) -> void:
     var height := 1.0922 if station==sf else 1.076325
     if not from_train:
         viewer.global_position = route[0]+Vector3.UP*(height+.01)
@@ -93,7 +98,7 @@ func walk(route: Array, station: Node3D, from_train := false) -> void:
         var pos := station.to_local(viewer.global_position)
         print(station.name," from ",station.to_local(route[0])," to ",pos," stuck=",stuck)
         check(float(not stuck and viewer.is_on_floor()),1,"walking contact")
-        check(pos.y,8.44 if up else height,"street or platform",.008)
+        check(pos.y,street_y if up else height,"street or platform",.008)
         walked+=1
         if stuck: break
         route.reverse()

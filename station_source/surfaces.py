@@ -4,7 +4,7 @@ import csv
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 out = Path(__file__).parent / "maps"
 out.mkdir(exist_ok=True)
@@ -16,13 +16,20 @@ white = "#f6f5f0"
 red = "#b6352e"
 
 
-def label(im, box, word, color=white, font="Arial Bold"):
+def label(im, box, word, color=white, font="Helvetica"):
     x, y, w, h = box
-    ft = ImageFont.truetype(str(fonts / (font + ".ttf")), int(max(100, h * 1.6)))
+    signage = font in ("Helvetica","Arial Narrow Bold")
+    path = Path("/System/Library/Fonts/HelveticaNeue.ttc") if signage else fonts / (font + ".ttf")
+    ft = ImageFont.truetype(str(path), int(max(100, h * 1.6)), index=10 if signage else 0)
     bounds = ft.getbbox(word)
     mask = Image.new("L", (bounds[2] - bounds[0], bounds[3] - bounds[1]))
     ImageDraw.Draw(mask).text((-bounds[0], -bounds[1]), word, font=ft, fill=255)
-    im.paste(color, (x, y, x + w, y + h), mask.resize((w, h), Image.Resampling.LANCZOS))
+    if signage:
+        scale = min(w/mask.width,h/mask.height)
+        ww,hh = max(1,round(scale*mask.width)),max(1,round(scale*mask.height))
+        im.paste(color,(x,y+(h-hh)//2,x+ww,y+(h-hh)//2+hh),mask.resize((ww,hh),Image.Resampling.LANCZOS))
+    else:
+        im.paste(color,(x,y,x+w,y+h),mask.resize((w,h),Image.Resampling.LANCZOS))
 
 
 def save(name, im):
@@ -205,16 +212,19 @@ for key, a, b in [
         white,
     )
     label(im, (197, 27, 178, 70), "Exit")
-    for j, w in enumerate((a, b)):
-        label(im, (407, 26 + 85 * j, min(570, len(w) * 46), 68), w)
+    lines = ("South Ferry","Whitehall St","State St, Battery Park") if key=="park" else (a,b)
+    step = 60 if len(lines)==3 else 85
+    for j, word in enumerate(lines):
+        label(im,(407,26+step*j,min(570,len(word)*46),step-8),word)
     d.line((0, 15, 1024, 15), "#e0e0e0", 3)
     save(key, im)
 im = Image.new("RGB", (1024, 244), ink)
 d = ImageDraw.Draw(im)
 d.ellipse((25, 28, 210, 213), "#cb2639")
 label(im, (86, 52, 55, 128), "1")
-label(im, (243, 28, 737, 87), "to Van Cortlandt Pk")
-label(im, (243, 136, 491, 76), "242 Street")
+label(im, (243, 26, 737, 72), "To Van Cortlandt Pk")
+label(im, (243, 103, 491, 62), "242 Street")
+label(im, (243, 171, 286, 45), "all times")
 save("uptown", im)
 
 # Station information: a local diagram derived from this project's MTA stop list.
@@ -286,19 +296,60 @@ save("trash", im)
 # Street level globe entrances and overhead station signs.
 tile("paving", (166, 162, 154), 4, 9, 0.6)
 for key, name, line in [
-    ("headhouse", "South Ferry", "Uptown & The Bronx"),
-    ("greenwich", "Rector St", "Uptown & The Bronx"),
-    ("southbound", "Rector St", "Downtown to South Ferry"),
-    ("exitonly", "Exit Only", "Rector St   /   No Entry"),
+    ("headhouse", "South Ferry Subway Station", ""),
+    ("greenwich", "Rector Street Station", "Uptown & The Bronx"),
+    ("southbound", "Rector Street Station", "To South Ferry"),
+    ("exitonly", "Exit Only", "Rector Street Station"),
 ]:
     im = Image.new("RGB", (1024, 320), "#101315")
     d = ImageDraw.Draw(im)
     d.rectangle((0, 15, 1024, 21), "#fcfdfc")
     label(im, (28, 42, 470 if key != "headhouse" else 566, 89), name)
-    label(im, (31, 188, 726, 62), line)
+    if line:
+        label(im, (31, 188, 726, 62), line)
     d.ellipse((795, 62, 993, 260), "#e52b29")
     label(im, (858, 100, 54, 117), "1")
     save(key, im)
+
+def route_bullet(im, x, y, letter, diameter=96):
+    color = "#ee352e" if letter=="1" else "#fccc0a"
+    text = "#fafafa" if letter=="1" else "#171717"
+    ImageDraw.Draw(im).ellipse((x,y,x+diameter,y+diameter),fill=color)
+    ft = ImageFont.truetype("/System/Library/Fonts/HelveticaNeue.ttc", round(.71*diameter), index=10)
+    ImageDraw.Draw(im).text((x+diameter/2,y+diameter/2),letter,fill=text,font=ft,anchor="mm")
+
+
+def portal_plate(key, rows, width, routes):
+    im = Image.new("RGB",(width,320),"#101315")
+    ImageDraw.Draw(im).rectangle((0,13,width,20),fill="#f3f4f3")
+    for x,y,w,h,word in rows:
+        label(im,(x,y,w,h),word)
+    for x,letter in routes:
+        route_bullet(im,x,98,letter,103)
+    save(key, im)
+
+
+portal_plate("plaza_portal", [
+    (24,95,540,95,"South Ferry Station"),(698,95,232,95,"Subway"),
+    (965,95,590,95,"Whitehall St Station"),
+], 1820,[(565,"1"),(1558,"R"),(1684,"W")])
+portal_plate("battery_portal", [
+    (24,65,780,98,"South Ferry Subway Station"),(24,178,460,74,"Elevator"),
+],1024,[(881,"1")])
+portal_plate("whitehall_portal", [(25,83,725,92,"Whitehall St Station"),(25,175,450,62,"Subway")],
+             1024,[(770,"R"),(895,"W")])
+
+source = out.parent / "poster_originals"
+poster_ids = ["53230882647","53232055978","53232056028","53232251465","53232251470","53232251500"]
+for index,poster_id in enumerate(poster_ids):
+    path = source/(poster_id+".jpg")
+    if not path.is_file():
+        continue
+    art = ImageOps.contain(Image.open(path).convert("RGB"),(520,748),Image.Resampling.LANCZOS)
+    mount = Image.new("RGB",(544,768),"#242528")
+    mount.paste(art,((544-art.width)//2,(768-art.height)//2))
+    save(f"advert_{index}",mount)
+
 
 # Cast-in-place tunnel lining. U climbs the wall, V follows the chainage.
 n = 1024

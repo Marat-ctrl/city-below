@@ -2,7 +2,6 @@ shader_type spatial;
 
 uniform sampler2D slabs : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D patina : filter_linear_mipmap, repeat_enable;
-uniform sampler2D visibility : filter_linear_mipmap, repeat_disable;
 uniform sampler2D edge_colour : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D edge_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform int course : hint_enum("Stone", "Tactile", "Nosing", "Inlay");
@@ -18,9 +17,9 @@ void vertex() {
 }
 
 void fragment() {
-    float light = texture(visibility, station_m / vec2(24.0, 192.0) + 0.5).r;
+    float light = 1.0;
     vec4 wear = texture(patina, station_m * 0.193);
-    float dirt = clamp(wear.a + 0.32 * (1.0-light), 0.0, 1.0);
+    float dirt = wear.a;
     float grain = texture(patina, station_m * 1.41).a;
     if (course == 0) {
         // RG = tangent slopes, B = stone value, A = perceptual roughness.
