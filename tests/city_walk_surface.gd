@@ -85,6 +85,13 @@ func run() -> void:
     terrain.call("set_street_holes",[[manhattan,Vector3.BACK,1.55,4.0]])
     expect(terrain.call("street_open_at",manhattan-Vector3.BACK*2.9),"aperture runs inward from the true pin")
     expect(not terrain.call("street_open_at",manhattan+Vector3.BACK*.25),"surface continues in front of the pin")
+    expect(not terrain.call("street_open_at",manhattan+Vector3.BACK*.010),"no exposed strip between apron and sidewalk")
+    expect(terrain.call("street_open_at",manhattan-Vector3.BACK*.010),"the opening still starts at the apron edge")
+    var rotated := Vector3(.38,0,-.925).normalized()
+    terrain.call("set_street_holes",[[manhattan,rotated,1.55,4.0]])
+    expect(not terrain.call("street_open_at",manhattan+rotated*.010),"the same seam closes on diagonal stair mouths")
+    expect(terrain.call("street_open_at",manhattan-rotated*.010),"diagonal mouths keep their full stair width")
+
     expect(not terrain.call("street_open_at",manhattan-Vector3.BACK*2.9+Vector3.RIGHT*2),"rest of sidewalk is retained")
     terrain.clear_surface()
     expect(not terrain.visible,"street visuals stay out of underground views")

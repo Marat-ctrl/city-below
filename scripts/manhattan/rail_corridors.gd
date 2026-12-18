@@ -5,6 +5,7 @@ const Culver := preload("res://scripts/manhattan/culver_tracks.gd")
 const Fourth := preload("res://scripts/manhattan/fourth_avenue_tracks.gd")
 const Brighton := preload("res://scripts/manhattan/brighton_tracks.gd")
 const ARCHIVE := "res://data/mta_rail_corridors.json"
+const HUDSON_CROSSOVER := "res://data/mta_hudson_yards_north_crossover.json"
 const PLATFORM_DEPTH_FT := {"138":20.0,"726":125.0}
 
 class Corridor:
@@ -29,9 +30,17 @@ var _sections: Dictionary = {}
 var _platform_marks: Dictionary = {}
 var _railheads: Dictionary = {}
 var _project: Callable
+var _hudson_diagonals: Array[PackedVector3Array] = []
 
 func configure(lines: Array, stops: Array, project: Callable, ground: Dictionary, platform_height: float) -> void:
     _project = project
+    _hudson_diagonals.clear()
+    var hudson: Variant = JSON.parse_string(FileAccess.get_file_as_string(HUDSON_CROSSOVER))
+    if hudson is Dictionary:
+        for coordinates: Array in hudson.get("diagonals",{}).values():
+            var diagonal := PackedVector3Array()
+            for sample: Array in coordinates: diagonal.append(project.call(sample[0],sample[1]))
+            if diagonal.size()>=2: _hudson_diagonals.append(diagonal)
     var archive: Variant = JSON.parse_string(FileAccess.get_file_as_string(ARCHIVE))
     if not archive is Dictionary: return
     var sections: Dictionary = archive.get("sections",{})
@@ -81,6 +90,11 @@ func configure(lines: Array, stops: Array, project: Callable, ground: Dictionary
                 paths[i] = _canal_local(paths[i])
             elif sections.has("canal_bridge") and is_canal_bridge(route,variant):
                 paths[i] = _join(paths[i],sections.canal_bridge)
+
+func passenger_crossover(route: String) -> Dictionary:
+    if _physical_route(route)!="7" or _hudson_diagonals.size()!=2: return {}
+    return {"station_id":"726","berth_key":"flushing:726","diagonals":_hudson_diagonals}
+
 
 func level(lat: float, lon: float, route: String, baseline: float) -> float:
     var key := _physical_route(route)

@@ -1,0 +1,51 @@
+{
+  "source": "https://data.ny.gov/d/dyuj-5if7",
+  "photo": "https://www.flickr.com/photos/mtaphotos/9127173790",
+  "scope": "Hudson Yards public 7 approach north of platform; WGS84 latitude/longitude from MTA Track LRS DOS_Track_Network. No source elevations.",
+  "diagonals": {
+    "IRT-CC-51B_51A": [
+      [
+        40.756801346,
+        -74.001331591
+      ],
+      [
+        40.756962766,
+        -74.00117346
+      ],
+      [
+        40.757094817,
+        -74.001024208
+      ],
+      [
+        40.757226841,
+        -74.000874955
+      ],
+      [
+        40.75738826,
+        -74.000716822
+      ]
+    ],
+    "IRT-CC-53A_53B": [
+      [
+        40.756741347,
+        -74.001189663
+      ],
+      [
+        40.756928704,
+        -74.001092859
+      ],
+      [
+        40.757094817,
+        -74.001024208
+      ],
+      [
+        40.757260902,
+        -74.000955557
+      ],
+      [
+        40.757448259,
+        -74.000858751
+      ]
+    ]
+  }
+}

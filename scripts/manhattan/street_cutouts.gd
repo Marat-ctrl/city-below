@@ -1,8 +1,10 @@
 extends RefCounted
 
 const LIMIT := 16
+const MOUTH_JOIN_TOLERANCE := .001
 const CODE := """
 uniform int street_hole_count = 0;
+uniform float mouth_join_tolerance = 0.001;
 uniform vec4 street_holes[16];
 uniform vec4 street_directions[16];
 
@@ -17,7 +19,7 @@ bool in_street_hole(vec2 position) {
             vec2 outwards = street_directions[i].xy;
             float along = dot(delta, outwards);
             float across = dot(delta, vec2(outwards.y, -outwards.x));
-            if (along <= .016 && along >= -hole.w && abs(across) <= hole.z) {
+            if (along <= mouth_join_tolerance && along >= -hole.w && abs(across) <= hole.z) {
                 return true;
             }
         }
@@ -65,6 +67,7 @@ static func apply(material: ShaderMaterial, data: Array[Vector4]) -> void:
         wells[i] = data[2*i]
         angles[i] = data[2*i+1]
     material.set_shader_parameter("street_hole_count",data.size()/2)
+    material.set_shader_parameter("mouth_join_tolerance",MOUTH_JOIN_TOLERANCE)
     material.set_shader_parameter("street_holes",wells)
     material.set_shader_parameter("street_directions",angles)
 
@@ -75,6 +78,6 @@ static func contains(point: Vector3, data: Array[Vector4]) -> bool:
         var direction := Vector2(data[i+1].x,data[i+1].y)
         var delta := Vector2(point.x-hole.x,point.z-hole.y)
         var along := delta.dot(direction)
-        if along <= .016 and along >= -hole.w and absf(delta.cross(direction)) <= hole.z:
+        if along <= MOUTH_JOIN_TOLERANCE and along >= -hole.w and absf(delta.cross(direction)) <= hole.z:
             return true
     return false

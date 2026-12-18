@@ -162,6 +162,60 @@ func build(lines: Array, project: Callable, elevation: Callable = Callable(),
         _render_grid.clear()
         _merge_grid.clear()
 
+func add_terminal_crossing(label: String, paths: Array[PackedVector3Array]) -> void:
+    if paths.size()!=4: return
+    var junction := Node3D.new()
+    junction.name=label
+    junction.position=paths[0][0]
+    _generated.add_child(junction)
+    var railheads: Array[PackedVector3Array] = []
+    for road in paths:
+        var rights := _track_rights(road)
+        for side in [-1,1]:
+            var head := PackedVector3Array()
+            for i in road.size(): head.append(road[i]+rights[i]*side*RAIL_OFFSET-junction.position)
+            railheads.append(head)
+    var detail := Extrusion.new()
+    var afar := Extrusion.new()
+    for i in 4:
+        var route := railheads[i]
+        var frame := _track_rights(route)
+        var start := -1
+        for j in route.size():
+            var overlaps := false
+            for k in range(0 if i>=2 else 4,railheads.size()):
+                if (i >> 1)==(k >> 1) or (k<4 and k>=i): continue
+                if _near_head(route[j],railheads[k],.085):
+                    overlaps=true
+                    break
+            if not overlaps:
+                if start<0: start=j
+                if j<route.size()-1: continue
+            var end := j-int(overlaps)
+            if start>=0 and end>start:
+                detail.rail(route,frame,0.0,start,end)
+                afar.bar("running",route,frame,0.0,HEAD_WIDTH,-.077,0.0,start,end)
+            start=-1
+    _mesh(junction,"Switch rail profiles",detail,0.0,DETAIL_RANGE)
+    _mesh(junction,"Switch railheads",afar,DETAIL_RANGE,RAIL_RANGE)
+
+
+static func _track_rights(points: PackedVector3Array) -> PackedVector3Array:
+    var rights := PackedVector3Array()
+    for i in points.size():
+        var step := points[mini(i+1,points.size()-1)]-points[maxi(i-1,0)]
+        rights.append(step.cross(Vector3.UP).normalized())
+    return rights
+
+
+static func _near_head(point: Vector3, rail: PackedVector3Array, limit: float) -> bool:
+    var threshold := limit*limit
+    for i in range(1,rail.size()):
+        if point.distance_squared_to(Geometry3D.get_closest_point_to_segment(point,rail[i-1],rail[i]))<threshold:
+            return true
+    return false
+
+
 func stream_view(eye: Vector3, budget := 3) -> void:
     if not _streamed or not is_instance_valid(_generated): return
     var at := Vector2(eye.x,eye.z)

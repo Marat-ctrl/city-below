@@ -33,6 +33,7 @@ const RailCrossings := preload("res://scripts/manhattan/rail_crossings.gd")
 const Culver := preload("res://scripts/manhattan/culver_tracks.gd")
 const Fourth := preload("res://scripts/manhattan/fourth_avenue_tracks.gd")
 const Pelham := preload("res://scripts/manhattan/pelham_tracks.gd")
+const Flushing := preload("res://scripts/manhattan/flushing_tracks.gd")
 const Flatbush := preload("res://scripts/manhattan/flatbush_tracks.gd")
 const Brighton := preload("res://scripts/manhattan/brighton_tracks.gd")
 const RailCorridors := preload("res://scripts/manhattan/rail_corridors.gd")
@@ -97,6 +98,7 @@ var fourth := Fourth.new()
 var brighton := Brighton.new()
 var flatbush := Flatbush.new()
 var pelham := Pelham.new()
+var flushing := Flushing.new()
 var _brighton_north := Vector3.INF
 var rail_corridors := RailCorridors.new()
 var transfer_layouts: Dictionary = {}
@@ -294,6 +296,7 @@ func _load_network() -> void:
         _prepare_city_heights()
         flatbush.configure(lines,stops,project,_base_city_route_level)
         pelham.configure(lines,stops,project,_base_city_route_level)
+        flushing.configure(lines,stops,project,_base_city_route_level)
     if citywide_mode:
         for entry: Dictionary in evidence.entries:
             for id in AuthoredLineOne.STAIR_PINS:
@@ -315,9 +318,8 @@ func _load_network() -> void:
         pelham.attach_stations(placements,by_id)
     _put_widenings_in_cells()
     _index_transfers()
-    var terminal_turnout := Callable(_authored_link,"terminal_crossover") if is_instance_valid(_authored_link) else Callable()
     traffic.build(lines if citywide_mode else MapServiceFeed.game_lines(lines),stops,project,
-        _rail_level,_platform_axis,_local_spacing,_platform_lead,_allows_track_span,_line_one_path,_line_one_right,terminal_turnout)
+        _rail_level,_platform_axis,_local_spacing,_platform_lead,_allows_track_span,_line_one_path,_line_one_right,_terminal_crossover)
     if citywide_mode:
         traffic.enable_spacing()
         borough_map.set_outer_services([],[])
@@ -390,19 +392,23 @@ func _render_station_trains(delta: float) -> void:
     if citywide_mode and stop.id in Fourth.LOCAL_STOPS and "D" not in routes: routes.append("D")
     if citywide_mode and stop.id in Culver.LOCAL_STOPS: routes.append("FX")
     if citywide_mode and stop.id in Pelham.STOPS and "6X" not in routes: routes.append("6X")
+    if citywide_mode and stop.id in Flushing.STOPS and "7X" not in routes: routes.append("7X")
     var radius := 2600.0 if citywide_mode else WALK_VIEW
     var view := fly_camera if fly_camera.current else camera
     if citywide_mode: track_mesh.stream_view(view.global_position,3)
     if is_instance_valid(_authored_link): _authored_link.update_observer(view.global_position)
-    var candidates: Array = traffic.sample_near(body.global_position,radius,4.8,routes,train_draw.visible_consist_ids())
+    var upper_track := citywide_mode and String(stop.id)=="705"
+    var visit_height := Flushing.FLYOVER+.42 if upper_track else 4.8
+    var candidates: Array = traffic.sample_near(body.global_position,radius,visit_height,routes,train_draw.visible_consist_ids())
     var visible_trains: Array[Dictionary] = []
     var deck_y := placements[current_index].origin.y
     for row: Dictionary in candidates:
         if row.route not in routes or row.id == passenger.train_id: continue
         var on_level := false
+        var visibility_height := visit_height if upper_track and row.route=="7X" else 6.0
         for car: Dictionary in row.car_samples:
             var at: Vector3 = car.position
-            if absf(at.y-deck_y) < 6.0:
+            if absf(at.y-deck_y) < visibility_height:
                 on_level = true
                 break
         if on_level: visible_trains.append(row)
@@ -855,6 +861,7 @@ func _locate_stations() -> void:
             var pin := project(float(entry.lat),float(entry.lon))
             pin.y = terrain.ground_at(pin.x,pin.z)
             if pin.is_finite(): frame = AuthoredLineOne.anchored_frame(id,frame,pin)
+        if citywide_mode and flushing.has_station(id): frame = flushing.station_frame(id)
         placements.append(frame)
 
 func _station_forward(path: PackedVector3Array, span: int, station: Vector3, fallback: Vector3) -> Vector3:
@@ -946,6 +953,12 @@ func _nearest_rule(point: Vector3, family: String, across: float, along: float, 
         result = [transform,local,rule[2],rule[3],baseline,rule[5]]
     return result
 
+func _terminal_crossover(route: String) -> Dictionary:
+    if not citywide_mode: return {}
+    if route=="1" and is_instance_valid(_authored_link): return _authored_link.terminal_crossover(route)
+    return rail_corridors.passenger_crossover(route)
+
+
 func _line_one_path(route: String, points: PackedVector3Array) -> PackedVector3Array:
     if route == "1" and is_instance_valid(_authored_link):
         return _authored_link.splice(route,points)
@@ -959,6 +972,8 @@ func _line_one_right(route: String, point: Vector3, fallback: Vector3) -> Vector
 
 func _local_spacing(point: Vector3, family: String, route := "", variant := "") -> float:
     if citywide_mode:
+        var flushing_width := flushing.spacing(point,route)
+        if is_finite(flushing_width): return flushing_width
         var width := flatbush.width(point,route,variant)
         if is_finite(width): return width
         width = pelham.spacing(point,route)
@@ -1008,7 +1023,7 @@ func _platform_axis(point: Vector3, family: String, route := "", heading := Vect
     var fitted := _station_axis(point,family,route,heading)
     if not citywide_mode: return fitted
     fitted = flatbush.align(point,fitted,route,variant)
-    return pelham.align(point,fitted,route)
+    return flushing.align(point,pelham.align(point,fitted,route),route)
 
 func _station_axis(point: Vector3, family: String, route: String, heading: Vector3) -> Vector3:
     # The 5 serves the 2/5 platform at 149 St, not the nearby crossing 4 platform.
@@ -1388,6 +1403,7 @@ func _show_station(index: int, place_observer: bool) -> void:
         track_mesh.replace_station_visuals(_replaced_rail_visual)
         track_mesh.build(lines,project,_rail_level,_local_spacing,_platform_axis,_platform_lead,_allows_track_span,citywide_mode,_line_one_path)
         if is_instance_valid(_authored_link): _authored_link.build_art()
+        track_mesh.add_terminal_crossing("HudsonYardsApproach",traffic.terminal_mesh_paths("726"))
         track_ready = true
     if loaded_complex != key:
         _make_complex(key)
@@ -2296,6 +2312,17 @@ func _finish(station: Dictionary) -> Dictionary:
         result["platform_shift"] = width-StationKit.TRACK_X
         result["tracks"] = 3
         if id in ["618","617","616","615","614"]: result["no_platform_crossover"] = true
+    if citywide_mode and flushing.has_station(id):
+        var width := flushing.station_width(id)
+        result["form"] = "dual" if id in Flushing.ISLAND_STOPS else "side"
+        result["reversible_center"] = id in Flushing.ISLAND_STOPS
+        result["through_offset"] = width
+        result["platform_shift"] = width-StationKit.TRACK_X
+        result["tracks"] = 3
+        if id=="702": result["willets_center"] = flushing.station_middle(id)
+        if id=="705":
+            result["flushing_flyover"] = Flushing.FLYOVER
+            result["flushing_flyover_x"] = flushing.station_middle(id)
     return result
 
 func _attach_station_evidence(model: Node3D, station: Dictionary) -> void:

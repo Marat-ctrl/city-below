@@ -152,6 +152,9 @@ var _subway_four_tracks := false
 var _raised_passage := false
 var _carroll_tracks := false
 var _pelham_tracks := false
+var _willets_center := NAN
+var _flushing_flyover := 0.0
+var _flushing_flyover_x := 0.0
 var _platform_shift := 0.0
 var _edge_x := EDGE_X
 var _wall_x := WALL_X
@@ -216,7 +219,10 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     _open_four_tracks = bool(profile.get("brighton_tracks",false)) or (culver and _style=="elevated")
     _subway_four_tracks = bool(profile.get("fourth_tracks",false)) or (culver and _style!="elevated")
     _carroll_tracks = culver and id=="F21"
-    _pelham_tracks = bool(profile.get("pelham_tracks",false))
+    _pelham_tracks = bool(profile.get("pelham_tracks",profile.get("reversible_center",false)))
+    _willets_center = float(profile.get("willets_center",NAN))
+    _flushing_flyover = float(profile.get("flushing_flyover",0.0))
+    _flushing_flyover_x = float(profile.get("flushing_flyover_x",0.0))
     _platform_shift = float(profile.get("platform_shift",0.0))
     _edge_x = EDGE_X+_platform_shift
     _wall_x = WALL_X+_platform_shift
@@ -279,6 +285,8 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
             _concourse()
         else:
             _landing = Vector3.INF
+    if is_finite(_willets_center): _willets_island()
+    if _flushing_flyover>0.0: _flushing_upper_tracks()
     if _crosswalk: _platform_subway()
     if _form=="side" and _bypass_offset>0.0: _bypass_partition()
     if _raised_passage: _mezzanine_over_tracks()
@@ -470,9 +478,12 @@ func _make_lighting() -> void:
 
 
 func boarding_geometry() -> Dictionary:
-    return {"stair_bounds":get_meta("stair_bounds",[]),"frame":global_transform,
+    var geometry := {"stair_bounds":get_meta("stair_bounds",[]),"frame":global_transform,
         "form":_form,"edge":_track_offset-1.43 if _form=="island" else _edge_x,
         "island_edge":maxf(0.0,_bypass_offset-1.43),"outer":_wall_x,"half_length":.5*_length}
+    if is_finite(_willets_center):
+        geometry["platform_spans"] = [Vector2(-_wall_x,-_edge_x),_willets_edges()]
+    return geometry
 
 
 func walk_spawn(side: int = 1) -> Vector3:
@@ -872,6 +883,9 @@ func _hall_z() -> float:
 
 func _stair_centres() -> Array:
     var offset := 5.28+_platform_shift
+    if is_finite(_willets_center):
+        var edges := _willets_edges()
+        return [-offset,(edges.x+edges.y)*.5,offset]
     if _form=="mixed": return [-offset,0.0,offset]
     return [0.0] if _form == "island" else [-offset,offset]
 
@@ -1443,6 +1457,53 @@ func _elevated() -> void:
                 _box("structure", (foot + end) * .5, Vector3(vector.length(), .192, .173),
                     _girder, false, atan2(vector.y, vector.x))
 
+
+func _willets_edges() -> Vector2:
+    return Vector2(_willets_center+1.43,_track_offset-1.43)
+
+func _willets_island() -> void:
+    var edges := _willets_edges()
+    var width := edges.y-edges.x
+    var x := (edges.x+edges.y)*.5
+    _deck("structure",Vector3(x,PLATFORM_Y-.25,0),Vector3(width,.50,_length),_stone.darkened(.30),true)
+    _deck("floor",Vector3(x,PLATFORM_Y-.015,0),Vector3(width-.035,.032,_length-.02),_stone.lightened(.06))
+    for edge: int in [-1,1]:
+        var at := edges.x if edge<0 else edges.y
+        _box("tactile",Vector3(at-edge*.287,PLATFORM_Y+.007,0),Vector3(.564,.017,_length-.018),Color("#d5af38"))
+    _box("structure",Vector3(x,4.14,0),Vector3(width+.22,.15,74.0),_girder)
+    for z: float in [-32.0,-21.0,-10.0,10.0,21.0,32.0]:
+        if _crosswalk and z>_hall_z()-3.0 and z<_hall_z()+RUN+3.0: continue
+        _box("metal_column",Vector3(x,2.60,z),Vector3(.23,3.05,.23),_girder,true)
+        _box("diffuser",Vector3(x+.91,3.94,z),Vector3(.21,.045,2.05),Color("#e9e3cb"))
+        _fixture_points.append(Vector3(x+.91,3.65,z))
+    for z: float in [-21.0,21.0]:
+        _sign(Vector3(x,2.71,z),1,_name,["7","7X"],false)
+    for z: float in [-_length*.5+.09,_length*.5-.09]:
+        _box("metal",Vector3(x,PLATFORM_Y+.92,z),Vector3(width,.083,.08),_girder,true)
+
+func _flushing_upper_tracks() -> void:
+    var deck_y := _flushing_flyover-.57
+    var steel := Color("#3d4945")
+    _box("structure",Vector3(_flushing_flyover_x,deck_y,0),Vector3(2.72,.45,_length+.27),steel,true)
+    for side: float in [-1.0,1.0]:
+        var x := _flushing_flyover_x+side*1.50
+        for y: float in [deck_y,deck_y+1.19]:
+            _box("metal",Vector3(x,y,0),Vector3(.17,.18,_length+.27),steel)
+        for z: float in [-71.0,-51.0,-31.0,-11.0,11.0,31.0,51.0,71.0]:
+            _box("metal",Vector3(x,deck_y+.59,z),Vector3(.17,1.19,.18),steel)
+        for i in range(-9,9):
+            var a := Vector3(x,deck_y,i*8.0)
+            var b := Vector3(x,deck_y+1.19,(i+1)*8.0)
+            if absi(i)%2==0:
+                a.y += 1.19
+                b.y -= 1.19
+            var delta := b-a
+            var axis := delta.normalized()
+            var basis := Basis(Vector3.RIGHT,axis,Vector3.RIGHT.cross(axis))
+            _instance("metal",(a+b)*.5,basis.scaled_local(Vector3(.104,delta.length(),.119)),steel)
+        for z: float in [-65.8,-43.9,-22.0,0.0,22.0,43.9,65.8]:
+            _box("structure",Vector3(_flushing_flyover_x+side*2.39,(deck_y-.27)*.5,z),Vector3(.30,deck_y+.27,.32),steel,true)
+            _box("structure",Vector3(_flushing_flyover_x+side*1.22,deck_y-.32,z),Vector3(2.43,.31,.25),steel)
 
 func _end_guards(side: int) -> void:
     var inner := side*(_edge_x+.098)

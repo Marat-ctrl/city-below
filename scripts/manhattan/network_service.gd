@@ -315,7 +315,7 @@ func _berth_clearance(head: Dictionary) -> float:
 
 
 func _berth_key(run: Run) -> String:
-    return "%s:%s" % [run.corridor.route,run.corridor.turnout.station_id]
+    return String(run.corridor.turnout.get("berth_key","%s:%s" % [run.corridor.route,run.corridor.turnout.station_id]))
 
 
 func _prepare_spacing() -> void:
@@ -637,9 +637,10 @@ func _nearest_boardable_call(station_id: String, accepts_doors: Callable) -> Dic
         if not best_row.is_empty() and not _arrival_before(row,best_row): continue
         if accepts_doors.is_valid():
             var cars: Array[Transform3D] = []
+            var direction := int(leg.direction)
+            var side := _physical_side(run.corridor,direction)
             for car_index in CAR_COUNT:
-                cars.append(_physical_car_pose(run.corridor,float(leg.distance),int(leg.direction),
-                    float(leg.direction),car_index))
+                cars.append(_physical_car_pose(run.corridor,float(leg.distance),direction,side,car_index))
             if not bool(accepts_doors.call(cars)): continue
         best = call_at
         best_row = row
@@ -755,6 +756,9 @@ func _mark_distances(corridor: Corridor, allows_span: Callable) -> void:
 
 func _bind_turnout(corridor: Corridor, authored: Dictionary) -> void:
     if authored.is_empty() or authored.station_id not in corridor.terminuses: return
+    if authored.has("diagonals"):
+        _bind_passenger_crossover(corridor,authored)
+        return
     var first := _exact_vertex(corridor.points,authored.begin)
     var last := _exact_vertex(corridor.points,authored.end)
     if first<0 or last<0 or first==last: return
@@ -767,6 +771,118 @@ func _bind_turnout(corridor: Corridor, authored: Dictionary) -> void:
     corridor.turnout = authored.duplicate()
     corridor.turnout.merge({"first":first,"last":last,"departure":departure,"start_side":start_side,
         "gate":corridor.metres[last]+departure*12.0})
+
+
+func _bind_passenger_crossover(corridor: Corridor, published: Dictionary) -> void:
+    var diagonals: Array[Dictionary] = []
+    var departure: Dictionary = {}
+    var gate := -INF
+    for source: PackedVector3Array in published.diagonals:
+        var road := _fit_crossover_diagonal(corridor,source)
+        if road.is_empty(): return
+        diagonals.append(road)
+        if road.entry_side==-road.direction: departure=road
+        gate = maxf(gate,float(road.finish)*int(road.direction))
+    if departure.is_empty() or diagonals[0].entry_side==diagonals[1].entry_side: return
+    gate = (gate+12.0)*int(departure.direction)
+    corridor.turnout = {"station_id":published.station_id,"berth_key":published.berth_key,
+        "departure":departure.direction,"gate":gate,"departure_road":departure,"diagonals":diagonals}
+
+
+func _fit_crossover_diagonal(corridor: Corridor, source: PackedVector3Array) -> Dictionary:
+    var start := _horizontal_chainage(corridor,source[0])
+    var finish := _horizontal_chainage(corridor,source[-1])
+    if absf(finish-start)<24.0: return {}
+    var direction := 1 if finish>start else -1
+    var side := _nearer_road(corridor,start,source[0])
+    if side==_nearer_road(corridor,finish,source[-1]): return {}
+    var entry := _track_point(corridor,start,side)
+    var exit := _track_point(corridor,finish,-side)
+    var entry_shift := (entry-source[0]).slide(Vector3.UP)
+    var exit_shift := (exit-source[-1]).slide(Vector3.UP)
+    if maxf(entry_shift.length(),exit_shift.length())>7.5: return {}
+    var marks := PackedFloat64Array()
+    var controls := PackedVector3Array()
+    for i in source.size():
+        var at := _horizontal_chainage(corridor,source[i])
+        var mix := (at-start)/(finish-start)
+        var point := source[i]+entry_shift.lerp(exit_shift,mix)
+        point.y = _sample_center(corridor,at).y
+        marks.append(at*direction)
+        controls.append(point)
+    var tangents := PackedVector3Array()
+    tangents.append((_track_point(corridor,start+direction*.4,side)-_track_point(corridor,start-direction*.4,side))/.8)
+    for i in range(1,controls.size()-1):
+        var chord := marks[i+1]-marks[i-1]
+        if marks[i]<=marks[i-1] or marks[i]>=marks[i+1]: return {}
+        tangents.append((controls[i+1]-controls[i-1])/chord)
+    tangents.append((_track_point(corridor,finish+direction*.4,-side)-_track_point(corridor,finish-direction*.4,-side))/.8)
+    var samples := PackedVector3Array()
+    var chain := PackedFloat64Array()
+    for i in range(1,controls.size()):
+        var span := marks[i]-marks[i-1]
+        var cuts := ceili(span/.35)
+        for cut in cuts:
+            var t := float(cut)/cuts
+            var at := lerpf(marks[i-1],marks[i],t)*direction
+            var ease := t*t*(3.0-2.0*t)
+            var point := controls[i-1].lerp(controls[i],ease)
+            point += span*t*(1.0-t)*lerp(tangents[i-1],-tangents[i],t)
+            point.y = _sample_center(corridor,at).y
+            samples.append(point)
+            chain.append(at*direction)
+    samples.append(exit)
+    chain.append(finish*direction)
+    return {"start":start,"finish":finish,"direction":direction,"entry_side":side,"points":samples,"metres":chain}
+
+
+func _nearer_road(corridor: Corridor, chain: float, point: Vector3) -> int:
+    var a := (_track_point(corridor,chain,-1.0)-point).slide(Vector3.UP).length_squared()
+    var b := (_track_point(corridor,chain,1.0)-point).slide(Vector3.UP).length_squared()
+    return -1 if a<b else 1
+
+
+func _horizontal_chainage(corridor: Corridor, point: Vector3) -> float:
+    var nearest := INF
+    var chain := 0.0
+    for i in range(1,corridor.points.size()):
+        var first := corridor.points[i-1]
+        var step := (corridor.points[i]-first).slide(Vector3.UP)
+        var region := (point-first).slide(Vector3.UP)
+        var t := clampf(region.dot(step)/maxf(step.length_squared(),.00001),0.0,1.0)
+        var gap := (region-step*t).length_squared()
+        if gap>=nearest: continue
+        nearest=gap
+        chain=lerpf(corridor.metres[i-1],corridor.metres[i],t)
+    return chain
+
+
+func terminal_mesh_paths(station_id: String) -> Array[PackedVector3Array]:
+    for run: Run in _runs:
+        var corridor := run.corridor
+        if not _has_terminal_road(corridor,station_id) or not corridor.turnout.has("diagonals"): continue
+        var paths: Array[PackedVector3Array] = []
+        var lo := INF
+        var hi := -INF
+        for diagonal: Dictionary in corridor.turnout.diagonals:
+            paths.append(diagonal.points)
+            lo=minf(lo,minf(diagonal.start,diagonal.finish))
+            hi=maxf(hi,maxf(diagonal.start,diagonal.finish))
+        var samples := ceili((hi-lo+4.0)/.35)
+        for side in [-1,1]:
+            var through := PackedVector3Array()
+            for i in samples+1: through.append(_track_point(corridor,lerpf(lo-2.0,hi+2.0,float(i)/samples),side))
+            paths.append(through)
+        return paths
+    return []
+
+
+static func _crossing_point(road: Dictionary, distance: float) -> Vector3:
+    var at := distance*int(road.direction)
+    var metres: PackedFloat64Array = road.metres
+    var i := clampi(metres.bsearch(at),1,metres.size()-1)
+    var t := (at-metres[i-1])/maxf(metres[i]-metres[i-1],.001)
+    return road.points[i-1].lerp(road.points[i],t)
 
 
 static func _exact_vertex(points: PackedVector3Array, at: Vector3) -> int:
@@ -1077,6 +1193,12 @@ func _track_point(corridor: Corridor, distance: float, side: float) -> Vector3:
     var width := lerpf(corridor.track_widths[i-1],corridor.track_widths[i],mix)
     if absf(side)>1.5 and not corridor.turnout.is_empty():
         var turnout := corridor.turnout
+        if turnout.has("departure_road"):
+            var road: Dictionary = turnout.departure_road
+            var at := distance*int(road.direction)
+            if at<=float(road.metres[0]): return centre-right*width*signf(side)
+            if at>=float(road.metres[-1]): return centre+right*width*signf(side)
+            return _crossing_point(road,distance)
         var position := float(i-1)+mix
         var progress := (position-float(turnout.first))/float(turnout.last-turnout.first)
         if progress<=0.0: return centre-right*width*signf(side)

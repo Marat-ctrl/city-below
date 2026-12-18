@@ -142,6 +142,17 @@ static func doorway_landing(pose: Transform3D, side: int, z: float, platform: Di
     var floor_y := float(platform.get("floor_y",PLATFORM_Y))
     if absf(sill.y-floor_y) > .34 or absf(outward.x) < .64:
         return Vector3.INF
+    if platform.has("platform_spans"):
+        for span: Vector2 in platform.platform_spans:
+            var inward := signf(outward.x)
+            var edge := span.x if inward>0.0 else span.y
+            var gap := (edge-sill.x)*inward
+            if gap<-.36 or gap>.64: continue
+            var local := sill+outward*(maxf(.38,gap+.35)/absf(outward.x))
+            if not _over_platform(local,platform,.26): continue
+            local.y = floor_y+.044
+            return _world_coordinates(local,platform)
+        return Vector3.INF
     var flank := signf(sill.x)
     if is_zero_approx(flank):
         return Vector3.INF
@@ -173,6 +184,10 @@ static func _over_platform(local: Vector3, platform: Dictionary, margin: float) 
     if platform.has("stair_bounds"):
         for well: Rect2 in platform.stair_bounds:
             if well.grow(WALKER_RADIUS).has_point(Vector2(local.x,local.z)): return false
+    if platform.has("platform_spans"):
+        for span: Vector2 in platform.platform_spans:
+            if local.x>=span.x+margin and local.x<=span.y-margin: return true
+        return false
     var width := absf(local.x)
     if platform.form == "island":
         return width <= float(platform.edge)-margin
