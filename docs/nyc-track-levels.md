@@ -30,3 +30,9 @@ At Canal St the daytime N and Q approach on the Manhattan Bridge uses the mean o
 ## Fourth Avenue local and express
 
 Between Atlantic Av–Barclays Ctr and 59 St, the game uses MTA Track LRS inner tracks BMT-F3/F4 to fit a shared horizontal reference. During the day D/N use the inner pair; R and the representative overnight N use the outer pair. The [MTA revenue schedules](https://data.ny.gov/d/g8es-h7gb) distinguish the stopping patterns. Game lane spacing, vertical curves, and turnout details are not measurements. Atlantic's Fourth Avenue island platforms are linked through an above-track mezzanine; exact stair dimensions are modeled. The lane, clearance and walk tests are `city_fourth_avenue_lanes`, `city_fourth_avenue_clearance`, `city_atlantic_mezzanine`, and `city_in_place_transfer`.
+
+## Culver: Bergen St to 7 Av
+
+At Smith–9 Sts and 4 Av–9 St the game separates the outer F/G local tracks from the inner limited F express pair. The 7 Av platforms use both faces and connect through an upper mezzanine. The [NYC Gowanus FEIS](https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/gowanus/14-feis.pdf#page=72) and the [MTA limited F express service bulletin](https://www.mta.info/document/10221#page=1) document the platform and stopping patterns. Lower Bergen is through-only in the game, not an explorable public stop.
+
+The horizontal fit uses [MTA Track LRS](https://data.ny.gov/d/dyuj-5if7). The game retains the previous platform elevations and smooths the connecting rail profile. The vertical profile is modeled, not measured from LRS. Test scripts cover separate running lines, grade continuity, and paths from the local platforms to the public landings.

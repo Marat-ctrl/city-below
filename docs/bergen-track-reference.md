@@ -25,10 +25,12 @@
 
 У MTA-точки Bergen середина локальной пары проходит в 0,31 м, экспрессной в 0,38 м, Brighton в 0,47 м. Это три практически совпадающие **середины разных пар**, а не три одинаковые пары. Ширины между осями у Bergen: 20,845 м (местная), 12,700 м (экспресс), 4,149 м (Brighton). Подгонка общих кривых не заменяет раздельную ширину, положение платформ и уровень пути.
 
-## Проверка перед включением в сцену
+## In-game test scope
 
-1. Сначала собрать поперечный профиль 235/236/237. Не смещать существующую точку станции целиком. У 235 нужны боковые платформы и островная экспрессная; у 236 боковые платформы за внешними путями; у 237 широкая островная.
-2. Отдельно выбрать пару для дневного и ночного 4. Привязать к одной паре рендер рельсов, положение колёс, двери и тормозные маркеры. B и Q не проходят через платформы IRT и не используют их путь.
-3. Проверить обе стороны станции, посадку на 2, 3 и ночной 4 на 236, весь доступный состав на 235/237, проходы на D24 и R31, отсутствие посадки экспрессов на 236, совпадение колёс с рельсом, плавность подъёмов и правильность маршрута у Nostrand.
+The [running track archive](../data/mta_flatbush_running_tracks.json) is derived from the same public MTA FileGDB. The four IRT running tracks extend from the Atlantic Avenue approach through Eastern Parkway–Brooklyn Museum. The two Brighton tracks extend from the Brighton Atlantic Avenue approach toward Prospect Park. The horizontal path is fitted to straight platforms at stops; gradients and structural clearances are modeled, not surveyed.
 
-Этот набор данных сам по себе не меняет игровые рельсы или станционные комнаты.
+The Atlantic IRT station has two outer local platforms and an express island joined below. Bergen keeps its two side platforms and solid partitions from the express pair. Grand Army Plaza has its wide upper-level island; Eastern Parkway–Brooklyn Museum has two upper side platforms. The lower express tracks have no platform at either stop. The Brighton services share both tracks through this section; their rail and platform are separate from the IRT. The rail passes beneath the IRT just north of Bergen and again at the Prospect Park turn; between them its level instead follows the documented relative ordering in the diagram.
+
+[MTA scheduled track assignments](https://data.ny.gov/d/g8es-h7gb) on January 7, 2026 show tracks 01/04 for regular 2/3 and night local 4, and 02/03 for the day express 4/5. Both B and Q use A3/A4 at D24–D26. A small subset of 2 trips use 03 at Atlantic and Franklin; the representative route does not model these individual trips or the Nostrand interlocking. No service areas or train movements outside the modeled public routes were added from Track LRS.
+
+`station_source/flatbush_running_tracks.py` regenerates the runtime archive from the public FileGDB and `data/nyc_subway_overview.json`. `tests/city_flatbush_running_tracks.gd` checks mesh cross-sections, separate levels, train alignment and the physical docking geometry.

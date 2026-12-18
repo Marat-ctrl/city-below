@@ -5,6 +5,8 @@ const ChambersMezzanine := preload("res://scripts/manhattan/chambers_mezzanine.g
 const LineOneArt := preload("res://scripts/manhattan/line_one_station_art.gd")
 const VarickArt := preload("res://scripts/manhattan/varick_station_art.gd")
 const GreenwichArt := preload("res://scripts/manhattan/greenwich_station_art.gd")
+const ChelseaArt := preload("res://scripts/manhattan/chelsea_station_art.gd")
+const WestFourth := preload("res://scripts/manhattan/west_fourth_mezzanine.gd")
 const City := preload("res://scripts/manhattan/city_scope.gd")
 
 const TRACK_X := 1.905
@@ -137,18 +139,22 @@ var _routes: Array[String] = []
 var _style := "irt"
 var _setting := "subway"
 var _form := "side"
-var _brighton_tracks := false
-var _fourth_tracks := false
-var _fourth_upper := false
+var _open_four_tracks := false
+var _subway_four_tracks := false
+var _raised_passage := false
+var _carroll_tracks := false
 var _platform_shift := 0.0
 var _edge_x := EDGE_X
 var _wall_x := WALL_X
 var _landing_x := LANDING_X
 var _track_offset := 1.905
+var _bypass_offset := 0.0
 var _continuous_band := true
 var _crosswalk := false
 var _archer_deck := 0
 var _jamaica_mezzanine := false
+var _west_fourth_lower := false
+var _west_fourth_upper := false
 var _connector_open := true
 var _column_free := false
 var _length := 167.0
@@ -193,23 +199,29 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     _style = _choose_style(station, profile, id)
     _setting = _deck_setting(station, profile)
     _form = str(profile.get("form", "side"))
-    _brighton_tracks = bool(profile.get("brighton_tracks",false))
-    _fourth_tracks = bool(profile.get("fourth_tracks",false))
+    var culver := bool(profile.get("culver_tracks",false))
+    _open_four_tracks = bool(profile.get("brighton_tracks",false)) or (culver and _style=="elevated")
+    _subway_four_tracks = bool(profile.get("fourth_tracks",false)) or (culver and _style!="elevated")
+    _carroll_tracks = culver and id=="F21"
     _platform_shift = float(profile.get("platform_shift",0.0))
     _edge_x = EDGE_X+_platform_shift
     _wall_x = WALL_X+_platform_shift
-    _landing_x = LANDING_X if _fourth_tracks else LANDING_X+_platform_shift
+    _landing_x = LANDING_X if _subway_four_tracks or culver else LANDING_X+_platform_shift
     _track_offset = float(profile.get("through_offset",1.905))
+    _bypass_offset = float(profile.get("bypass_offset",0.0))
     _continuous_band = bool(profile.get("continuous_band",true))
     _connector_open = bool(profile.get("connector_open",true))
     _column_free = bool(profile.get("column_free",false))
     if _form == "island" and _track_offset < 3.4:
         _form = "side"
-    if _style == "elevated" and not _brighton_tracks:
+    if _style == "elevated" and not _open_four_tracks:
         _form = "side"
     set_meta("stair_bounds",[])
-    _fourth_upper = _fourth_tracks and _form=="dual" and _connector_open
-    _crosswalk = _connector_open and profile.get("city_walk",false) and not _fourth_upper
+    _raised_passage = _subway_four_tracks and (_form=="dual" or _carroll_tracks) and _connector_open
+    _west_fourth_lower = bool(profile.get("west_fourth_mezzanine",false)) and _stop_id==WestFourth.LOWER
+    _west_fourth_upper = bool(profile.get("west_fourth_mezzanine",false)) and _stop_id==WestFourth.UPPER
+    _crosswalk = _connector_open and profile.get("city_walk",false) and not _raised_passage and not _west_fourth_lower \
+        and not profile.get("no_platform_crossover",false)
     _archer_deck = int(profile.get("archer_deck",0))
     _jamaica_mezzanine = bool(profile.get("jamaica_mezzanine",false))
     var nominal := 166.0 if _is_numbered() else 182.0
@@ -235,14 +247,20 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
             _platform(side)
             if _style != "elevated" and _form != "dual":
                 _liner(side)
-        if _form == "dual":
-            if not _brighton_tracks: _outer_tracks(int(profile.get("tracks",4)))
-        elif _connector_open:
+        if _form == "mixed":
+            _island(_bypass_offset)
+        elif _form == "dual":
+            if not _open_four_tracks: _outer_tracks(int(profile.get("tracks",4)))
+        elif _connector_open and not _raised_passage:
             _concourse()
         else:
             _landing = Vector3.INF
     if _crosswalk: _platform_subway()
-    if _fourth_upper: _fourth_mezzanine()
+    if _form=="side" and _bypass_offset>0.0: _bypass_partition()
+    if _raised_passage: _mezzanine_over_tracks()
+    if _west_fourth_lower:
+        WestFourth.build_lower(self,PLATFORM_Y)
+        _landing = Vector3.INF
     if _crosswalk and _stop_id == LineOneArt.CHAMBERS:
         ChambersMezzanine.build(self,PLATFORM_Y)
     if _stop_id == "138" and _connector_open and _crosswalk and _length*.5>CORTLANDT_WEST_Z+2.0:
@@ -276,6 +294,10 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
         set_meta("station_art","houston_h_tiles")
     elif id == GreenwichArt.STONEWALL:
         set_meta("station_art","stonewall_heritage_tiles")
+    elif id == ChelseaArt.FOURTEENTH:
+        set_meta("station_art","fourteenth_trackside_faience")
+    elif id == ChelseaArt.EIGHTEENTH:
+        set_meta("station_art","eighteenth_two_tile_eras")
     elif has_meta("station_art"):
         remove_meta("station_art")
 
@@ -411,7 +433,7 @@ func _make_lighting() -> void:
 func boarding_geometry() -> Dictionary:
     return {"stair_bounds":get_meta("stair_bounds",[]),"frame":global_transform,
         "form":_form,"edge":_track_offset-1.43 if _form=="island" else _edge_x,
-        "outer":_wall_x,"half_length":.5*_length}
+        "island_edge":maxf(0.0,_bypass_offset-1.43),"outer":_wall_x,"half_length":.5*_length}
 
 
 func walk_spawn(side: int = 1) -> Vector3:
@@ -425,6 +447,14 @@ func spawn_local() -> Vector3:
 
 func transfer_landing() -> Vector3:
     return _landing
+
+
+func west_fourth_transfer_mouth() -> Vector3:
+    return WestFourth.transfer_mouth(_west_fourth_upper,SUBWAY_FLOOR)
+
+
+func west_fourth_walk_points(side: int) -> PackedVector3Array:
+    return WestFourth.walk_points(_west_fourth_upper,side,PLATFORM_Y,SUBWAY_FLOOR,_hall_z(),RUN)
 
 
 func archer_z_sign() -> float:
@@ -492,9 +522,11 @@ func _station_slab(kind: String, at: Vector3, size: Vector3, tint: Color, solid:
 
 
 func _ceiling_slab(kind: String, at: Vector3, size: Vector3, tint: Color) -> void:
-    if _fourth_upper:
+    if _raised_passage:
         var z := passage_z(_stop_id)-HALL_HALF-.13
-        _shaft_slab(kind,at,size,tint,false,Rect2(-WALL_X-.55,z,2.0*WALL_X+1.10,2.0*HALL_HALF+RUN+.26))
+        _shaft_slab(kind,at,size,tint,false,Rect2(-_wall_x-.55,z,2.0*_wall_x+1.10,2.0*HALL_HALF+RUN+.26))
+    elif _west_fourth_lower:
+        WestFourth.lower_ceiling(self,kind,at,size,tint)
     elif _archer_deck < 0:
         _shaft_slab(kind,at,size,tint,false,_archer_aperture())
     elif _archer_deck > 0:
@@ -575,11 +607,11 @@ func _archer_mezzanine() -> void:
 
 
 
-func _fourth_mezzanine() -> void:
+func _mezzanine_over_tracks() -> void:
     const HIGH := 4.77
     const EAST := 9.91
-    const EXIT_STAIR_END := 13.42
-    var berth := (EDGE_X+WALL_X)*.5
+    var exit_stair_end := 13.69 if _carroll_tracks else 13.42
+    var berth := (_edge_x+_wall_x)*.5
     var z := passage_z(_stop_id)
     var hall_width := 2.0*HALL_HALF
     var finish_y := PLATFORM_Y+LANDING_RISE
@@ -587,12 +619,12 @@ func _fourth_mezzanine() -> void:
     set_meta("public_mezzanine_height_m",HIGH)
     var west := -berth-WELL_HALF-.14
     _box("floor",Vector3((west+EAST)*.5,HIGH-.106,z),Vector3(EAST-west+.025,.212,hall_width),_stone,true)
-    _box("floor",Vector3((EXIT_STAIR_END+LANDING_X)*.5,finish_y-.106,z),
-        Vector3(LANDING_X-EXIT_STAIR_END+.023,.212,hall_width),_stone,true)
+    _box("floor",Vector3((exit_stair_end+LANDING_X)*.5,finish_y-.106,z),
+        Vector3(LANDING_X-exit_stair_end+.023,.212,hall_width),_stone,true)
     for side: float in [-1.0,1.0]:
         var x := side*berth
-        _fourth_stair(Vector3(x,PLATFORM_Y,z+HALL_HALF+RUN),Vector3(x,HIGH,z+HALL_HALF),2.0*WELL_HALF)
-    _fourth_stair(Vector3(EXIT_STAIR_END,finish_y,z),Vector3(EAST,HIGH,z),hall_width)
+        _mezzanine_stair(Vector3(x,PLATFORM_Y,z+HALL_HALF+RUN),Vector3(x,HIGH,z+HALL_HALF),2.0*WELL_HALF)
+    _mezzanine_stair(Vector3(exit_stair_end,finish_y,z),Vector3(EAST,HIGH,z),hall_width)
     var top := HIGH+2.52
     _box("structure",Vector3((west+LANDING_X)*.5,top+.11,z),
         Vector3(LANDING_X-west+.12,.22,hall_width+.18),_stone)
@@ -610,7 +642,7 @@ func _fourth_mezzanine() -> void:
     _sign(Vector3(EAST-.3,HIGH+1.95,z),-1,"Exit / Transfer",[],false)
 
 
-func _fourth_stair(low: Vector3, high: Vector3, width: float) -> void:
+func _mezzanine_stair(low: Vector3, high: Vector3, width: float) -> void:
     var incline := high-low
     var forward := Vector3(incline.x,0.0,incline.z).normalized()
     var across := Vector3.UP.cross(forward)
@@ -751,6 +783,12 @@ func _choose_palette(station: Dictionary, profile: Dictionary, id: String) -> vo
     elif id == GreenwichArt.STONEWALL:
         _girder = GreenwichArt.STONEWALL_STEEL
         _stone = Color("#81776d")
+    elif id == ChelseaArt.FOURTEENTH:
+        _girder = ChelseaArt.FOURTEENTH_STEEL
+        _finish = Color("#e0d9ce")
+    elif id == ChelseaArt.EIGHTEENTH:
+        _girder = ChelseaArt.EIGHTEENTH_STEEL
+        _stone = Color("#918c80")
 
 
 # The same openings are cut in the finish, structural slab and collision.
@@ -769,6 +807,7 @@ func _hall_z() -> float:
 
 func _stair_centres() -> Array:
     var offset := 5.28+_platform_shift
+    if _form=="mixed": return [-offset,0.0,offset]
     return [0.0] if _form == "island" else [-offset,offset]
 
 func _deck(kind: String, at: Vector3, size: Vector3, tint: Color, solid := false) -> void:
@@ -808,7 +847,11 @@ func _platform_subway() -> void:
         if width > .01:
             var mid := cursor+width*.5
             for side: float in [-1,1]:
-                _box("tile",Vector3(mid,y+1.16,z+side*(HALL_HALF+.05)),Vector3(width,2.32,.1),_finish,true)
+                var wall_z := z+side*(HALL_HALF+.05)
+                if _west_fourth_upper and side<0:
+                    WestFourth.upper_wall(self,y,wall_z,cursor,cursor+width)
+                else:
+                    _box("tile",Vector3(mid,y+1.16,wall_z),Vector3(width,2.32,.1),_finish,true)
             _box("structure",Vector3(mid,y+2.35,z),Vector3(width,.1,2*HALL_HALF),_stone,true)
             _box("diffuser",Vector3(mid,y+2.27,z),Vector3(width*.83,.04,.22),Color.WHITE)
             _fixture_points.append(Vector3(mid,y+2.1,z))
@@ -854,7 +897,7 @@ func _platform(side: int) -> void:
         Vector3(.564, .017, _length - .018), Color("#d5af38"))
     _box("structure", Vector3(inside + side * .054, PLATFORM_Y + .011, 0),
         Vector3(.080, .012, _length - .018), Color("#efd051"))
-    if _brighton_tracks and _form=="dual":
+    if _open_four_tracks and _form=="dual":
         _box("tactile",Vector3(outer-side*.287,PLATFORM_Y+.006,0),
             Vector3(.564,.017,_length-.018),Color("#d5af38"))
     var lamp_x := outer - side * .86
@@ -864,6 +907,7 @@ func _platform(side: int) -> void:
             Vector3(.299, .148, _length - 2.0), _girder)
     for j in range(-floori(_length / 11.0), floori(_length / 11.0) + 1):
         var z := j * 5.5
+        if _west_fourth_lower and WestFourth.stair_clear(z): continue
         if _style == "elevated" and absf(z) > 30.5:
             continue
         _detail_box("metal", Vector3(lamp_x, lamp_y + .054, z), Vector3(.271, .071, lamp_len + .082), Color("#929b9b"))
@@ -875,6 +919,7 @@ func _platform(side: int) -> void:
         for j in range(-floori(_length / 12.2), floori(_length / 12.2) + 1):
             var z := 6.096 * j + 2.45
             if _crosswalk and _hall_z()-2 < z and z < _hall_z()+12: continue
+            if _west_fourth_lower and WestFourth.stair_clear(z): continue
             if _connector_open and side > 0 and absf(z - passage_z(_stop_id)) < 2.4:
                 continue
             if _style == "elevated" and absf(z) > 29.7:
@@ -884,6 +929,7 @@ func _platform(side: int) -> void:
             var px := outer - side * .48
             _box("column", Vector3(px, cy, z), Vector3(.30, h, .263), _girder, true)
             GreenwichArt.column_face(self,_stop_id,side,px,cy,z,j)
+            ChelseaArt.column_plate(self,_stop_id,side,px,cy,z,j)
             if _stop_id == "D43":
                 var base := cy + h*.5
                 var cap := _stillwell_shed_height(px) - .095
@@ -894,6 +940,7 @@ func _platform(side: int) -> void:
                 for lip in [-1, 1]:
                     _detail_box("structure", Vector3(px, cy, z + lip * .130), Vector3(.346, h, .039), _girder)
     for z in [-_length * .29, _length * .254, _length * .23, _length * .067, _length * .18, _length * .34]:
+        if _west_fourth_lower and WestFourth.stair_clear(z): continue
         if _connector_open and side > 0 and absf(z - passage_z(_stop_id)) < 3.4:
             continue
         if z < 0 and z > -_length * .24:
@@ -910,15 +957,18 @@ func _platform(side: int) -> void:
     if VarickArt.supports(_stop_id):
         VarickArt.canopy(self,_stop_id,side,EDGE_X,WALL_X,_length)
         return
+    if _stop_id == ChelseaArt.FOURTEENTH and _form == "dual":
+        return
     var sign_x := outer - side * (.35 if _style == "elevated" else .135)
     var identity_y := 2.57 if _style != "vault" else 2.91
-    _sign(Vector3(sign_x, identity_y, 5.25), -side, _name, _routes, _style in ["irt", "bmt", "ind"])
+    var stopping: Array = ["2","3","4"] if _form=="mixed" else _routes
+    _sign(Vector3(sign_x, identity_y, 5.25), -side, _name, stopping, _style in ["irt", "bmt", "ind"])
     for z in [-_length * .35, _length * .35]:
         _sign(Vector3(sign_x, identity_y, z), -side, _name, [], _style in ["irt", "bmt", "ind"])
 
 
-func _island() -> void:
-    var edge := _track_offset - 1.43
+func _island(track_offset := NAN) -> void:
+    var edge := (track_offset if is_finite(track_offset) else _track_offset) - 1.43
     var yellow := Color("#d5af38")
     _landing = Vector3(0,PLATFORM_Y,passage_z(_stop_id))
     _deck("structure",Vector3(0,PLATFORM_Y-.249,0),Vector3(edge*2,.498,_length),_stone.darkened(.29),true)
@@ -940,12 +990,21 @@ func _island() -> void:
             for mount_z in [-.66, .66]:
                 _fixture_hanger(fixture.x, fixture.y + .078, z + mount_z)
             _fixture_points.append(fixture - Vector3.UP * .21)
-        _sign(Vector3(.19*side,2.52,5.25),side,_name,_routes,false)
+        if not _jamaica_mezzanine:
+            _sign(Vector3(.19*side,2.52,5.25),side,_name,["4","5"] if _form=="mixed" else _routes,false)
+        elif _archer_deck < 0:
+            _sign(Vector3(side*(_wall_x-.14),3.62,5.25),-side,_name,[],false)
     for z: float in [-39.4,-25.1,14.2,45.1]:
         var shaft := _archer_aperture()
         if _archer_deck != 0 and z > shaft.position.y-1.6 and z < shaft.end.y+4.0: continue
         _seat(.45,z,1)
     _help_point(.48,24.5,1)
+
+func _bypass_partition() -> void:
+    var between := (_track_offset+_bypass_offset)*.5
+    for side: float in [-1,1]:
+        _box("structure",Vector3(side*between,1.877,0.0),Vector3(.245,4.27,_length+.27),_stone.darkened(.37),true)
+
 
 func _outer_tracks(count: int) -> void:
     _landing = Vector3((EDGE_X+WALL_X)*.5,PLATFORM_Y,passage_z(_stop_id))
@@ -955,7 +1014,7 @@ func _outer_tracks(count: int) -> void:
         var center := (WALL_X+1.42)*side
         var outer := (WALL_X+2.91)*side
         _box("structure",Vector3(center,-.33,0),Vector3(2.61,.146,_length),Color("#57534e"),true)
-        if not _fourth_tracks:
+        if not _subway_four_tracks:
             for lip: int in [-1,1]:
                 _box("metal",Vector3(center+lip*.752425,-.086,0),Vector3(.06985,.172,_length),Color("#777973"))
             for j in range(-floori(_length/1.82),floori(_length/1.82)+1):
@@ -963,6 +1022,10 @@ func _outer_tracks(count: int) -> void:
         _box("tile",Vector3(outer,2.06,0),Vector3(.18,4.12,_length),_finish,true)
         if _stop_id == LineOneArt.CHAMBERS:
             LineOneArt.chambers_wall(self,side,outer,_length)
+        elif _west_fourth_upper or _west_fourth_lower:
+            WestFourth.track_wall(self,side,outer,_length)
+        elif _stop_id == ChelseaArt.FOURTEENTH:
+            ChelseaArt.fourteenth_wall(self,side,outer,_length)
         _box("structure",Vector3(side*(WALL_X-.24),PLATFORM_Y+.007,0),Vector3(.48,.014,_length-.03),Color("#cba841"))
         var arched := _style in ["modern", "vault"]
         _box("structure", Vector3(side * (WALL_X + 1.45), 4.09, 0),
@@ -988,16 +1051,28 @@ func _track_tray(count: int) -> void:
         Vector2(-_track_offset, RUNNING_HALF_WIDTH),
         Vector2(_track_offset, RUNNING_HALF_WIDTH),
     ]
+    if _bypass_offset>0.0:
+        portals.insert(1,Vector2(-_bypass_offset,RUNNING_HALF_WIDTH))
+        portals.insert(2,Vector2(_bypass_offset,RUNNING_HALF_WIDTH))
     if _form == "dual":
         var outer := WALL_X + 1.42
         portals.append(Vector2(outer, OUTER_HALF_WIDTH))
         if clampi(count - 2, 1, 2) == 2:
             portals.push_front(Vector2(-outer, OUTER_HALF_WIDTH))
-    elif _fourth_tracks:
+    elif _subway_four_tracks:
         portals.insert(1,Vector2(-TRACK_X,RUNNING_HALF_WIDTH))
         portals.insert(2,Vector2(TRACK_X,RUNNING_HALF_WIDTH))
 
-    _track_floor(reach, _length + THROAT_LENGTH*2.0, bed)
+    if _carroll_tracks:
+        # The lower express pair rises beneath this deck; a full-width slab would intersect it.
+        var span := _length+2.0*THROAT_LENGTH
+        var edge := 3.46
+        for side: float in [-1.0,1.0]:
+            _box("structure",Vector3(side*(reach+edge)*.5,TRACK_SLAB_TOP-TRACK_SLAB_THICKNESS*.5,0),
+                Vector3(reach-edge,TRACK_SLAB_THICKNESS,span),bed,true)
+        _box("structure",Vector3(0,-6.14,0),Vector3(2.0*edge,.20,span),bed.darkened(.22),true)
+    else:
+        _track_floor(reach, _length + THROAT_LENGTH*2.0, bed)
     for side: int in [-1, 1]:
         var wall_x := _wall_x + (2.91 if _form == "dual" and (side > 0 or count >= 4) else 0.0)
         _box("structure", Vector3(side * wall_x, -.229, 0),
@@ -1052,6 +1127,9 @@ func _wall_segment(side: int, a: float, b: float, y: float, span: float) -> void
     if GreenwichArt.supports(_stop_id):
         GreenwichArt.wall(self,_stop_id,side,x,y,span,a,b,PLATFORM_Y)
         return
+    if _stop_id == ChelseaArt.EIGHTEENTH:
+        ChelseaArt.eighteenth_facing(self,side,x,y,span,a,b,PLATFORM_Y,_length)
+        return
     if _style == "vault":
         _box("tile", Vector3(x - side * .047, (PLATFORM_Y + band) / 2.0, z),
             Vector3(.026, band - PLATFORM_Y, b - a), _finish)
@@ -1094,7 +1172,7 @@ func _liner(side: int) -> void:
         _box("large_tile",Vector3(-WALL_X,(head+top)*.5,CORTLANDT_WEST_Z),
             Vector3(.209,top-head,PASSAGE_WIDTH+.03),_finish,true)
         return
-    if side < 0 or not _connector_open:
+    if side < 0 or not _connector_open or _raised_passage:
         _wall_segment(side, -depth, depth, top * .5, top)
         return
     var front := passage_z(_stop_id) - PASSAGE_WIDTH * .5
@@ -1168,7 +1246,7 @@ func _roof() -> void:
                 and z >= ChambersMezzanine.STAIR_TOP-.14 and z <= ChambersMezzanine.STAIR_BOTTOM+.14:
             continue
         _ceiling_slab("structure", Vector3(0, 3.936, z), Vector3(_wall_x * 2.03, .183, .144), _girder)
-        if _archer_deck == 0 and not _fourth_upper:
+        if _archer_deck == 0 and not _raised_passage and not _west_fourth_lower:
             _detail_box("metal", Vector3(0, 3.834, z), Vector3(_wall_x * 2.03, .028, .267), _girder.lightened(.107))
         else:
             _ceiling_slab("metal", Vector3(0, 3.834, z), Vector3(_wall_x * 2.03, .028, .267), _girder.lightened(.107))
@@ -1177,7 +1255,7 @@ func _roof() -> void:
 
 
 func _elevated() -> void:
-    var has_outer_tracks := _brighton_tracks and _form=="dual"
+    var has_outer_tracks := _open_four_tracks and _form=="dual"
     _track_floor(_wall_x+2.94 if has_outer_tracks else _edge_x+.11,_length,Color("#4f5049"))
     var outer := _wall_x
     for side in [-1, 1]:
@@ -1359,8 +1437,11 @@ func _concourse() -> void:
 
 
 func _seat(x: float, z: float, side: int) -> void:
-    _box("furniture", Vector3(x, PLATFORM_Y+.439, z), Vector3(.438, .086, 1.64), Color("#785b46"), true)
-    _box("furniture", Vector3(x+side*.184, PLATFORM_Y+.685, z), Vector3(.066, .399, 1.56), Color("#7e624b"))
+    var renewed := _stop_id == ChelseaArt.EIGHTEENTH
+    _box("furniture", Vector3(x, PLATFORM_Y+.439, z), Vector3(.438, .086, 1.64),
+        Color("#956e48") if renewed else Color("#785b46"),true)
+    _box("furniture", Vector3(x+side*.184, PLATFORM_Y+.685, z), Vector3(.066, .399, 1.56),
+        Color("#9b7550") if renewed else Color("#7e624b"))
     for dz in [-.58, .58]:
         _box("metal", Vector3(x, PLATFORM_Y+.197, z+dz), Vector3(.253, .392, .052), _girder)
 
@@ -1466,14 +1547,16 @@ func _wall_services(side: int) -> void:
 
 func _add_platform_markers() -> void:
     var platforms := [0.0] if _form == "island" else [-(_edge_x + _wall_x)*.5, (_edge_x + _wall_x)*.5]
+    if _form=="mixed": platforms.append(0.0)
     var marker_y := 3.65 if _style in ["modern", "vault"] else 3.57
     for x: float in platforms:
+        var stopping: Array = (["4","5"] if is_zero_approx(x) else ["2","3","4"]) if _form=="mixed" else _routes
         for z: float in [-11.7, 11.7]:
             var center := Vector3(x, marker_y, z)
-            var backplate := _board_size(_name, _routes.size(), 3.02, true)
+            var backplate := _board_size(_name, stopping.size(), 3.02, true)
             _place_board(center, Basis.IDENTITY, backplate, false)
-            _board_face(center, Basis.IDENTITY, _name, _routes, backplate, true)
-            _board_face(center, Basis(Vector3.UP, PI), _name, _routes, backplate, true)
+            _board_face(center, Basis.IDENTITY, _name, stopping, backplate, true)
+            _board_face(center, Basis(Vector3.UP, PI), _name, stopping, backplate, true)
             for end: float in [-.30, .30]:
                 _fixture_hanger(x + end * backplate.x, marker_y + backplate.y * .5, z)
             _platform_sign_count += 1

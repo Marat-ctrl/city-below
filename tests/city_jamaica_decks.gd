@@ -228,6 +228,28 @@ func exercise_upper_hall(scene: Node3D, upper: int) -> void:
     expect(absf(scene.body.global_position.y-approach.y)<.13,"descent reaches original E floor")
 
 
+func check_identity_signs(scene: Node3D, upper: int, lower: int) -> void:
+    for index in [upper,lower]:
+        scene.select_station(index)
+        var model: Node3D = scene.station_nodes[index]
+        var name: String = scene.stops[index].name
+        var overhead := 0
+        var wall_plates := 0
+        var aisle_plates := 0
+        for sign: Label3D in model.find_children("*","Label3D",true,false):
+            if sign.get_meta("station_text","") != name: continue
+            var at := model.to_local(sign.global_position)
+            if String(sign.name).begins_with("PlatformMarker"):
+                if at.y-Station.PLATFORM_Y>=2.4: overhead += 1
+            elif absf(at.x)>Station.WALL_X-.32 and at.y-Station.PLATFORM_Y>=2.35:
+                wall_plates += 1
+            else:
+                aisle_plates += 1
+        expect(aisle_plates==0,name+" identity plates do not float at eye height in walking space")
+        expect(overhead>=4,name+" keeps suspended station and route boards for both track sides")
+        expect(wall_plates==(2 if index==lower else 0),name+" uses the documented lower track-wall mounting")
+
+
 func run() -> void:
     Engine.max_fps = 0
     var network := City.assemble(City.read("res://data/manhattan_network.json"))
@@ -249,6 +271,7 @@ func run() -> void:
     var gap: float = scene.placements[upper].origin.y-scene.placements[lower].origin.y
     expect(absf(gap-(LOWER_RISE-UPPER_RISE))<.03,"153rd St escalator inventory determines the deck spacing")
     _check_rail(scene,upper,lower)
+    check_identity_signs(scene,upper,lower)
     await exercise(scene,upper,lower)
     await exercise(scene,lower,upper)
     await exercise_upper_hall(scene,upper)

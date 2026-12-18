@@ -180,6 +180,12 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
         set_meta("level_variant","jamaica_mezzanine")
         set_meta("level_source",recipe.get("source",""))
         set_meta("approximate_geometry",true)
+    elif continuous and recipe.get("west_fourth_mezzanine",false):
+        set_meta("level_order","documented_order")
+        set_meta("level_source",recipe.get("source",""))
+        set_meta("level_variant","west_fourth_mezzanine")
+        set_meta("approximate_geometry",true)
+        _grade_route(route,true,true)
     elif continuous and route.size()==6 and route[2].y < minf(first_anchor.y,last_anchor.y)-.5 and route[2].y == route[3].y:
         _profile.clear()
         set_meta("level_order","modeled underpass")

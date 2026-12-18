@@ -217,15 +217,16 @@ func _family(route_id: String) -> String:
 
 
 static func align_point(source: Callable, point: Vector3, family: String, route: String,
-        heading := Vector3.ZERO) -> Vector3:
+        heading := Vector3.ZERO, variant := "") -> Vector3:
     var arguments := source.get_argument_count()
+    if arguments>=5: return source.call(point,family,route,heading,variant)
     if arguments>=4: return source.call(point,family,route,heading)
     if arguments>=3: return source.call(point,family,route)
     return source.call(point,family)
 
 
 static func align_path(points: PackedVector3Array, alignment: Callable, family: String,
-        route: String) -> PackedVector3Array:
+        route: String, variant := "") -> PackedVector3Array:
     if not alignment.is_valid(): return points
     var rights := PackedVector3Array()
     if alignment.get_argument_count()>=4:
@@ -241,10 +242,10 @@ static func align_path(points: PackedVector3Array, alignment: Callable, family: 
         for cut in cuts:
             var weight := float(cut)/cuts
             var heading := Vector3.ZERO if rights.is_empty() else Vector3.UP.cross(rights[i-1].lerp(rights[i],weight)).normalized()
-            var point := align_point(alignment,a.lerp(b,weight),family,route,heading)
+            var point := align_point(alignment,a.lerp(b,weight),family,route,heading,variant)
             if fitted.is_empty() or fitted[-1].distance_squared_to(point)>.0025: fitted.append(point)
     var heading := Vector3.ZERO if rights.is_empty() else Vector3.UP.cross(rights[-1])
-    var final := align_point(alignment,points[-1],family,route,heading)
+    var final := align_point(alignment,points[-1],family,route,heading,variant)
     if fitted.is_empty() or fitted[-1].distance_squared_to(final)>.0025: fitted.append(final)
     return fitted
 
@@ -267,7 +268,7 @@ func _add_path(path: Array, route_id: String, project: Callable, elevation: Call
         var finish: Vector3 = _lead_at.call(vertices[-1],family,vertices[-1]-vertices[-2])
         if start.distance_to(vertices[0]) > 1.0: vertices.insert(0,start)
         if finish.distance_to(vertices[-1]) > 1.0: vertices.append(finish)
-    vertices = align_path(vertices,_align_at,family,route_id)
+    vertices = align_path(vertices,_align_at,family,route_id,variant)
     if _correct_path.is_valid(): vertices = _correct_path.call(route_id,vertices)
     var has_link := PackedByteArray()
     has_link.resize(vertices.size()+1)

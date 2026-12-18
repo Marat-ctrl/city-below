@@ -123,7 +123,7 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
             var grade := Rails.elevation_for_path(elevation,line,index)
             var source: PackedVector3Array = sampler._sample_path(paths[index],route,project,grade)
             if source.size() < 2: continue
-            corridor.points = _aligned_points(source,corridor.family,align_at,lead_at,route)
+            corridor.points = _aligned_points(source,corridor.family,align_at,lead_at,route,corridor.variant)
             if correct_path.is_valid():
                 var revised: Variant = correct_path.call(route,corridor.points)
                 if revised is PackedVector3Array and revised.size() >= 2:
@@ -676,13 +676,13 @@ func _set_headways(rows: Array[Dictionary]) -> void:
 
 
 func _aligned_points(source: PackedVector3Array, family: String, align_at: Callable, lead_at: Callable,
-        route := "") -> PackedVector3Array:
+        route := "", variant := "") -> PackedVector3Array:
     if lead_at.is_valid():
         var start: Vector3 = lead_at.call(source[0],family,source[0]-source[1])
         var finish: Vector3 = lead_at.call(source[-1],family,source[-1]-source[-2])
         if start.distance_to(source[0]) > 1.0: source.insert(0,start)
         if finish.distance_to(source[-1]) > 1.0: source.append(finish)
-    return Rails.align_path(source,align_at,family,route)
+    return Rails.align_path(source,align_at,family,route,variant)
 
 func _mark_distances(corridor: Corridor, allows_span: Callable) -> void:
     corridor.metres.resize(corridor.points.size())

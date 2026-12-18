@@ -161,6 +161,7 @@ static func _boardable_edges(platform: Dictionary) -> Array[Vector2]:
     var form := String(platform.form)
     var edge := float(platform.edge)
     if form == "island": return [Vector2(edge,-1.0)]
+    if form == "mixed": return [Vector2(edge,1.0),Vector2(float(platform.island_edge),-1.0)]
     if form == "dual": return [Vector2(edge,1.0),Vector2(float(platform.outer),-1.0)]
     return [Vector2(edge,1.0)]
 
@@ -175,6 +176,8 @@ static func _over_platform(local: Vector3, platform: Dictionary, margin: float) 
     var width := absf(local.x)
     if platform.form == "island":
         return width <= float(platform.edge)-margin
+    if platform.form == "mixed" and width<=float(platform.island_edge)-margin:
+        return true
     return width >= float(platform.edge)+margin and width <= float(platform.outer)-margin
 
 
