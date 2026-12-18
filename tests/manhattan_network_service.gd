@@ -44,7 +44,7 @@ func _run() -> void:
             maximum_speed = maxf(maximum_speed,row.speed)
             if not row.get("turnaround",false):
                 same_lane = same_lane and absf(row.position.x + direction*1.905) < .01
-            chains_ok = chains_ok and row.car_samples.size()==4 and row.basis.z.dot(row.forward) < -.999
+            chains_ok = chains_ok and row.car_samples.size()==10 and row.basis.z.dot(row.forward) < -.999
             if row.dwell:
                 stopped[row.station_id] = true
                 chains_ok = chains_ok and absf(row.speed) < .0001
@@ -60,7 +60,7 @@ func _run() -> void:
         fixture.advance(2.0)
     _assert(coverage.size()==2,"both handed directions generated")
     _assert(same_lane,"independent ±1.905m lanes keep opposing trains apart")
-    _assert(chains_ok,"four wheel-level cars with matching pitch and stop velocity zero")
+    _assert(chains_ok,"ten wheel-level cars with matching pitch and stop velocity zero")
     _assert(saw_motion and maximum_speed > 5.0 and maximum_speed < 24.0,"bounded running speed and forward movement")
     _assert(stopped.has("A") and stopped.has("B") and stopped.has("C"),"all fixture stations serve actual dwell")
     _turnbacks(fixture_lines,local_project,light)
@@ -95,7 +95,7 @@ func _run() -> void:
             if row.dwell: station_coverage[row.station_id] = true
             if row.turnaround: turnback_coverage["%s:%s" % [row.route,row.station_id]] = true
             valid = valid and row.position.is_finite() and row.lat>40.69 and row.lat<40.91 and row.lon< -73.89 and row.lon> -74.03
-            valid = valid and not current.has(row.id) and row.cars==4
+            valid = valid and not current.has(row.id) and row.cars==10
             current[row.id] = true
         previous = current
         service.advance(5.0)

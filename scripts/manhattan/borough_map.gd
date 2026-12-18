@@ -1839,6 +1839,8 @@ func _update_entrance_details() -> void:
 	if _wayfinding_only and _surface.position_dot.show_player:
 		var metres := dot.point.distance_to(_surface.position_dot.map_position)*1000.0
 		_entrance_description.text += "\n%d м по прямой" % roundi(metres)
+	if dot.row.has("offset_m"):
+		_entrance_description.text += "\nВ игре на %.1f м от точки MTA" % float(dot.row.offset_m)
 	_entrance_description.tooltip_text = "Запись MTA · " + str(dot.row.get("id", ""))
 	if is_finite(dot.ground): _entrance_description.tooltip_text += "\nРельеф %.1f м NAVD88" % dot.ground
 

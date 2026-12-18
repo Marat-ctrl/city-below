@@ -3,7 +3,7 @@ extends Node3D
 
 const Passage := preload("res://scripts/manhattan/transfer_kit.gd")
 const PUBLIC_TYPES := ["stair", "stair/escalator", "escalator", "elevator", "station house", "easement - street"]
-const WALKABLE_STREET_TYPES := ["stair", "stair/escalator", "escalator", "station house",
+const WALKABLE_STREET_TYPES := ["elevator", "stair", "stair/escalator", "escalator", "station house",
     "easement - street", "walkway", "ramp", "stair/ramp", "stair/ramp/walkway", "overpass"]
 const DECK_LENGTH := 4.1
 const DECK_WIDTH := 3.8
@@ -77,10 +77,12 @@ static func nearest(station: Dictionary, entries: Array, project: Callable, limi
             break
     return result
 
-static func can_model_street_walk(entry: Dictionary) -> bool:
+static func can_model_street_walk(entry: Dictionary, allow_one_way := false) -> bool:
     var kind := str(entry.get("kind","")).strip_edges().to_lower()
+    var enters: bool = entry.get("entry_allowed",false) == true
+    var leaves: bool = entry.get("exit_allowed",false) == true
     return kind in WALKABLE_STREET_TYPES and _geo(entry).is_finite() \
-        and entry.get("entry_allowed",false) == true and entry.get("exit_allowed",false) == true \
+        and ((enters and leaves) or (allow_one_way and (enters or leaves))) \
         and str(entry.get("restricted","")).to_lower() not in ["yes","true","1"]
 
 

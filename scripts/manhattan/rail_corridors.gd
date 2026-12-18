@@ -1,0 +1,116 @@
+extends RefCounted
+## Horizontal midlines from MTA Track LRS. Heights use separate, documented anchors.
+
+const Brighton := preload("res://scripts/manhattan/brighton_tracks.gd")
+const ARCHIVE := "res://data/mta_rail_corridors.json"
+const PLATFORM_DEPTH_FT := {"138":20.0,"726":125.0}
+
+class Corridor:
+    var points := PackedVector2Array()
+    var distances := PackedFloat64Array()
+    var bounds := Rect2()
+
+    func distance_at(point: Vector2) -> float:
+        var best := INF
+        var distance := 0.0
+        for i in range(1,points.size()):
+            var a := points[i-1]
+            var step := points[i]-a
+            var t := clampf((point-a).dot(step)/maxf(.0001,step.length_squared()),0.0,1.0)
+            var gap := point.distance_squared_to(a+t*step)
+            if gap >= best: continue
+            best = gap
+            distance = lerpf(distances[i-1],distances[i],t)
+        return distance
+
+var _sections: Dictionary = {}
+var _platform_marks: Dictionary = {}
+var _railheads: Dictionary = {}
+var _project: Callable
+
+func configure(lines: Array, stops: Array, project: Callable, ground: Dictionary, platform_height: float) -> void:
+    _project = project
+    var archive: Variant = JSON.parse_string(FileAccess.get_file_as_string(ARCHIVE))
+    if not archive is Dictionary: return
+    var sections: Dictionary = archive.get("sections",{})
+    for route: String in ["1","7"]:
+        if not sections.has(route): continue
+        var corridor := Corridor.new()
+        for coordinate: Array in sections[route].coordinates:
+            var point := _xz(float(coordinate[0]),float(coordinate[1]))
+            if corridor.points.is_empty():
+                corridor.bounds = Rect2(point,Vector2.ZERO)
+                corridor.distances.append(0.0)
+            else:
+                corridor.bounds = corridor.bounds.expand(point)
+                corridor.distances.append(corridor.distances[-1]+point.distance_to(corridor.points[-1]))
+            corridor.points.append(point)
+        if corridor.points.size()<2: continue
+        corridor.bounds = corridor.bounds.grow(32.0)
+        _sections[route] = corridor
+    for station: Dictionary in stops:
+        var id := String(station.id)
+        if not PLATFORM_DEPTH_FT.has(id) or not ground.has(id): continue
+        var route := "1" if id=="138" else "7"
+        if not _sections.has(route): continue
+        var corridor: Corridor = _sections[route]
+        _platform_marks[route] = corridor.distance_at(_xz(station.lat,station.lon))
+        _railheads[route] = float(ground[id])-float(PLATFORM_DEPTH_FT[id])*.3048-platform_height
+    var brighton: Variant = JSON.parse_string(FileAccess.get_file_as_string(Brighton.BRIGHTON_MIDLINE))
+    for line: Dictionary in lines:
+        var route := _physical_route(String(line.id))
+        var paths: Array = line.get("paths",[])
+        var variants: Array = line.get("path_variants",[])
+        for i: int in paths.size():
+            var variant: String = variants[i].get("id","") if i<variants.size() else ""
+            if sections.has(route) and _sections.has(route):
+                paths[i] = _join(paths[i],sections[route])
+            elif route in ["B","Q"] and brighton is Dictionary:
+                paths[i] = _join(paths[i],brighton)
+            if route == "N" and variant == "late_night_whitehall":
+                paths[i] = _canal_local(paths[i])
+            elif sections.has("canal_bridge") and is_canal_bridge(route,variant):
+                paths[i] = _join(paths[i],sections.canal_bridge)
+
+func level(lat: float, lon: float, route: String, baseline: float) -> float:
+    var key := _physical_route(route)
+    if not _railheads.has(key): return baseline
+    var point := _xz(lat,lon)
+    var corridor: Corridor = _sections[key]
+    if not corridor.bounds.has_point(point): return baseline
+    var distance := corridor.distance_at(point)
+    var platform: float = _platform_marks[key]
+    var amount := 0.0
+    if key == "1":
+        amount = 1.0-smoothstep(104.0,275.0,absf(distance-platform))
+    else:
+        amount = 1.0-smoothstep(platform+104.0,corridor.distances[-1]-104.0,distance)
+    return lerpf(baseline,float(_railheads[key]),amount)
+
+static func is_canal_bridge(route: String, variant: String) -> bool:
+    return route == "Q" or (route == "N" and variant == "representative_weekday")
+
+
+func _physical_route(route: String) -> String:
+    return "7" if route == "7X" else route
+
+func _xz(lat: float, lon: float) -> Vector2:
+    var point: Vector3 = _project.call(lat,lon)
+    return Vector2(point.x,point.z)
+
+func _join(path: Array, section: Dictionary) -> Array:
+    var first := path.find(section.start)
+    var last := path.find(section.end)
+    if first < 0 or last < 0 or first == last: return path
+    var middle: Array = section.coordinates.duplicate()
+    if first>last: middle.reverse()
+    return path.slice(0,mini(first,last)) + middle + path.slice(maxi(first,last)+1)
+
+func _canal_local(path: Array) -> Array:
+    # The Whitehall variant shares the R local alignment here, not the bridge approach.
+    var canal := path.find([40.719527,-74.001775])
+    var prince := path.find([40.724329,-73.997702])
+    var bridge := path.find([40.718383,-74.00046])
+    if canal<0 or prince<0 or bridge<=mini(canal,prince) or bridge>=maxi(canal,prince):
+        return path
+    return path.slice(0,mini(canal,prince)+1) + path.slice(maxi(canal,prince))

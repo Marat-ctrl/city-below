@@ -3,7 +3,8 @@ extends SceneTree
 const SCENE := preload("res://scenes/city_preview.tscn")
 const Passenger := preload("res://scripts/manhattan/passenger_ride.gd")
 const Original := preload("res://scripts/manhattan/authored_line_one.gd")
-const RECORDS := 496
+const RECORDS := 498
+const Station := preload("res://scripts/manhattan/station_kit.gd")
 
 var checks := 0
 var failed := 0
@@ -42,14 +43,29 @@ func run() -> void:
             deck[id]=model.boarding_geometry()
             continue
         var finish: Dictionary = scene._finish(station)
+        if bool(finish.get("brighton_tracks",false)):
+            var model: Node3D = scene._build_station_model(i,scene)
+            deck[id]=model.boarding_geometry()
+            model.free()
+            continue
         var form := "side" if station.environment != "tunnel" else String(finish.form)
         if form=="island" and float(finish.through_offset)<3.4: form="side"
         var numbered := String(station.preview_route) in ["1","2","3","4","5","6","6X","7","7X","GS"]
         var length := clampf(float(finish.get("platform_m",166.0 if numbered else 182.0)),145.0,187.0)
         var edge := float(finish.through_offset)-1.43 if form=="island" else 3.335
-        deck[id]={"frame":frame,"form":form,"edge":edge,"outer":6.63,"half_length":length*.5}
+        # Conservatively include the stair wells even for unopened connections.
+        var z := -36.0 if form=="side" else Station.passage_z(id)
+        var wells: Array[Rect2] = []
+        for x: float in ([0.0] if form=="island" else [-5.28,5.28]):
+            wells.append(Rect2(x-Station.WELL_HALF-.08,z-Station.HALL_HALF-.1,
+                2*Station.WELL_HALF+.16,Station.RUN+2*Station.HALL_HALF+.1))
+        deck[id]={"frame":frame,"form":form,"edge":edge,"outer":6.63,"half_length":length*.5,
+            "stair_bounds":wells}
     var keys := {}
     var reach := {}
+    var boarded := {}
+    var lines := {}
+    var count := 0
     var unrunnable := []
     var failures := []
     var all_cars := 0
@@ -72,6 +88,7 @@ func run() -> void:
                 continue
             physical+=1
             var doors := 0
+            var entered := false
             var cars := 0
             var platform: Dictionary = deck[id]
             for i in tram.CAR_COUNT:
@@ -81,12 +98,37 @@ func run() -> void:
                 var n := maxi(left.size(),right.size())
                 if n>0: cars+=1
                 doors+=n
+                if n==0 or entered or tram._exit_only(leg.call_kind): continue
+                var side := -1 if left.size() >= right.size() else 1
+                var slots := left if side == -1 else right
+                for z in slots:
+                    var feet := Passenger.doorway_landing(pose,side,z,platform)
+                    var car := {"id":run_item.id,"route":corridor.route,"pose":pose,"side":side,
+                        "slots":slots,"car_index":i,"opening":1.0,"boards":true}
+                    var rider := Passenger.new()
+                    var choice := rider.walking_entry([car],platform,feet,-pose.basis.x*side*.35)
+                    if choice.is_empty(): continue
+                    rider.begin_boarding(choice)
+                    for frame_index in 30:
+                        feet = rider.advance_threshold(feet,pose,1.0/30.0)
+                        if not rider.transitioning(): break
+                    if rider.transitioning() or not rider.is_aboard(): continue
+                    boarded[id] = true
+                    lines[corridor.route] = true
+                    entered = true
+                    count+=1
+                    break
+            if not entered and not tram._exit_only(leg.call_kind): failures.append("walk "+key)
             if cars==tram.CAR_COUNT: all_cars+=1
             if doors>0: reach[id]=true
             if doors==0: failures.append(key)
     var missed := []
     for id in deck:
         if not reach.has(id): missed.append("%s %s" % [id,scene.stops[scene.by_id[id]].name])
+    print("Walk-in calls ",count,", stations ",boarded.size(),", lines ",lines.keys())
+    expect(boarded.size()==RECORDS,"at least one walk-in call per platform record")
+    for line in scene.lines:
+        expect(lines.has(line.id),"walk-in service on "+str(line.id))
     expect(planned >= 2300,"published modeled shape / direction / station combinations retained")
     expect(unrunnable.is_empty(),"every modeled call has rail underneath the whole consist: "+str(unrunnable))
     expect(failures.is_empty(),"each modeled arrival or departure exposes a real usable door: "+str(failures))

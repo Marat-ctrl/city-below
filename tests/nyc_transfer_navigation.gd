@@ -40,7 +40,10 @@ func _run() -> void:
     scene.set_physics_process(false)
     await process_frame
     var borough_map = scene.borough_map
-    if _expect(borough_map.opened,"F4 opens the 2D city map"):
+    if not borough_map.opened:
+        _press(KEY_M)
+        await process_frame
+    if _expect(borough_map.opened,"M opens the 2D city map"):
         _check_outer_map_station(scene)
         await _check_real_entrance(scene)
         if not borough_map.opened:
@@ -48,7 +51,7 @@ func _run() -> void:
         _press(KEY_ESCAPE)
         _expect(not borough_map.opened,"Escape restores the loaded city platform")
     _check_graph(scene)
-    _expect(scene.stops.size()==496 and scene.by_id.has("S31"),"496 station groups include the separate Staten Island Railway")
+    _expect(scene.stops.size()==498 and scene.by_id.has("S31"),"496 public stations include SIR, plus two separate deck records")
     if scene.by_id.has("S31"):
         _expect(scene.available_transfers(scene.by_id["S31"]).is_empty(),"no fake paid subway tunnel at Staten Island ferry terminal")
     var pairs := _walk_choices()
@@ -102,6 +105,8 @@ func _check_real_entrance(scene: Node) -> void:
             break
     if not _expect(found,"outer entrance pin is truly visible when zoomed"):
         return
+    var feet: Vector3 = scene.body.global_position
+    var current: int = scene.current_index
     for is_down: bool in [true,false]:
         var click := InputEventMouseButton.new()
         click.button_index=MOUSE_BUTTON_LEFT
@@ -110,18 +115,10 @@ func _check_real_entrance(scene: Node) -> void:
         click.global_position=surface.global_position+click.position
         surface._gui_input(click)
     await process_frame
-    var entry: Dictionary = scene.last_map_entry
-    _expect(scene.street_active and not scene.borough_map.opened and entry.get("id","")==YANKEE_PUBLIC_PIN,
-        "one click on published Bronx pin opens its playable street view")
-    _expect(scene.current_index==scene.by_id["414"] and scene.position_on_map().distance_to(geography)<.00015,
-        "outer entrance lands at canonical Bronx station and coordinate")
-    var at: Vector3 = scene.body.global_position
-    _expect(not scene.arrival_deck and is_finite(scene.terrain.ground_at(at.x,at.z)),
-        "public Bronx stair lands on measured outer terrain without a fallback deck")
-    _press(KEY_E)
-    await process_frame
-    _expect(not scene.street_active and scene.current_index==scene.by_id["414"],
-        "E from the Bronx public entry returns to its platform")
+    var entry = surface.selected_entrance
+    _expect(entry!=null and entry.row.id==YANKEE_PUBLIC_PIN,"click selects the canonical Bronx pin")
+    _expect(scene.borough_map.opened and scene.current_index==current and scene.body.global_position==feet,
+        "selecting a map pin sets wayfinding without moving the player")
 
 func _walk_choices() -> Array:
     if OS.get_environment("CITY_FULL_TRANSFER_QA") != "1":
@@ -176,24 +173,30 @@ func _walk_passage(scene: Node, from_id: String, to_id: String) -> void:
         return
     for tick in 4:
         await physics_frame
-    for point in path.slice(1):
-        var target: Vector3 = point
-        for tick in ceili(_flat(target,scene.body.global_position)*29.0)+118:
-            var look: Vector3 = target-scene.body.global_position
-            look.y=0.0
-            if look.length()<.11:
-                break
-            scene.body.rotation.y=atan2(-look.x,-look.z)
-            scene.walk_step(STEP,Vector2(0,-1),false)
-        for tick in 6:
+    for target: Vector3 in path.slice(1):
+        var reached := await _walk_to(scene,target)
+        for frame in 6:
+            await physics_frame
             scene.walk_step(STEP,Vector2.ZERO,false)
-        if not _expect(scene.body.is_on_floor() and scene.body.global_position.distance_to(target)<.43,
-                "unblocked walking floor reaches waypoint %s: %s" % [str(target),label]):
+        if not _expect(reached and scene.body.is_on_floor() and scene.body.global_position.distance_to(target)<.43,
+                "walkable floor reaches checkpoint %s from %s (%s)" % [str(target),str(scene.body.global_position),label]):
             return
-    _press(KEY_E)
-    await physics_frame
-    if _expect(scene.current_index==b and scene.active_passage==null,"E enters destination platform: "+label):
+    var toward := path[-1]-path[-2]
+    toward.y = 0.0
+    var out := path[-1]+toward.normalized()*.58
+    if _expect(await _walk_to(scene,out) and scene.current_index==b and scene.active_passage==null,
+            "walking across the threshold enters the destination without E: "+label):
         walks+=1
+
+func _walk_to(scene: Node, target: Vector3) -> bool:
+    for frame in ceili(_flat(target,scene.body.global_position)*28.0)+120:
+        var motion: Vector3 = target-scene.body.global_position
+        motion.y = 0.0
+        if motion.length()<.10: return true
+        scene.body.rotation.y = atan2(-motion.x,-motion.z)
+        await physics_frame
+        scene.walk_step(STEP,Vector2(0,-1),false)
+    return false
 
 func _shared_platform(scene: Node, from_id: String, to_id: String) -> void:
     var a: int = scene.by_id[from_id]
@@ -214,8 +217,8 @@ func _street_only(scene: Node) -> void:
     scene.body.global_position=scene._landing(model)+Vector3.UP*.043
     _press(KEY_E)
     await process_frame
-    _expect(not scene.transfer_menu.visible and not scene.start_transfer(b) and scene.active_passage==null,
-        "Junius / Livonia never becomes an enclosed paid passage")
+    _expect(b not in scene.transfer_targets and not scene.start_transfer(b) and scene.active_passage==null,
+        "Junius / Livonia remains street-only even if the exit menu is open")
 
 func _click_transfer(scene: Node, target: int, label: String, shared := false) -> bool:
     var model := scene.station_nodes[scene.current_index] as Node3D

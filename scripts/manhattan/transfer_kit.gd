@@ -32,6 +32,10 @@ const LEVELS := {
     "A12|D13": ["A12","split","escalator"],
     "D17|R17": ["R17","split","escalator"],
     "A31|L01": ["A31","split","stairs"],
+    "132|D19": ["132","cross_town","stairs"],
+    "G06|G06-JZ": ["G06","archer_flight","escalator"],
+    "629|629-45": ["629","lexington_flight","escalator"],
+    "629|R11": ["629","split","escalator"],
     "D19|L02": ["D19","split","stairs"],
     "630|F11": ["630","split","escalator"],
     "637|D21": ["637","split","escalator"],
@@ -143,7 +147,7 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
         a_out: Vector3 = Vector3.ZERO, b_out: Vector3 = Vector3.ZERO,
         recipe: Dictionary = {}, from_id: String = "", to_id: String = "") -> void:
     _world_origin = global_position
-    _tile_bands = kind == "tile_bands"
+    _tile_bands = kind in ["tile_bands","tiled_bands"]
     _fixture_index = 0
     _guide_count = 0
     set_meta("decorative_portals",0)
@@ -169,7 +173,10 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
         if last_stub: route.append(last_anchor)
     set_meta("continuous_world",continuous)
     var spans := PackedFloat32Array()
-    if _profile.is_empty():
+    if continuous and route.size()==6 and route[2].y < minf(first_anchor.y,last_anchor.y)-.5 and route[2].y == route[3].y:
+        _profile.clear()
+        set_meta("level_order","modeled underpass")
+    elif _profile.is_empty():
         _grade_route(route, first_stub, last_stub)
     else:
         spans = _grade_profile(route,first_stub,last_stub)
@@ -292,6 +299,63 @@ func plan_continuous(a: Vector3, b: Vector3, a_out: Vector3, b_out: Vector3, kee
     return PackedVector3Array()
 
 
+func plan_archer_flight(upper: Vector3, lower: Vector3, from_id: String, to_id: String,
+        recipe: Dictionary, rail_blocked: Callable) -> PackedVector3Array:
+    var direction := _flat_heading(upper,lower)
+    var route := PackedVector3Array([upper,upper+direction*4.1,lower-direction*4.1,lower])
+    var room := _usable_route_length(route)
+    _choose_profile(upper.y,lower.y,recipe,from_id,to_id)
+    if _profile.is_empty() or room < _required_run() or not _screen_route(route,[],rail_blocked):
+        return PackedVector3Array()
+    return route
+
+
+# The paid network includes crossing platforms and parallel, stacked halls.
+# Approach each landing in its own frame, with flights parallel to its tracks.
+func plan_network(a: Vector3, b: Vector3, ao: Vector3, bo: Vector3, keepouts: Array,
+        recipe: Dictionary, from_id: String, to_id: String, rail_blocked: Callable) -> PackedVector3Array:
+    if not a.is_finite() or not b.is_finite(): return PackedVector3Array()
+    var fit := plan_continuous(a,b,ao,bo,keepouts,recipe,from_id,to_id,rail_blocked)
+    if not fit.is_empty(): return fit
+    _choose_profile(a.y,b.y,recipe,from_id,to_id)
+    var required := _required_run() if not _profile.is_empty() else absf(a.y-b.y)/MAX_FLIGHT_GRADE
+    var lower := minf(a.y,b.y)-5.8
+    for volume: Dictionary in keepouts:
+        var base: Transform3D = volume.frame
+        lower = minf(lower,base.origin.y-7.5)
+    var best := INF
+    var best_under := INF
+    var under := PackedVector3Array()
+    var solution := PackedVector3Array()
+    for approach: float in [5.4,10.0,17.0]:
+        var start := a + ao*approach
+        var end := b + bo*approach
+        for sign_a: float in [-1,1]:
+            for sign_b: float in [-1,1]:
+                var da := Vector3.UP.cross(ao)*sign_a
+                var db := Vector3.UP.cross(bo)*sign_b
+                for run: float in [9.,19.,32.,51.,81.,125.,185.]:
+                    for scale: float in [1.,.52,1.52]:
+                        var left := start+da*run
+                        var right := end+db*run*scale
+                        var path := PackedVector3Array([a,start,left,right,end,b])
+                        var length := _usable_route_length(path)
+                        if length<0.0: continue
+                        var stair_a := (a.y-lower)/(run-2.0*HALF_WIDTH)
+                        var stair_b := (b.y-lower)/(run*scale-2.0*HALF_WIDTH)
+                        if maxf(stair_a,stair_b) < MAX_FLIGHT_GRADE and length+2*approach < best_under:
+                            best_under = length+2*approach
+                            under = path.duplicate()
+                            left.y = lower
+                            right.y = lower
+                            under[2] = left
+                            under[3] = right
+                        if length < required+.1 or length+2*approach >= best: continue
+                        best = length+2*approach
+                        solution = path
+    return solution if under.is_empty() else under
+
+
 func _usable_route_length(path: PackedVector3Array) -> float:
     var room := 0.0
     var prior := Vector3.ZERO
@@ -395,6 +459,9 @@ func build_public_walk(station: Vector3, station_out: Vector3, street: Vector3,
     var street_grade := GRADE if flight.is_empty() else .476
     var closest_height := clampf(gap,-3.04,3.04)
     var open_run := maxf(2.2,absf(closest_height)/street_grade+.88)
+    if flight == "lift":
+        open_run = 3.45
+        closest_height = gap
     var throat := b-street_out*open_run+Vector3.UP*closest_height
     var sill := b-street_out*.85
     var street_bounds: Array[Dictionary] = []
@@ -429,7 +496,10 @@ func build_public_walk(station: Vector3, station_out: Vector3, street: Vector3,
         _flight_lamps(from,to)
         if i < route.size()-1:
             _corner(route[i-1],route[i],route[i+1])
-    _street_flight(throat,sill,b.y,flight)
+    if flight == "lift":
+        _points[-1] = throat+_world_origin
+    else:
+        _street_flight(throat,sill,b.y,flight)
     _street_flight(sill,b,b.y,"")
     _points.append(sill+_world_origin)
     _points.append(street)
@@ -437,7 +507,7 @@ func build_public_walk(station: Vector3, station_out: Vector3, street: Vector3,
     _wayfinding(throat,route[-2],station_name,"Exit",[],[])
     set_meta("layout","Schematic public street connection")
     _finish_meshes()
-    return open_run if gap < -.35 else 0.0
+    return open_run if gap < -.35 or flight == "lift" else 0.0
 
 
 func _street_flight_clear(a: Vector3, b: Vector3,
@@ -523,6 +593,12 @@ func _choose_profile(from_y: float, to_y: float, recipe: Dictionary,
             var middle := maxf(upper,lower)+2.25
             markers = [Vector3(0,upper,0),Vector3(.12,upper,0),Vector3(.38,middle,2),
                 Vector3(.60,middle,0),Vector3(.86,lower,2),Vector3(1,lower,0)]
+        "archer_flight","lexington_flight":
+            markers = [Vector3(0,upper,0),Vector3(1,lower,2)]
+        "cross_town":
+            # The Seventh Avenue concourse leads across to Sixth Avenue before
+            # the lower F/M approach. The MTA record does not give a stair run.
+            markers = [Vector3(0,upper,0),Vector3(.66,upper,0),Vector3(.86,lower,2),Vector3(1,lower,0)]
         "sloped":
             var intermediate := lerpf(upper,lower,.21)
             markers = [Vector3(0,upper,0),Vector3(.11,upper,0),Vector3(.57,intermediate,1),
@@ -711,11 +787,22 @@ func _leg(a: Vector3, b: Vector3, first: bool, last: bool) -> void:
         if _points.is_empty() or _points[-1].distance_to(from + _world_origin) > .001:
             _points.append(from + _world_origin)
         _points.append(to + _world_origin)
-        _segment(from, to)
+        _segment(from, to,"stairs" if absf(from.y-to.y)>span*GRADE else "")
         _flight_lamps(from, to)
 
 
 func _segment(a: Vector3, b: Vector3, flight: String = "") -> void:
+    # Very long, narrow triangles can push the capsule sideways at their
+    # diagonal. Keep each planar panel short even on a 400 m passage.
+    var panels := ceili(a.distance_to(b)/64.0)
+    if panels>1 and flight.is_empty():
+        var previous := a
+        for i in range(1,panels+1):
+            var joint := b if i==panels else a.lerp(b,float(i)/panels)
+            _segment(previous,joint,flight)
+            if i<panels: _seal_floor_joint(joint,b)
+            previous = joint
+        return
     var direction := _flat_heading(a, b)
     var side := Vector3.UP.cross(direction)
     var width := side * HALF_WIDTH
@@ -828,6 +915,11 @@ func _corner(prev: Vector3, center: Vector3, next: Vector3, add_waypoint := true
         if a.distance_to(b) < .002:
             continue
         _pad_triangle(center,a,b)
+    # Bridge float precision cracks at the fan centre in distant boroughs.
+    _seal_floor_joint(center,center+incoming)
+    # Back the two boundary seams below even the steepest stair surface.
+    _seal_floor_joint(enter-Vector3.UP*.05,center)
+    _seal_floor_joint(exit-Vector3.UP*.05,center)
     _lamp(center,incoming,1.36)
     if add_waypoint:
         _points.append(center + _world_origin)

@@ -114,6 +114,13 @@ func build(station: Dictionary,profile: Dictionary = {}) -> void:
             node.hide()
         if node.mesh == null or asset_name.begins_with("GEO-Visual treads") or StationDoors.is_door_mesh(node):
             continue
+        if _id=="142" and asset_name=="GEO-Paid transfer concourse_001":
+            _open_whitehall(node,solid)
+            var replacement := CollisionShape3D.new()
+            replacement.shape = node.mesh.create_trimesh_shape()
+            solid.add_child(replacement)
+            replacement.global_transform = node.global_transform
+            continue
         if not _collisions.has(node.mesh):
             _collisions[node.mesh] = node.mesh.create_trimesh_shape()
         var shape: Shape3D = _collisions[node.mesh]
@@ -138,6 +145,48 @@ func build(station: Dictionary,profile: Dictionary = {}) -> void:
     set_meta("authored_scene",STATIONS[_id])
 
 
+# The imported hall has a blank end wall. Remove only its faces from a
+# private runtime mesh and close the sides around the new passage.
+func _open_whitehall(node: MeshInstance3D, body: StaticBody3D) -> void:
+    var local := global_transform.affine_inverse()*node.global_transform
+    var shell := ArrayMesh.new()
+    for surface in node.mesh.get_surface_count():
+        var arrays := node.mesh.surface_get_arrays(surface)
+        var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+        var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+        if indices.is_empty():
+            for i in vertices.size(): indices.append(i)
+        var kept := PackedInt32Array()
+        for i in range(0,indices.size(),3):
+            var wall := true
+            for j in range(i,i+3):
+                var p := local*vertices[indices[j]]
+                if p.z > 25.502 or p.y < 2.414 or p.y > 5.518:
+                    wall = false
+                    break
+            if not wall: kept.append_array(indices.slice(i,i+3))
+        if kept.is_empty(): continue
+        arrays[Mesh.ARRAY_INDEX] = kept
+        shell.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+        shell.surface_set_material(shell.get_surface_count()-1,node.mesh.surface_get_material(surface))
+    node.mesh = shell
+    var tile := StandardMaterial3D.new()
+    tile.albedo_color = Color("#d0cfc6")
+    for x: float in [35.26,40.74,38.0]:
+        var lintel := x == 38.0
+        var piece := MeshInstance3D.new()
+        var box := BoxMesh.new()
+        box.size = Vector3(2.56,.68,.156) if lintel else Vector3(2.92,3.10,.156)
+        piece.mesh = box
+        piece.material_override = tile
+        add_child(piece)
+        piece.position = Vector3(x,5.1766 if lintel else 3.9666,25.422)
+        var collision := CollisionShape3D.new()
+        collision.shape = box.create_trimesh_shape()
+        body.add_child(collision)
+        collision.global_transform = piece.global_transform
+
+
 func _finish_whitehall_threshold(body: StaticBody3D) -> void:
     # The original joined slabs have a micrometre-height exposed collision edge.
     # This thin threshold finishes the same walk surface without moving its mesh.
@@ -157,7 +206,7 @@ func walk_spawn(side := 1) -> Vector3:
 
 
 func transfer_landing() -> Vector3:
-    return Vector3(38.09,2.4166,40.119) if _id=="142" else walk_spawn()
+    return Vector3(38,2.4166,25.5) if _id=="142" else walk_spawn()
 
 
 func boarding_geometry() -> Dictionary:

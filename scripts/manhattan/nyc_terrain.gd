@@ -1,6 +1,7 @@
 extends Node3D
 ## Combined NAVD88 ground meshes using the preview's existing CAPE projection.
 
+const TidalWater := preload("res://scripts/manhattan/tidal_water.gd")
 const Archive := preload("res://scripts/manhattan/walk_ground_archive.gd")
 const Cuts := preload("res://scripts/manhattan/street_cutouts.gd")
 const MAX_WALK_STRIDE := 6.0
@@ -11,6 +12,7 @@ var _detailed := Archive.new()
 var _outer := Archive.new()
 var _walking := false
 var _holes: Array[Vector4] = []
+var _water := TidalWater.new()
 
 
 func _init() -> void:
@@ -23,6 +25,9 @@ func _ready() -> void:
     _outer.name = "OuterBoroughs"
     add_child(_detailed)
     add_child(_outer)
+    _water.name = "TidalWater"
+    add_child(_water)
+    _water.build()
     hide()
     set_process(false)
 

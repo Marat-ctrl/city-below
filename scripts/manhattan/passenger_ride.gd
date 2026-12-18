@@ -167,6 +167,11 @@ static func _boardable_edges(platform: Dictionary) -> Array[Vector2]:
 
 static func _over_platform(local: Vector3, platform: Dictionary, margin: float) -> bool:
     if absf(local.z) > float(platform.half_length)-margin: return false
+    # Platform margins may be relaxed for the walking threshold, but the
+    # passenger capsule must never enter a stair opening or its guard wall.
+    if platform.has("stair_bounds"):
+        for well: Rect2 in platform.stair_bounds:
+            if well.grow(WALKER_RADIUS).has_point(Vector2(local.x,local.z)): return false
     var width := absf(local.x)
     if platform.form == "island":
         return width <= float(platform.edge)-margin
@@ -269,6 +274,7 @@ static func track_return_point(feet: Vector3, platform: Dictionary) -> Vector3:
         if gap < -.10 or gap > .94: continue
         local.x = signf(local.x)*(face.x+face.y*.46)
         local.y = floor_y+.05
+        if not _over_platform(local,platform,WALKER_RADIUS): continue
         return _world_coordinates(local,platform)
     return Vector3.INF
 

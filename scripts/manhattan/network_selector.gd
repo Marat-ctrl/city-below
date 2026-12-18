@@ -227,6 +227,7 @@ func _ready() -> void:
 	_list.add_theme_stylebox_override("panel", _surface(INK, BORDER, 4))
 	_list.add_theme_stylebox_override("selected", _surface(Color("#274941"), ACCENT, 4))
 	_list.add_theme_stylebox_override("selected_focus", _surface(Color("#274941"), ACCENT, 4))
+	_list.allow_rmb_select = true
 	_list.item_clicked.connect(_select_result)
 	_list.item_activated.connect(_activate_result)
 	_station_page.add_child(_list)
@@ -607,6 +608,7 @@ func _filter() -> void:
 		_list.set_item_tooltip(row, station.name + route_text)
 		_visible_indices.append(index)
 	_result_count.text = "Ничего не найдено" if _visible_indices.is_empty() else "Станции: %d / %d" % [_visible_indices.size(), _stations.size()]
+	if _citywide and not _visible_indices.is_empty(): _result_count.text += "    ·    ЛКМ: показать на карте"
 	_highlight_row()
 
 func _refresh_state() -> void:

@@ -15,7 +15,7 @@ func run() -> void:
     var scene = (load("res://scenes/city_preview.tscn") as PackedScene).instantiate()
     root.add_child(scene)
     if not scene.network_built: await scene.network_ready
-    expect(scene.citywide_mode and scene.stops.size() == 496,"full 475 subway + 21 SIR records")
+    expect(scene.citywide_mode and scene.stops.size() == 498,"496 public stations including SIR, plus both separate deck records")
     expect(scene.lines.size() == 29 and scene.camera.far >= 3000.0,"28 subway services plus separate railway; longer view")
     expect(scene.evidence.entries.size() == 2120,"both public entrance inventories were loaded")
     expect(scene.street_active and not scene.borough_map.opened,"city starts in the outdoor world")
@@ -28,7 +28,7 @@ func run() -> void:
         if not arrived.is_empty():
             covered += 1
     expect(names.size() == 5,"all boroughs appear")
-    expect(covered==496,"every station receives ETA results from real game runs (%d)" % covered)
+    expect(covered==498,"every modeled deck receives ETA results from real game runs (%d)" % covered)
     for id in ["142","A41","D43","R09","414","S31","S09"]:
         expect(scene.by_id.has(id),"playable location "+id)
         if not scene.by_id.has(id): continue

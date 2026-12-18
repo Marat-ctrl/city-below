@@ -28,7 +28,10 @@ const SPACING_CELL := 148.0
 const SPACING_RANGE := 2.0*HALF_CONSIST+156.0
 const SPACING_BUFFER := 5.0
 const SPACING_BRAKE := .64
-const SAME_TRACK_RADIUS := 2.05
+# R62A envelope, including its couplers. Compare with network_detail_car.gd.
+const HALF_WIDTH := 1.35
+const CAR_HEIGHT := 3.42
+const SAME_TRACK_RADIUS := 2.0*HALF_WIDTH
 const STOP_ADJUST := HALF_CONSIST*.83
 const STOP_RAIL_MARGIN := .12
 const ANCHOR_RADIUS := 75.0
@@ -115,9 +118,10 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
             corridor.terminuses = line.get("turnback_stops",TERMINAL_STOPS.get(route,[]))
             corridor.traffic_source = "overview_only" if line.get("overview_only",false) \
                 else String(line.get("traffic_source","manhattan_3d"))
-            var source: PackedVector3Array = sampler._sample_path(paths[index],route,project,elevation)
+            var grade := Rails.elevation_for_path(elevation,line,index)
+            var source: PackedVector3Array = sampler._sample_path(paths[index],route,project,grade)
             if source.size() < 2: continue
-            corridor.points = _aligned_points(source,corridor.family,align_at,lead_at)
+            corridor.points = _aligned_points(source,corridor.family,align_at,lead_at,route)
             if correct_path.is_valid():
                 var revised: Variant = correct_path.call(route,corridor.points)
                 if revised is PackedVector3Array and revised.size() >= 2:
@@ -169,6 +173,18 @@ func _spacing_sample(head: Dictionary) -> Dictionary:
     var centre := float(head.distance)-int(head.direction)*HALF_BODY_CENTRES
     var pose := _pose(run.corridor,centre,head.direction,head.track_side)
     return {"head":head,"centre":centre,"pose":pose}
+
+
+func _spacing_body(sample: Dictionary) -> Dictionary:
+    if not sample.has("body"):
+        var head: Dictionary = sample.head
+        var cars: Array[Dictionary] = []
+        for i in CAR_COUNT:
+            var car := _pose(head.run.corridor,float(head.distance)-int(head.direction)*CAR_PITCH*i,
+                head.direction,head.track_side)
+            cars.append({"position":car.origin,"basis":car.basis})
+        sample.body = {"consist_center":sample.pose.origin,"car_samples":cars}
+    return sample.body
 
 
 func _sharing_track(sample: Dictionary, other: Dictionary, along: float) -> bool:
@@ -228,6 +244,60 @@ func _crossing_speed(sample: Dictionary, other: Dictionary) -> float:
     return sqrt(2.0*SPACING_BRAKE*maxf(0.0,point.x-bounds-SPACING_BUFFER))
 
 
+# The departing train must not reappear inside an occupied berth. Reserve
+# its full length before the hidden reversal or offstage interval ends.
+func _reserve_departures(grid: Dictionary, planned: Dictionary) -> void:
+    for run in _runs:
+        if run.corridor.traffic_source == "overview_only": continue
+        var now := _phase(run)
+        var segment := _segment(run,now)
+        var leg := run.legs[segment]
+        if leg.kind != Leg.OFFSTAGE and leg.kind != Leg.TURNBACK: continue
+        var remaining := run.start_times[segment+1]-now
+        if leg.kind == Leg.TURNBACK: remaining -= TERMINAL_CLOSED_HOLD
+        if remaining <= 0.0 or remaining > SPACING_STEP+.000001: continue
+        var next := run.legs[(segment+1)%run.legs.size()]
+        var head := {"run":run,"distance":next.distance,"direction":next.direction,
+            "track_side":float(next.direction)}
+        if not _has_rail(head): continue
+        var departure := _spacing_sample(head)
+        var center: Vector3 = departure.pose.origin
+        var cell := _spacing_cell(center)
+        var busy := false
+        for x in range(-2,3):
+            for z in range(-2,3):
+                for peer: Dictionary in grid.get(cell+Vector2i(x,z),[]):
+                    if peer.head.run == run or center.distance_squared_to(peer.pose.origin)>190.0*190.0: continue
+                    if _consists_touch(_spacing_body(departure),_spacing_body(peer)):
+                        busy = true
+                        break
+                if busy: break
+            if busy: break
+        if busy:
+            planned[run.id] = 0.0
+        else:
+            if not grid.has(cell): grid[cell] = []
+            grid[cell].append(departure)
+
+
+# A converging leader can occupy the switch with its rear cars while its
+# centre is already on another curve. Probe the actual rail, not a tangent.
+func _merge_speed(sample: Dictionary, peer: Dictionary) -> float:
+    var head: Dictionary = sample.head
+    var run: Run = head.run
+    var front: Transform3D = head.pose
+    if front.origin.distance_squared_to(peer.pose.origin)>123.0*123.0: return CRUISE
+    if front.basis.z.dot(peer.pose.basis.z)<.35: return CRUISE
+    var occupied := _spacing_body(peer)
+    for probe: float in [4.0,12.0,23.0,35.0]:
+        var nose := _pose(run.corridor,float(head.distance)+probe*int(head.direction),head.direction,head.track_side)
+        for car: Dictionary in occupied.car_samples:
+            var delta: Vector3 = car.position-nose.origin
+            if delta.length_squared()>18.0*18.0 or not _cars_touch(delta,nose.basis,car.basis): continue
+            return sqrt(2.0*SPACING_BRAKE*maxf(0.0,probe-SPACING_BUFFER))
+    return CRUISE
+
+
 func _prepare_spacing() -> void:
     _refresh_heads()
     var live: Array[Dictionary] = []
@@ -267,6 +337,8 @@ func _prepare_spacing() -> void:
                         if ahead <= 0.0 or ahead > SPACING_RANGE: continue
                     if not _sharing_track(sample,other,ahead):
                         allowed = minf(allowed,_crossing_speed(sample,other))
+                        if ahead > 35.0 and run.corridor != peer_run.corridor:
+                            allowed = minf(allowed,_merge_speed(sample,other))
                         continue
                     var gap := ahead-2.0*HALF_CONSIST
                     var leader_speed := maxf(0.0,float(other.head.speed)*forward.dot(-peer.basis.z))
@@ -275,6 +347,7 @@ func _prepare_spacing() -> void:
                         safe_speed = minf(safe_speed,maxf(0.0,leader_speed*.86+(gap-SPACING_BUFFER)*.55))
                     allowed = minf(allowed,safe_speed)
         planned[run.id] = clampf(allowed/nominal,0.0,1.0)
+    _reserve_departures(grid,planned)
     _paced_runs.clear()
     for run in _runs:
         var desired := float(planned.get(run.id,1.0))
@@ -299,6 +372,7 @@ func _seed_spacing() -> void:
                 distance += direction*_running_motion(leg,phase-run.start_times[segment]).x
             var head := {"run":run,"distance":distance,"direction":direction,"track_side":float(direction)}
             if not _has_rail(head): break
+            head.pose = _pose(run.corridor,distance,direction,direction)
             var sample := _spacing_sample(head)
             var pose: Transform3D = sample.pose
             var cell := _spacing_cell(pose.origin)
@@ -312,6 +386,8 @@ func _seed_spacing() -> void:
                         if absf(along)<2.0*HALF_CONSIST+SPACING_BUFFER and _sharing_track(sample,other,along):
                             conflict = true
                         elif delta.length_squared()<pow(2.0*HALF_CONSIST+3.0,2):
+                            if _consists_touch(_spacing_body(sample),_spacing_body(other)):
+                                conflict = true
                             var crossing := _crossing(sample,other)
                             if crossing.is_finite() and maxf(absf(crossing.x),absf(crossing.y))<HALF_CONSIST+2.0:
                                 conflict = true
@@ -444,8 +520,9 @@ func sample_near(world_position: Vector3, radius: float = 420.0, height_range: f
         return a_id < b_id)
     var rows: Array[Dictionary] = []
     for head: Dictionary in neighbors:
-        if not _overlaps_visible_consist(head,rows):
-            rows.append(_payload(head))
+        var row := _payload(head)
+        if not _overlaps_visible_consist(row,rows):
+            rows.append(row)
     rows.sort_custom(func (a: Dictionary,b: Dictionary) -> bool:
         return world_position.distance_squared_to(a.position)<world_position.distance_squared_to(b.position))
     return rows
@@ -596,27 +673,14 @@ func _set_headways(rows: Array[Dictionary]) -> void:
         row.erase("_period")
 
 
-func _aligned_points(source: PackedVector3Array, family: String, align_at: Callable, lead_at: Callable) -> PackedVector3Array:
+func _aligned_points(source: PackedVector3Array, family: String, align_at: Callable, lead_at: Callable,
+        route := "") -> PackedVector3Array:
     if lead_at.is_valid():
         var start: Vector3 = lead_at.call(source[0],family,source[0]-source[1])
         var finish: Vector3 = lead_at.call(source[-1],family,source[-1]-source[-2])
         if start.distance_to(source[0]) > 1.0: source.insert(0,start)
         if finish.distance_to(source[-1]) > 1.0: source.append(finish)
-    if not align_at.is_valid(): return source
-    var aligned := PackedVector3Array()
-    for i in range(1,source.size()):
-        var start := source[i-1]
-        var finish := source[i]
-        var cuts := maxi(1,ceili(start.distance_to(finish)/8.0))
-        for cut in cuts:
-            var point: Vector3 = align_at.call(start.lerp(finish,float(cut)/cuts),family)
-            if aligned.is_empty() or aligned[-1].distance_squared_to(point)>.0025:
-                aligned.append(point)
-    var last: Vector3 = align_at.call(source[-1],family)
-    if aligned.is_empty() or aligned[-1].distance_squared_to(last)>.0025:
-        aligned.append(last)
-    return aligned
-
+    return Rails.align_path(source,align_at,family,route)
 
 func _mark_distances(corridor: Corridor, allows_span: Callable) -> void:
     corridor.metres.resize(corridor.points.size())
@@ -639,10 +703,7 @@ func _mark_distances(corridor: Corridor, allows_span: Callable) -> void:
             corridor.track_rights[i] = _guide_right.call(corridor.route,corridor.points[i],corridor.track_rights[i])
     corridor.track_widths.resize(corridor.points.size())
     for i in corridor.points.size():
-        var width := Rails.TRACK_OFFSET
-        if _spacing_at.is_valid():
-            width = maxf(width,float(_spacing_at.call(corridor.points[i],corridor.family)))
-        corridor.track_widths[i] = width
+        corridor.track_widths[i] = Rails.width_at(_spacing_at,corridor.points[i],corridor.family,corridor.route)
 
 
 func _trim_tail(corridor: Corridor, until: float, allows_span: Callable) -> void:
@@ -967,15 +1028,41 @@ func _rail_covers(corridor: Corridor, centre: float) -> bool:
     return true
 
 
-func _overlaps_visible_consist(head: Dictionary, rows: Array[Dictionary]) -> bool:
-    var pose: Transform3D = head.pose
+func include_passenger_train(rows: Array[Dictionary], own: Dictionary) -> void:
+    # The pinned train may have been culled or held at its last platform.
+    for i in range(rows.size()-1,-1,-1):
+        if rows[i].id == own.id or _consists_touch(rows[i],own):
+            rows.remove_at(i)
+    rows.append(own)
+
+
+func _overlaps_visible_consist(row: Dictionary, rows: Array[Dictionary]) -> bool:
     for other: Dictionary in rows:
-        var separation := pose.origin-Vector3(other.position)
-        if absf(separation.y)>2.9 or separation.length_squared()>pow(2.0*HALF_CONSIST+6.0,2): continue
-        if absf(pose.basis.z.dot(Vector3(other.forward)))<.92: continue
-        if absf(separation.dot(pose.basis.x)) < 1.8 and absf(separation.dot(pose.basis.z)) < CAR_PITCH*CAR_COUNT:
-            return true
+        if _consists_touch(row,other): return true
     return false
+
+
+func _consists_touch(a: Dictionary, b: Dictionary) -> bool:
+    if Vector3(a.consist_center).distance_squared_to(b.consist_center) > 190.0*190.0: return false
+    for car: Dictionary in a.car_samples:
+        var at: Vector3 = car.position
+        for peer: Dictionary in b.car_samples:
+            var delta: Vector3 = peer.position-at
+            if delta.length_squared() > 18.0*18.0: continue
+            if _cars_touch(delta,car.basis,peer.basis): return true
+    return false
+
+
+# Separating axes for the two car footprints. The lead cars alone say
+# little about tail clearance on a curve or the middle of a diamond.
+func _cars_touch(delta: Vector3, a: Basis, b: Basis) -> bool:
+    if absf(delta.y) >= CAR_HEIGHT: return false
+    var along := .5*CAR_PITCH
+    for axis: Vector3 in [a.x,a.z,b.x,b.z]:
+        var extent := HALF_WIDTH*(absf(axis.dot(a.x))+absf(axis.dot(b.x))) \
+            +along*(absf(axis.dot(a.z))+absf(axis.dot(b.z)))
+        if absf(delta.dot(axis)) >= extent: return false
+    return true
 
 
 func _payload(head: Dictionary, include_cars := true) -> Dictionary:

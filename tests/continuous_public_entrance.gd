@@ -28,8 +28,11 @@ func run() -> void:
     await walk_case(script, Vector3(4,0,9), "Walkway")
     var unmodeled: Node3D = script.new()
     root.add_child(unmodeled)
-    expect(not unmodeled.build(Vector3(-10,-4,20),Vector3.RIGHT,entry("Elevator"),0.0),
-        "An official elevator never creates a made-up public stair")
+    var lift: Node3D = script.new()
+    root.add_child(lift)
+    expect(lift.build(Vector3(-10,-4,20),Vector3.RIGHT,entry("Elevator"),0.0)
+        and lift.has_node("StreetLift/Cabin"),"An official elevator uses a physical cabin")
+    lift.free()
     expect(not unmodeled.build(Vector3(-10,-4,20),Vector3.RIGHT,entry("Easement - Passage"),0.0),
         "Interior point must not generate a street opening")
     var station_wall := {"frame":Transform3D(Basis.IDENTITY,Vector3(0,0,-1.8)),

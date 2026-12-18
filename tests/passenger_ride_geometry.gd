@@ -55,6 +55,10 @@ func run() -> void:
         ride.floor_local = Vector3(-.72,1.11125,4.8006)
         var exit: Dictionary = ride.alighting_point([car],platform)
         expect(not exit.is_empty(),"exit-only allows leaving through the open door")
+        platform.stair_bounds = [Rect2(-1.78,4.0,3.56,2.0)]
+        expect(ride.alighting_point([car],platform).is_empty(),"guard wall must clear the full passenger capsule")
+        expect(ride.platform_door_slots(pose,-1,platform).size()==2,"only the affected door is blocked")
+        platform.erase("stair_bounds")
         expect(ride.alighting_point([],platform).is_empty(),"cannot leave the moving car")
         ride.clear()
         expect(not ride.is_aboard(),"ride state clears")

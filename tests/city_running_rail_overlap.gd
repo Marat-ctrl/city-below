@@ -33,6 +33,7 @@ func run() -> void:
     expect(absf(measured.x-690.0) < .20,
         "the other running lanes are retained")
 
+    mesh.configure_enclosures(func(_point: Vector2) -> float: return 9.0)
     mesh.build([
         {"id":"A","paths":[[[0.0,0.0],[0.0,240.0]]]},
         {"id":"N","paths":[[[3.81,240.0],[3.81,0.0]]]},
@@ -44,6 +45,22 @@ func run() -> void:
     var three_lanes := sleeper_count(mesh)
     expect(three_lanes > 1100 and three_lanes < 1250,
         "streamed meshes emit sleepers for three lanes rather than overdraw a fourth")
+    var bed_area := top_area(mesh,"Track bed",-.245)
+    expect(absf(bed_area-2167.2)<.5,
+        "bed top only covers the three surviving lanes; actual area %.2f" % bed_area)
+    var roof_area := top_area(mesh,"Tunnel lining",4.43)
+    expect(absf(roof_area-2231.136)<.5,
+        "shared-lane roof is not swept a second time; actual area %.2f" % roof_area)
+
+    var base := Tracks.TrackSpan.new(Vector3.ZERO,Vector3(0,0,5.4),Vector3.RIGHT,Vector3.RIGHT,0.0,"A")
+    var peeling := Tracks.TrackSpan.new(Vector3(0,0,0),Vector3(.15,0,5.4),Vector3.RIGHT,Vector3.RIGHT,0.0,"N")
+    var interval: Vector2 = mesh._overlap(peeling,base,true)
+    expect(interval.x<.02 and interval.y>3.2 and interval.y<3.7,
+        "clip the shared start of a gentle turnout without removing its diverging end")
+    var rising := Tracks.TrackSpan.new(Vector3(0,0,0),Vector3(0,.11,5.4),Vector3.RIGHT,Vector3.RIGHT,0.0,"N")
+    var grade_interval: Vector2 = mesh._overlap(rising,base,true)
+    expect(is_equal_approx(grade_interval.y,2.7),
+        "clip only the shared start when the second lane climbs away")
 
     mesh.build([
         {"id":"A","paths":[[[0.0,0.0],[0.0,240.0]]]},
@@ -70,6 +87,24 @@ func sleeper_count(mesh: Node3D) -> int:
         if sleepers != null:
             count += sleepers.multimesh.instance_count
     return count
+
+
+func top_area(mesh: Node3D, label: String, height: float) -> float:
+    var area := 0.0
+    for cell in mesh.get_node("RailCorridors").get_children():
+        var instance := cell.get_node_or_null(label) as MeshInstance3D
+        if instance == null: continue
+        for part in instance.mesh.get_surface_count():
+            var arrays := instance.mesh.surface_get_arrays(part)
+            var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+            var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+            for k in range(0,indices.size(),3):
+                var a := vertices[indices[k]]
+                var b := vertices[indices[k+1]]
+                var c := vertices[indices[k+2]]
+                if absf(a.y-height)<.002 and absf(b.y-height)<.002 and absf(c.y-height)<.002:
+                    area += absf((b-a).cross(c-a).y)*.5
+    return area
 
 
 func project(x: float, z: float) -> Vector3:

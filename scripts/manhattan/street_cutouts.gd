@@ -1,13 +1,13 @@
 extends RefCounted
 
-const LIMIT := 6
+const LIMIT := 16
 const CODE := """
 uniform int street_hole_count = 0;
-uniform vec4 street_holes[6];
-uniform vec4 street_directions[6];
+uniform vec4 street_holes[16];
+uniform vec4 street_directions[16];
 
 bool in_street_hole(vec2 position) {
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 16; i++) {
         if (i >= street_hole_count) {
             break;
         }

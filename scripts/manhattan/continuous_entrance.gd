@@ -1,6 +1,7 @@
 extends Node3D
 ## The MTA record fixes the doorway point and type, not the stair path or its direction.
 
+const StreetArt := preload("res://scripts/manhattan/street_entrance_art.gd")
 const PublicExit := preload("res://scripts/manhattan/public_exit.gd")
 const Passage := preload("res://scripts/manhattan/transfer_kit.gd")
 const FLOOR_TOLERANCE := .34
@@ -22,7 +23,9 @@ var _street_hole_depth := 0.0
 
 func build(station_mouth: Vector3, station_heading: Vector3, entry: Dictionary,
         street_y: float, keepouts: Array = [], rail_blocked: Callable = Callable()) -> bool:
-    if not is_inside_tree() or not PublicExit.can_model_street_walk(entry):
+    var exit_only: bool = not entry.get("entry_allowed",false) and entry.get("exit_allowed",false)
+    var entry_only: bool = entry.get("entry_allowed",false) and not entry.get("exit_allowed",false)
+    if not is_inside_tree() or not PublicExit.can_model_street_walk(entry,exit_only or entry_only):
         return false
     var projected: Variant = entry.get("point")
     if not projected is Vector3 or not projected.is_finite() or not is_finite(street_y) \
@@ -36,7 +39,7 @@ func build(station_mouth: Vector3, station_heading: Vector3, entry: Dictionary,
     if _station_out.is_zero_approx(): return false
     if _street_out.is_zero_approx(): _street_out = -_station_out
     var kind := String(entry["kind"])
-    var flight := "stairs"
+    var flight := "lift" if kind == "Elevator" else "stairs"
     if kind.to_lower() == "escalator": flight = "escalator"
     if kind.to_lower() in ["ramp","walkway","overpass"]: flight = ""
     var station_name := str(entry.get("station_name",entry.get("name",""))).strip_edges()
@@ -45,12 +48,16 @@ func build(station_mouth: Vector3, station_heading: Vector3, entry: Dictionary,
         for turn: float in [PI*.5,-PI*.5,PI]:
             headings.append(_street_out.rotated(Vector3.UP,turn))
     for heading: Vector3 in headings:
-        var route := Passage.new()
+        var route := preload("res://scripts/manhattan/street_passage.gd").new()
+        route.steps = not flight.is_empty()
         route.name = "PublicStreetPassage"
         add_child(route)
         route.global_position = _street
-        _street_hole_depth = route.build_public_walk(_station,_station_out,_street,
-            heading,flight,station_name,keepouts,rail_blocked)
+        if entry.get("straight_stair",false):
+            _street_hole_depth = route.build_straight_stair(_station,_street,heading,keepouts,rail_blocked)
+        else:
+            _street_hole_depth = route.build_public_walk(_station,_station_out,_street,
+                heading,flight,station_name,keepouts,rail_blocked)
         _path = route.walk_points()
         if not _path.is_empty():
             _street_out = heading
@@ -58,13 +65,18 @@ func build(station_mouth: Vector3, station_heading: Vector3, entry: Dictionary,
         remove_child(route)
         route.queue_free()
     if _path.is_empty(): return false
+    if flight == "lift":
+        _build_lift()
+        station_name = "Elevator • "+station_name
+    set_meta("entry_only",entry_only)
+    set_meta("exit_only",exit_only)
     set_meta("official_id",str(entry.get("id","")))
     set_meta("official_kind",kind)
     set_meta("official_latitude",entry["lat"])
     set_meta("official_longitude",entry["lon"])
     set_meta("modeled_geometry","schematic")
     set_meta("step_free_verified",false)
-    _build_street_mouth(station_name,kind)
+    _build_street_mouth(station_name,kind,entry)
     return true
 
 
@@ -94,7 +106,7 @@ func street_hole() -> Array:
 
 
 func entered_from_street(before: Vector3, after: Vector3) -> bool:
-    return _crossed_street_plane(after,before)
+    return not get_meta("exit_only",false) and _crossed_street_plane(after,before)
 
 
 func exited_to_street(before: Vector3, after: Vector3) -> bool:
@@ -130,7 +142,7 @@ func _flat(direction: Vector3) -> Vector3:
     return Vector3(direction.x,0.0,direction.z).normalized()
 
 
-func _build_street_mouth(station_name: String, kind: String) -> void:
+func _build_street_mouth(station_name: String, kind: String, entry: Dictionary) -> void:
     var mouth := Node3D.new()
     mouth.name = "StreetEntranceMouth"
     add_child(mouth)
@@ -139,6 +151,12 @@ func _build_street_mouth(station_name: String, kind: String) -> void:
     var width := Passage.HALF_WIDTH
     _box(mouth,Vector3(0,-.116,APRON*.5-.025),Vector3(width*2.0,.22,APRON+.05),CONCRETE,true)
     _box(mouth,Vector3(0,-.006,.41),Vector3(width*1.94,.008,.075),STEEL,false)
+    var art := StreetArt.style(entry)
+    if not art.is_empty():
+        set_meta("street_finish",art)
+        var frontage := StreetArt.new()
+        frontage.build(mouth,art,width,_street_hole_depth,entry.get("id","") == "row-fjn7.seie~xpcm")
+        return
     var housed := kind.to_lower() in ["station house","easement - street"]
     for side: float in [-1.0,1.0]:
         var x := side*(width+.071)
@@ -193,3 +211,61 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color, solid: bool)
     shape.shape = box_shape
     body.add_child(shape)
     parent.add_child(body)
+
+
+# The public record locates the lift but does not specify the shaft or
+# intermediate levels. A through-car connects the two ends of the passage.
+var _car: Node3D
+var _landing_y := 0.0
+var _target_y := 0.0
+var _moving := false
+var _occupied := false
+
+func _build_lift() -> void:
+    var shaft := Node3D.new()
+    shaft.name = "StreetLift"
+    add_child(shaft)
+    shaft.global_transform = Transform3D(Basis(Vector3.UP.cross(_street_out),Vector3.UP,_street_out),_street-_street_out*2.15)
+    _landing_y = _path[-3].y-_street.y
+    var height := absf(_landing_y)+2.55
+    var mid := _landing_y*.5+1.275
+    for side: float in [-1,1]:
+        _box(shaft,Vector3(side*1.48,mid,0),Vector3(.1,height,2.6),STEEL,true)
+    _box(shaft,Vector3(0,mid+height*.5,0),Vector3(3.0,.12,2.6),PAINT,true)
+    # Back and front of the shaft are sealed except at the corresponding sill.
+    var rise := absf(_landing_y)
+    if rise > .01:
+        _box(shaft,Vector3(0,mid+signf(_landing_y)*1.275,1.31),Vector3(2.94,rise,.08),PAINT,true)
+        _box(shaft,Vector3(0,mid-signf(_landing_y)*1.275,-1.31),Vector3(2.94,rise,.08),PAINT,true)
+    _car = Node3D.new()
+    _car.name = "Cabin"
+    shaft.add_child(_car)
+    _box(_car,Vector3(0,-.08,0),Vector3(2.9,.16,2.62),CONCRETE,true)
+    _box(_car,Vector3(0,2.4,0),Vector3(2.88,.08,2.57),LIGHT,true)
+    for side: float in [-1,1]:
+        _box(_car,Vector3(side*1.38,1.2,0),Vector3(.09,2.4,2.58),STEEL,true)
+        _box(_car,Vector3(side*1.29,.94,0),Vector3(.07,.07,2.5),PAINT,false)
+        _box(_car,Vector3(side*1.325,1.36,.41),Vector3(.04,.31,.16),PAINT,false)
+        _box(_car,Vector3(side*1.3,1.39,.41),Vector3(.03,.065,.065),LIGHT,false)
+
+
+func lift_step(body: CharacterBody3D, delta: float) -> bool:
+    if _car == null: return false
+    var local := _car.to_local(body.global_position)
+    if not _moving:
+        if absf(local.x)>1.38 or absf(local.z)>4.8: return false
+        if absf(local.z)>1.35:
+            _occupied = false
+            var approach := 0.0 if local.z>0 else _landing_y
+            if absf(body.global_position.y-_street.y-approach)<.35: _car.position.y = approach
+            return false
+        if _occupied or absf(local.z)>.14 or absf(local.y)>.15: return false
+        _occupied = true
+        _moving = true
+        _target_y = _landing_y if is_zero_approx(_car.position.y) else 0.0
+    var before := _car.position.y
+    _car.position.y = move_toward(before,_target_y,1.7*delta)
+    body.global_position.y += _car.position.y-before
+    body.velocity = Vector3.ZERO
+    _moving = not is_equal_approx(_car.position.y,_target_y)
+    return true
