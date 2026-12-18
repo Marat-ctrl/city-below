@@ -37,6 +37,7 @@ func _ready() -> void:
     arrival = route.get_closest_offset($"../RectorSt/UptownTrack".global_position)
     progress = departure
     var models := MODELS.instantiate()
+    _materials(models)
     for i in NUMBERS.size():
         var car := Car.new()
         car.name = "R62A_%d" % NUMBERS[i]
@@ -53,6 +54,20 @@ func _ready() -> void:
     camera.near = 0.035
     camera.far = 1150.0
     add_child(camera)
+
+func _materials(models: Node3D) -> void:
+    var skin: ShaderMaterial = models.get_node("CarA/A_Body").mesh.surface_get_material(0).duplicate()
+    var glass := ShaderMaterial.new()
+    glass.shader = preload("res://materials/r62a_glass.gdshader")
+    for mat in [skin, glass]:
+        mat.set_shader_parameter("patina", preload("res://materials/patina.png"))
+        mat.set_shader_parameter("platform_view", preload("res://materials/platform_reflection.png"))
+        mat.set_shader_parameter("south_from_world", $"../SouthFerry".global_transform.affine_inverse())
+        mat.set_shader_parameter("rector_from_world", $"../RectorSt".global_transform.affine_inverse())
+    for part: MeshInstance3D in models.find_children("*", "MeshInstance3D", true, false):
+        part.set_surface_override_material(0, skin)
+        if part.mesh.get_surface_count() == 2:
+            part.set_surface_override_material(1, glass)
 
 func _set_lamps() -> void:
     gauges.reparent(cars[lead_index()], false)

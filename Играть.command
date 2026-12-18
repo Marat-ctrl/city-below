@@ -2,10 +2,22 @@
 # Run the main project from Finder, even when another Godot project is open.
 set -eu
 cd "${0:A:h}"
+needs_import() {
+    local source
+    local -a cached
+    [[ -f .godot/uid_cache.bin ]] || return 0
+    cached=(.godot/imported/r62a.glb-*.scn(N))
+    [[ ${#cached} == 0 || assets/trains/r62a.glb -nt "${cached[1]:-}" ]] && return 0
+    # A previous build may have cached the train but lack the platform maps.
+    for source in materials/*.png(N); do
+        cached=(.godot/imported/${source:t}-*.ctex(N))
+        [[ ${#cached} == 0 || "$source" -nt "${cached[1]:-}" ]] && return 0
+    done
+    return 1
+}
 for engine in /Applications/Godot.app/Contents/MacOS/Godot "$HOME/Applications/Godot.app/Contents/MacOS/Godot" "$HOME/Downloads/Godot.app/Contents/MacOS/Godot" "${commands[godot]:-}"; do
     if [[ -x "$engine" && -f "$engine" ]]; then
-        cached=(.godot/imported/r62a.glb-*.scn(N))
-        if [[ ! -f .godot/uid_cache.bin || ${#cached} == 0 || assets/trains/r62a.glb -nt "${cached[1]:-}" ]]; then
+        if needs_import; then
             "$engine" --headless --path "$PWD" --import
         fi
         exec "$engine" --path "$PWD" "$@"

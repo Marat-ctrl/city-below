@@ -13,7 +13,7 @@ var stairs: Array[Vector3] = []
 const EYE := 1.64
 
 func _ready() -> void:
-    get_viewport().scaling_3d_scale = 0.94
+    get_viewport().scaling_3d_scale = 1.0
     get_viewport().msaa_3d = Viewport.MSAA_2X
     floor_snap_length = 0.18
     floor_constant_speed = true

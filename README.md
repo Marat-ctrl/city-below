@@ -1,7 +1,7 @@
 # City Below
 Спокойные 3D-поездки за пультом поезда нью-йоркского метро в Godot. Начинаем с линии **1**, а после первого демо проект можно расширять на другие линии.
 
-[![Поезд R62A на South Ferry](docs/images/underground/spawn.jpg)](docs/underground.md)
+[![R62A у платформы Rector Street](docs/images/underground/arrival.jpg)](docs/underground.md)
 
 **[Тоннель, поезд, выходы и звук · 18 кадров](docs/underground.md)** · [Архив сборки R62A · 16 кадров](docs/r62a.md)
 
@@ -26,9 +26,9 @@
 
 [Главная сцена](scenes/line_1_stations.tscn) · [Устройство станций](docs/stations.md) · [Игровая модель](train_source/README.md)
 
-| Поезд в тоннеле | Rector St |
+| Поезд в тоннеле | Вид из салона |
 | --- | --- |
-| ![R62A в тоннеле](docs/images/underground/external.jpg) | ![Прибытие на Rector St](docs/images/underground/arrival.jpg) |
+| ![R62A в тоннеле](docs/images/underground/external.jpg) | ![Салон в тоннеле](docs/images/underground/saloon.jpg) |
 | ![Выход на South Ferry](docs/images/underground/view5.jpg) | ![Вход на Rector St](docs/images/underground/edgar.jpg) |
 
 ## R62A на линии 1

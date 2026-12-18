@@ -5,6 +5,8 @@ const Alignment := preload("res://scripts/line_1/alignment.gd")
 const Extrusion := preload("res://scripts/line_1/extrusion.gd")
 const SIDES := [-1, 1]
 const UP := Vector3.UP
+const Car := preload("res://scripts/trains/r62a_car.gd")
+const PARTITION_LAYER := 1 << 2
 var line: Alignment
 var materials := {}
 var boxes := {}
@@ -66,7 +68,10 @@ func _enclose() -> void:
             _pipe(edge,-.109*side,2.96+j*.143,.055,"iron" if j else "burgundy")
         _pipe(edge,-.133*side,1.34,.028,"nickel")
     # Open switch chamber, then a dividing wall, then I-beams at Greenwich St.
-    shell.bar("soot",line.center,right,0,.26,-.46,4.32,divider,posts)
+    var partition := Extrusion.new()
+    partition.bar("soot",line.center,right,0,.26,-.46,4.32,divider,posts)
+    partition.finish(self,"BorePartition",materials)
+    $BorePartition.layers |= PARTITION_LAYER
     shell.bar("iron",line.center,right,0,.34,3.86,4.32,posts,last)
     shell.bar("invert",line.center,right,0,.33,-.46,.11,posts,last)
     shell.finish(self,"TunnelShell",materials)
@@ -139,14 +144,24 @@ func _equipment() -> void:
                 _box(frame,at-across*.11*s,Vector3(.086,.119,.431),"blue" if blue else "lamp")
                 _box(frame,at+UP*.157,Vector3(.305,.033,.623),"nickel")
                 var light := OmniLight3D.new()
-                light.position = at-across*.48*s
+                # Just beyond the diffuser. The last bore narrows to 1.73 m
+                # from track centre, leaving only 40 cm beside the car.
+                light.position = at-across*.167*s
                 light.light_color = Color("50afff") if blue else (Color("ffce91") if bay%3 else Color("ddefff"))
                 light.omni_range = 6.7
                 light.light_energy = 1.04 if blue else 2.08
                 light.light_specular = .45
+                light.light_size = .036
+                light.shadow_enabled = true
+                # Cast from the real moving shell and doors, through the glass.
+                # Exclude the full-length rail and cable meshes from each pass.
+                light.shadow_caster_mask = Car.CABIN_LAYER | PARTITION_LAYER
+                light.shadow_bias = .035
+                light.shadow_normal_bias = .55
                 light.distance_fade_enabled = true
-                light.distance_fade_begin = 64
-                light.distance_fade_length = 18
+                light.distance_fade_begin = 36
+                light.distance_fade_length = 12
+                light.distance_fade_shadow = light.distance_fade_begin + light.distance_fade_length
                 add_child(light)
                 if blue or bay%12==0:
                     _box(frame,wall+UP*1.81,Vector3(.21,.57,.415),"burgundy" if blue else "nickel")

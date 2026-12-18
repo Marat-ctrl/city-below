@@ -6,6 +6,8 @@ const WHEEL_RADIUS := 0.4318
 const LEAF_TRAVEL := 0.636
 const LINK_REACH := 0.5832
 const DOOR_PITCH := 4.8006
+# Extra render layer for surfaces that see the car's fluorescent lamps.
+const CABIN_LAYER := 1 << 1
 
 var facing: int
 var body: MeshInstance3D
@@ -39,14 +41,16 @@ func configure(source: Node3D, index: int, direction: int) -> void:
     for suffix in ["LF", "LR", "RF", "RR"]:
         leaves.append(model.get_node(prefix + "Doors" + suffix))
     for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+        if part == body or part == cab_door or "Doors" in part.name or "Interior" in part.name or "Fixtures" in part.name:
+            part.layers |= CABIN_LAYER
         if "Doors" in part.name or part == cab_door:
             part.lod_bias = 8.0
         elif "Truck" in part.name or "Underfloor" in part.name:
             part.lod_bias = 0.55
         elif "Interior" in part.name or "Fixtures" in part.name:
             part.lod_bias = 0.75
-            part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
             if "Fixtures" in part.name:
+                part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
                 part.visibility_range_end = 85.0
     _build_collision(prefix == "A_")
 
