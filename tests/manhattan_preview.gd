@@ -60,8 +60,9 @@ func run() -> void:
     expect(linked_complexes >= 12,"major interchange complexes have corridors")
     expect(scene.track_ready,"3D rail kit generated")
     expect(scene.find_children("NYCBuildingShells","MeshInstance3D",true,false).is_empty(),"no exterior buildings")
+    var current: int = scene.current_index
     scene.show_overview()
-    expect(scene.current_index==-1 and scene.view_camera.current,"overview restores map")
+    expect(scene.borough_map.opened and scene.current_index==current and scene.camera.current,"overview opens the map without moving the player")
     print("Manhattan: %d stops, %d complexes, %d routed services, %d schematic corridors across %d complexes; %d checks, %d failures." % [scene.stops.size(),complexes.size(),track_lines,playable_transfers,linked_complexes,checks,failures])
     scene.queue_free()
     for i in 6: await process_frame

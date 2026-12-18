@@ -54,7 +54,7 @@ void fragment() {
         }
     }
 
-    // Grid vertices are 24 m apart. Cut any remaining fragments in the track envelope.
+    // The sample grid is coarser than the track envelope.
     if (station_cut && all(lessThan(rail_tile(p), station_extent))
             && terrain_world.y > station_rail.y - 0.5) {
         discard;
@@ -74,6 +74,8 @@ void fragment() {
     ROUGHNESS = 0.93;
 }
 """
+
+@export_file("*.bin") var terrain_archive := TERRAIN_PATH
 
 var _origin := Vector2.ZERO
 var _pitch := 24.0
@@ -211,9 +213,9 @@ func _load_grid() -> bool:
     if _read_attempted:
         return _mesh_offset > 0
     _read_attempted = true
-    var file := FileAccess.open(TERRAIN_PATH, FileAccess.READ)
+    var file := FileAccess.open(terrain_archive, FileAccess.READ)
     if file == null or file.get_buffer(4).get_string_from_ascii() != "MBT1":
-        push_error("Could not read the Manhattan 2017 terrain grid.")
+        push_error("Could not read the NYC 2017 terrain grid: %s" % terrain_archive)
         return false
     _origin = Vector2(file.get_float(), file.get_float())
     _pitch = file.get_float()
@@ -245,12 +247,12 @@ func _ensure_meshes() -> bool:
         return true
     if not _load_grid():
         return false
-    var file := FileAccess.open(TERRAIN_PATH, FileAccess.READ)
+    var file := FileAccess.open(terrain_archive, FileAccess.READ)
     if file == null:
         return false
     file.seek(_mesh_offset)
     var count := file.get_32()
-    if count < 1 or count > 200:
+    if count < 1 or count > 385:
         push_error("Invalid Manhattan terrain chunk count.")
         return false
     var shader := Shader.new()

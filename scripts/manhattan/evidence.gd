@@ -36,6 +36,34 @@ func load_all() -> void:
             entrances_by_complex[complex] = []
         entrances_by_complex[complex].append(entry)
 
+func add_city_profiles(stops: Array) -> void:
+    for station: Dictionary in stops:
+        var id := String(station["id"])
+        var raw: Dictionary = station.get("city_evidence",{})
+        if profiles.has(id) or raw.is_empty(): continue
+        var strength := String(raw.get("layout_confidence",""))
+        var confidence := "official_structure"
+        if strength == "documented_public_layout": confidence = "documented_layout"
+        if strength == "historical_public_layout": confidence = "historical_public"
+        var detail := String(raw.get("detail",raw.get("public_level_evidence","")))
+        if detail.is_empty(): detail = "Тип станции из открытого справочника MTA; геометрия в игре условная."
+        var source_list: Array = raw.get("sources",[])
+        if source_list.is_empty():
+            source_list = [{"label":"MTA Subway Stations","url":"https://data.ny.gov/d/39hk-dx4f"}]
+        profiles[id] = {"confidence":confidence,"detail":detail,"sources":source_list}
+
+func add_city_entrances(extra: Array) -> void:
+    var seen := {}
+    for entry: Dictionary in entries: seen[String(entry.get("id",""))] = true
+    for entry: Dictionary in extra:
+        var key := String(entry.get("id",""))
+        var complex := String(entry.get("complex",""))
+        if key.is_empty() or complex.is_empty() or seen.has(key): continue
+        seen[key] = true
+        entries.append(entry)
+        if not entrances_by_complex.has(complex): entrances_by_complex[complex] = []
+        entrances_by_complex[complex].append(entry)
+
 func _json(path: String) -> Dictionary:
     if not FileAccess.file_exists(path): return {}
     var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))

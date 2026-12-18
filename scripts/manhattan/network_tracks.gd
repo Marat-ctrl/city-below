@@ -51,6 +51,12 @@ class TrackSpan:
 
 var _merge_grid := {}
 var _render_grid := {}
+var _streamed := false
+var _live_cells: Dictionary[Vector2i, Node3D] = {}
+var _wanted_cells: Array[Vector2i] = []
+var _stream_home := Vector2i(99999,99999)
+const STREAM_CHUNKS := 148
+const STREAM_RADIUS := 2420.0
 var _palette := {}
 var _sleeper: BoxMesh
 var _generated: Node3D
@@ -65,7 +71,7 @@ var _allows_span: Callable
 
 func build(lines: Array, project: Callable, elevation: Callable = Callable(),
         spacing_at: Callable = Callable(), align_at: Callable = Callable(), lead_at: Callable = Callable(),
-        allows_span: Callable = Callable()) -> void:
+        allows_span: Callable = Callable(), stream_chunks := false) -> void:
     if is_instance_valid(_generated):
         remove_child(_generated)
         _generated.queue_free()
@@ -74,6 +80,10 @@ func build(lines: Array, project: Callable, elevation: Callable = Callable(),
     add_child(_generated)
     _merge_grid.clear()
     _render_grid.clear()
+    _streamed = stream_chunks
+    _live_cells.clear()
+    _wanted_cells.clear()
+    _stream_home = Vector2i(99999,99999)
     _raw_length = 0
     _track_length = 0
     _span_count = 0
@@ -93,9 +103,46 @@ func build(lines: Array, project: Callable, elevation: Callable = Callable(),
     set_meta("retained_segments",_span_count)
     _merge_grid.clear()
     _make_materials()
-    for cell: Vector2i in _render_grid:
+    if not _streamed:
+        for cell: Vector2i in _render_grid:
+            _assemble(cell,_render_grid[cell])
+        _render_grid.clear()
+
+func stream_view(eye: Vector3, budget := 3) -> void:
+    if not _streamed or not is_instance_valid(_generated): return
+    var at := Vector2(eye.x,eye.z)
+    var home := _cell(at,MESH_CELL)
+    if home != _stream_home:
+        _stream_home = home
+        var cells: Array[Vector2i] = []
+        var span := ceili(STREAM_RADIUS/MESH_CELL)
+        for x in range(home.x-span,home.x+span+1):
+            for z in range(home.y-span,home.y+span+1):
+                var cell := Vector2i(x,z)
+                if _render_grid.has(cell) and at.distance_squared_to(_tile_center(cell)) < STREAM_RADIUS*STREAM_RADIUS:
+                    cells.append(cell)
+        cells.sort_custom(func(a: Vector2i,b: Vector2i) -> bool:
+            return at.distance_squared_to(_tile_center(a)) < at.distance_squared_to(_tile_center(b))
+        )
+        cells.resize(mini(cells.size(),STREAM_CHUNKS))
+        var keep := {}
+        for cell in cells: keep[cell] = true
+        for cell in _live_cells.keys():
+            if not keep.has(cell):
+                var node: Node3D = _live_cells[cell]
+                _generated.remove_child(node)
+                node.queue_free()
+                _live_cells.erase(cell)
+        _wanted_cells.clear()
+        for cell in cells:
+            if not _live_cells.has(cell): _wanted_cells.append(cell)
+    for i in mini(_wanted_cells.size(),budget):
+        var cell: Vector2i = _wanted_cells.pop_front()
         _assemble(cell,_render_grid[cell])
-    _render_grid.clear()
+    set_meta("streamed_chunks",_live_cells.size())
+
+func _tile_center(cell: Vector2i) -> Vector2:
+    return (Vector2(cell)+Vector2(.5,.5))*MESH_CELL
 
 
 func _family(route_id: String) -> String:
@@ -303,6 +350,7 @@ func _assemble(cell: Vector2i, spans: Array) -> void:
     chunk.name = "Tracks_%d_%d" % [cell.x,cell.y]
     chunk.position = Vector3((cell.x+.5)*MESH_CELL,0,(cell.y+.5)*MESH_CELL)
     _generated.add_child(chunk)
+    if _streamed: _live_cells[cell] = chunk
     var near_rail := Extrusion.new()
     var far_rail := Extrusion.new()
     var bed := Extrusion.new()
@@ -344,8 +392,8 @@ func _assemble(cell: Vector2i, spans: Array) -> void:
                 ties.append(Transform3D(basis,at_tie+right*track*lerpf(off_a,off_b,t)))
             at += TIE_SPACING
     _mesh(chunk,"Rail profile",near_rail,0,DETAIL_RANGE)
-    _mesh(chunk,"Railheads",far_rail,DETAIL_RANGE,RAIL_RANGE)
-    _mesh(chunk,"Track bed",bed,0,1920.0)
+    _mesh(chunk,"Railheads",far_rail,DETAIL_RANGE,2580.0 if _streamed else RAIL_RANGE)
+    _mesh(chunk,"Track bed",bed,0,2580.0 if _streamed else 1920.0)
     _tie_batch(chunk,ties)
 
 

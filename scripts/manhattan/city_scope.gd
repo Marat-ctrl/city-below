@@ -1,0 +1,85 @@
+extends RefCounted
+
+const CityFeed := preload("res://scripts/manhattan/map_service_feed.gd")
+const SIR := "res://data/nyc_sir_overview.json"
+const STATIONS := "res://data/nyc_outer_station_evidence.json"
+const TRANSFERS := "res://data/nyc_public_transfers.json"
+const ENTRANCES := "res://data/nyc_outer_public_entrances.json"
+
+static func read(path: String) -> Dictionary:
+    if not FileAccess.file_exists(path): return {}
+    var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+    return data if data is Dictionary else {}
+
+static func assemble(manhattan: Dictionary) -> Dictionary:
+    var wide := CityFeed.read_city()
+    var railway := read(SIR)
+    var verified: Dictionary = read(STATIONS).get("stations",{})
+    var stations: Array[Dictionary] = []
+    var lookup := {}
+    for value: Dictionary in manhattan.get("stations",[]):
+        var station := value.duplicate(true)
+        station["borough"] = "M"
+        stations.append(station)
+        lookup[station["id"]] = station
+    for value: Dictionary in wide.get("stations",[]) + railway.get("stations",[]):
+        var id := String(value["id"])
+        if lookup.has(id):
+            var existing: Dictionary = lookup[id]
+            for route in value.get("routes",[]):
+                if route not in existing["routes"]:
+                    existing["routes"].append(route)
+            continue
+        var station := value.duplicate(true)
+        station.erase("overview_only")
+        var detail: Dictionary = verified.get(id,{})
+        if not detail.is_empty():
+            station["city_evidence"] = detail
+        if id.begins_with("S") and "SI" in station.get("routes",[]):
+            station["borough"] = "SI"
+        stations.append(station)
+        lookup[id] = station
+    var lines: Array = wide.get("lines",[]) + railway.get("lines",[])
+    lines = lines.duplicate(true)
+    for line: Dictionary in lines:
+        line["traffic_source"] = "city_3d"
+        line.erase("overview_only")
+        line["full_city_geometry"] = true
+        var calls := {}
+        var termini := []
+        for i in line.get("path_variants",[]).size():
+            var pattern: Array = line["path_variants"][i].get("stops",[])
+            if pattern.size() < 2: continue
+            calls[i] = pattern
+            if String(line["id"]) == "Q":
+                _extend_96_street(line["paths"][i],pattern,lookup.get("Q05",{}))
+            termini.append_array([pattern[0],pattern[-1]])
+        if not calls.is_empty(): line["path_call_ids"] = calls
+        if not termini.is_empty(): line["turnback_stops"] = termini
+    var transfers: Array = manhattan.get("transfers",[]).duplicate(true)
+    for link: Dictionary in read(TRANSFERS).get("transfers",[]):
+        if link.get("kind") == "paid" and link.get("bidirectional",false):
+            var a: String = link.get("from","")
+            var b: String = link.get("to","")
+            if lookup.has(a) and lookup.has(b):
+                transfers.append(link)
+    return {"stations":stations,"lines":lines,"transfers":transfers}
+
+static func entrances() -> Array:
+    return read(ENTRANCES).get("entries",[])
+
+static func _extend_96_street(path: Array, pattern: Array, station: Dictionary) -> void:
+    if path.size() < 3 or station.is_empty(): return
+    var corner := [station["lat"],station["lon"]]
+    if String(pattern[-1]) == "Q05" and _short_end_gap(path[-1],corner):
+        path.append(corner)
+    elif String(pattern[0]) == "Q05" and _short_end_gap(path[0],corner):
+        path.push_front(corner)
+
+static func _short_end_gap(endpoint: Array, station: Array) -> bool:
+    var a := CityFeed.project(endpoint[0],endpoint[1])
+    var b := CityFeed.project(station[0],station[1])
+    var gap := a.distance_to(b)
+    # The published Q shape ends a little short of its public platform.
+    # This straight game lead reaches the station dot; it is not a switch layout.
+    return gap > 30.0 and gap < 135.0

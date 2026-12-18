@@ -40,6 +40,7 @@ func _test() -> void:
         quit(1)
         return
     var world: Node3D = load(entry).instantiate()
+    world.get_node("R62A").autonomous_enabled = false
     root.add_child(world)
     var viewer = world.get_node("Observer")
     var rail = world.get_node("Railway")
@@ -109,7 +110,7 @@ func _test() -> void:
     key(viewer,KEY_V)
     check(run.view,run.View.EXTERIOR,"exterior view")
     _check_look(viewer,"exterior view")
-    key(viewer,KEY_TAB)
+    key(viewer,KEY_C)
     check(run.focus_car,1,"camera swap")
     key(viewer,KEY_V)
     check(run.view,run.View.SALOON,"saloon")
@@ -165,7 +166,7 @@ func _test() -> void:
     await _walk_out(viewer,run)
     check(run.direction,-1,"southbound")
     check(float(run.gauges.get_parent()==run.cars[-1]),1,"instruments in new cab")
-    key(viewer,KEY_TAB)
+    key(viewer,KEY_C)
     check(run.focus_car,8,"return camera order")
     _drive(run)
     check(run.progress,run.departure,"back at South Ferry")

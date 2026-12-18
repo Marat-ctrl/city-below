@@ -1,0 +1,506 @@
+{
+  "schema": 1,
+  "scope": "Non-Manhattan station-to-station public passenger transfers, NYC Subway",
+  "feed": {
+    "version": "20261028-fall-2026-pick-with-long-term-supplements",
+    "start": "20261101",
+    "end": "20270515",
+    "sha256": "acb122715bd90aeacf61f4559722ccf0b7de9c63317200a6dd7480246488f1e6"
+  },
+  "sources": {
+    "gtfs": "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+    "stations": "https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f",
+    "complexes": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+    "tariff": "https://www.mta.info/document/20581#page=11",
+    "map": "https://www.mta.info/map/5256",
+    "same_platform_guide": "https://new.mta.info/sites/default/files/2019-01/Accessibility_Guide_8.pdf#page=16",
+    "queensboro_report": "https://www.mta.info/document/160446#page=24"
+  },
+  "notes": [
+    "Paid passenger links require both GTFS directions and a published complex or confirmed shared platform.",
+    "Queensboro Plaza is a same-direction cross-platform transfer in one station; do not draw a separate corridor.",
+    "The Brooklyn Junius St / Livonia Av pair is a street transfer, not a paid-area corridor.",
+    "Schematic relationships only. GTFS time is a planning minimum. No passage plans, exact distances, accessibility promises, railway maintenance or technical areas."
+  ],
+  "transfers": [
+    {
+      "from": "222",
+      "to": "415",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bx",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "149 St-Hostos",
+      "to_name": "149 St-Hostos",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "603",
+      "name": "149 St-Hostos"
+    },
+    {
+      "from": "232",
+      "to": "423",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 300,
+      "direction_seconds": {
+        "from_to": 300,
+        "to_from": 300
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Borough Hall",
+      "to_name": "Borough Hall",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "620",
+      "name": "Borough Hall/Court St"
+    },
+    {
+      "from": "232",
+      "to": "R28",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Borough Hall",
+      "to_name": "Court St",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "620",
+      "name": "Borough Hall/Court St"
+    },
+    {
+      "from": "235",
+      "to": "D24",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Atlantic Av-Barclays Ctr",
+      "to_name": "Atlantic Av-Barclays Ctr",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "617",
+      "name": "Atlantic Av-Barclays Ctr"
+    },
+    {
+      "from": "235",
+      "to": "R31",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Atlantic Av-Barclays Ctr",
+      "to_name": "Atlantic Av-Barclays Ctr",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "617",
+      "name": "Atlantic Av-Barclays Ctr"
+    },
+    {
+      "from": "239",
+      "to": "S04",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Franklin Av-Medgar Evers College",
+      "to_name": "Botanic Garden",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "626",
+      "name": "Franklin Av-Medgar Evers College/Botanic Garden"
+    },
+    {
+      "from": "254",
+      "to": "L26",
+      "kind": "street",
+      "layout": "street",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 300,
+      "direction_seconds": {
+        "from_to": 300,
+        "to_from": 300
+      },
+      "basis": "gtfs+official_map",
+      "schematic": true,
+      "from_name": "Junius St",
+      "to_name": "Livonia Av",
+      "source": "https://www.mta.info/document/20581#page=11",
+      "name": "Junius St / Livonia Av"
+    },
+    {
+      "from": "414",
+      "to": "D11",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bx",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "161 St-Yankee Stadium",
+      "to_name": "161 St-Yankee Stadium",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "604",
+      "name": "161 St-Yankee Stadium"
+    },
+    {
+      "from": "423",
+      "to": "R28",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Borough Hall",
+      "to_name": "Court St",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "620",
+      "name": "Borough Hall/Court St"
+    },
+    {
+      "from": "710",
+      "to": "G14",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Q",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "74 St-Broadway",
+      "to_name": "Jackson Hts-Roosevelt Av",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "616",
+      "name": "Jackson Hts-Roosevelt Av/74 St-Broadway"
+    },
+    {
+      "from": "718",
+      "to": "R09",
+      "kind": "paid",
+      "layout": "shared_platform",
+      "borough": "Q",
+      "bidirectional": true,
+      "seconds": 0,
+      "direction_seconds": {
+        "from_to": 0,
+        "to_from": 0
+      },
+      "basis": "gtfs+official_map",
+      "schematic": true,
+      "from_name": "Queensboro Plaza",
+      "to_name": "Queensboro Plaza",
+      "source": "https://new.mta.info/sites/default/files/2019-01/Accessibility_Guide_8.pdf#page=16",
+      "complex": "461",
+      "name": "Queensboro Plaza"
+    },
+    {
+      "from": "719",
+      "to": "F09",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Q",
+      "bidirectional": true,
+      "seconds": 300,
+      "direction_seconds": {
+        "from_to": 300,
+        "to_from": 300
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Court Sq",
+      "to_name": "Court Sq-23 St",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "606",
+      "name": "Court Sq-23 St"
+    },
+    {
+      "from": "719",
+      "to": "G22",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Q",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Court Sq",
+      "to_name": "Court Sq",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "606",
+      "name": "Court Sq-23 St"
+    },
+    {
+      "from": "A41",
+      "to": "R29",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 90,
+      "direction_seconds": {
+        "from_to": 90,
+        "to_from": 90
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Jay St-MetroTech",
+      "to_name": "Jay St-MetroTech",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "636",
+      "name": "Jay St-MetroTech"
+    },
+    {
+      "from": "A45",
+      "to": "S01",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Franklin Av",
+      "to_name": "Franklin Av",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "627",
+      "name": "Franklin Av"
+    },
+    {
+      "from": "A51",
+      "to": "J27",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Broadway Junction",
+      "to_name": "Broadway Junction",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "621",
+      "name": "Broadway Junction"
+    },
+    {
+      "from": "A51",
+      "to": "L22",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Broadway Junction",
+      "to_name": "Broadway Junction",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "621",
+      "name": "Broadway Junction"
+    },
+    {
+      "from": "B16",
+      "to": "N04",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "62 St",
+      "to_name": "New Utrecht Av",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "615",
+      "name": "62 St/New Utrecht Av"
+    },
+    {
+      "from": "D24",
+      "to": "R31",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 300,
+      "direction_seconds": {
+        "from_to": 300,
+        "to_from": 300
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Atlantic Av-Barclays Ctr",
+      "to_name": "Atlantic Av-Barclays Ctr",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "617",
+      "name": "Atlantic Av-Barclays Ctr"
+    },
+    {
+      "from": "F09",
+      "to": "G22",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Q",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Court Sq-23 St",
+      "to_name": "Court Sq",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "606",
+      "name": "Court Sq-23 St"
+    },
+    {
+      "from": "F23",
+      "to": "R33",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "4 Av-9 St",
+      "to_name": "4 Av-9 St",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "608",
+      "name": "4 Av-9 St"
+    },
+    {
+      "from": "G29",
+      "to": "L10",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Metropolitan Av",
+      "to_name": "Lorimer St",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "629",
+      "name": "Metropolitan Av/Lorimer St"
+    },
+    {
+      "from": "J27",
+      "to": "L22",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Broadway Junction",
+      "to_name": "Broadway Junction",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "621",
+      "name": "Broadway Junction"
+    },
+    {
+      "from": "L17",
+      "to": "M08",
+      "kind": "paid",
+      "layout": "passage",
+      "borough": "Bk",
+      "bidirectional": true,
+      "seconds": 180,
+      "direction_seconds": {
+        "from_to": 180,
+        "to_from": 180
+      },
+      "basis": "gtfs+official_complex",
+      "schematic": true,
+      "from_name": "Myrtle-Wyckoff Avs",
+      "to_name": "Myrtle-Wyckoff Avs",
+      "source": "https://data.ny.gov/Transportation/MTA-Subway-Station-Complexes/4ta5-wz5s",
+      "complex": "630",
+      "name": "Myrtle-Wyckoff Avs"
+    }
+  ]
+}

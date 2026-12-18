@@ -14,10 +14,14 @@ const POWER_JERK := .78
 const BRAKE_JERK := .94
 const TRACTION_CUT_JERK := 2.85
 const DOOR_SECONDS := 1.05
+const DEMO_DEPARTURE_METRES := 41.0
+const DEMO_TERMINAL_DWELL := 9.0
 # Legacy DC traction estimate from the NYCT speed review, not a measured R-62A curve.
 const TRACTION_MPH := [0.0, 13.0, 18.0, 23.0, 29.0, 36.0, 43.0, 50.0, 55.0]
 const TRACTION_MPH_S := [2.50, 2.50, 1.64, .98, .63, .36, .19, .055, 0.0]
 enum View { CAB, EXTERIOR, SALOON }
+
+@export var autonomous_enabled := true
 
 var cars: Array[Car] = []
 var route: Curve3D
@@ -28,6 +32,8 @@ var direction := 1
 var speed := 0.0
 var acceleration := 0.0
 var _approaching_stop := false
+var _demo_dwell_left := 0.0
+var _boarding_enabled := true
 var door_amount := 1.0
 var doors_open := true
 var active := false
@@ -48,6 +54,8 @@ func _ready() -> void:
     departure = route.get_closest_offset($"../SouthFerry/EastTrack".global_position)
     arrival = route.get_closest_offset($"../RectorSt/UptownTrack".global_position)
     progress = departure
+    if autonomous_enabled:
+        _start_demo_departure()
     var models := MODELS.instantiate()
     _materials(models)
     for i in NUMBERS.size():
@@ -62,10 +70,20 @@ func _ready() -> void:
     add_child(gauges)
     _set_lamps()
     _place_doors()
+    _set_boarding(speed == 0.0)
     camera.name = "RideCamera"
     camera.near = 0.035
     camera.far = 1150.0
     add_child(camera)
+
+func _start_demo_departure() -> void:
+    doors_open = false
+    door_amount = 0.0
+    # Run the same acceleration from rest before the consist meshes are built.
+    for tick in 900:
+        drive_step(1.0 / 60.0, 1.0, false)
+        if progress - departure >= DEMO_DEPARTURE_METRES:
+            break
 
 func _materials(models: Node3D) -> void:
     var skin: ShaderMaterial = models.get_node("CarA/A_Body").mesh.surface_get_material(0).duplicate()
@@ -134,24 +152,35 @@ func _move_cab_door(delta: float) -> void:
 func take_controls() -> void:
     cab_open = false
     active = true
-    # Boarding shapes are only used by the walking observer at a platform.
-    for car in cars:
-        car.hull.collision_layer = 0
+    _set_boarding(false)
     focus_car = lead_index()
     set_view(View.CAB)
     camera.make_current()
 
 func leave_controls() -> void:
     active = false
-    for car in cars:
-        car.hull.collision_layer = 2
+    _set_boarding(not autonomous_enabled or speed == 0.0)
     if at_station():
         doors_open = true
+        _demo_dwell_left = DEMO_TERMINAL_DWELL
+
+func _set_boarding(enabled: bool) -> void:
+    if _boarding_enabled == enabled:
+        return
+    _boarding_enabled = enabled
+    for car in cars:
+        car.hull.collision_layer = 2 if enabled else 0
 
 func _physics_process(delta: float) -> void:
-    if not active and cab_amount != float(cab_open):
-        _move_cab_door(delta)
-    if not active and (not at_station() or door_amount == 1): return
+    if not active:
+        if cab_amount != float(cab_open):
+            _move_cab_door(delta)
+        if autonomous_enabled:
+            if not cab_open and cab_amount == 0.0:
+                _demo_step(delta)
+            return
+        if not at_station() or door_amount == 1.0:
+            return
     var extension := get_parent().get_node_or_null("FullLine1")
     var map_open := extension != null and extension.has_method("is_map_open") and bool(extension.call("is_map_open"))
     var can_drive := active and not map_open
@@ -164,6 +193,35 @@ func _physics_process(delta: float) -> void:
         gauges.set_readings(speed, float(traction), stopping)
         _place_camera()
 
+
+func _demo_step(delta: float) -> void:
+    if _demo_dwell_left > 0.0:
+        drive_step(delta, 0.0, false)
+        if door_amount == 1.0 and not _observer_aboard():
+            _demo_dwell_left = maxf(0.0, _demo_dwell_left - delta)
+        return
+    if at_station():
+        if _observer_aboard():
+            doors_open = true
+            drive_step(delta, 0.0, false)
+            return
+        if remaining() <= 0.0:
+            change_ends()
+    drive_step(delta, 1.0, false)
+    _set_boarding(at_station() and speed == 0.0)
+    if remaining() <= 0.0:
+        _demo_dwell_left = DEMO_TERMINAL_DWELL
+
+func _observer_aboard() -> bool:
+    var observer := get_node_or_null("../Observer") as CharacterBody3D
+    if observer == null:
+        return false
+    var feet := observer.global_position
+    for car in cars:
+        var here := car.to_local(feet)
+        if absf(here.x) < 1.31 and absf(here.z) < 7.47 and here.y > .85 and here.y < 1.6:
+            return true
+    return false
 
 func _coast_loss() -> float:
     return .035 + .00011 * speed * speed

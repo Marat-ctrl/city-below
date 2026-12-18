@@ -12,9 +12,21 @@ const ACCELERATION := .92
 const CRUISE := 15.6
 const STATION_DWELL := 19.0
 const END_DWELL := 24.0
+const DEPARTURE_DWELL := 7.0
+const TURN_TIME := 11.0
 const OFFSTAGE := 28.0
+const HALF_BODY_CENTRES := .5 * CAR_PITCH * (CAR_COUNT - 1)
+const HALF_CONSIST := .5 * CAR_PITCH * CAR_COUNT
+enum Leg { RUNNING, DWELL, TURNBACK, OFFSTAGE }
 const HEADWAY := 390.0
 const ANCHOR_RADIUS := 75.0
+const OVERVIEW_TERMINAL_RADIUS := 120.0
+# These are service endpoints in the Manhattan feed, not surveyed turnback geometry.
+const TERMINAL_STOPS := {
+    "1":["142"],"3":["301"],"6":["640"],"6X":["640"],"7":["726"],"7X":["726"],
+    "A":["A02"],"C":["A09"],"E":["E01"],"GS":["901","902"],
+    "J":["M23"],"Z":["M23"],"L":["L01"],"Q":["Q05"],"W":["R27"],
+}
 
 
 class Corridor:
@@ -22,6 +34,8 @@ class Corridor:
     var color: String
     var family: String
     var index: int
+    var terminuses: Array
+    var traffic_source: String
     var points := PackedVector3Array()
     var metres := PackedFloat64Array()
     var hidden_spans: Array[Vector2] = []
@@ -30,7 +44,6 @@ class Corridor:
 class Run:
     var id: String
     var corridor: Corridor
-    var direction: int
     var shift: float
     var cycle: float
     var start_times := PackedFloat64Array()
@@ -38,6 +51,9 @@ class Run:
 
 
 var _runs: Array[Run] = []
+var _stop_names: Dictionary[String,String] = {}
+var _calls_by_station: Dictionary[String,Array] = {}
+var _calls_by_run: Dictionary[String,Array] = {}
 var _spacing_at: Callable
 var _clock := 0.0
 var _head_rows: Array[Dictionary] = []
@@ -49,6 +65,12 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
         align_at: Callable = Callable(), spacing_at: Callable = Callable(),
         lead_at: Callable = Callable(), allows_span: Callable = Callable()) -> void:
     _runs.clear()
+    _stop_names.clear()
+    _calls_by_station.clear()
+    _calls_by_run.clear()
+    for stop: Dictionary in stops:
+        var stop_id := String(stop.id)
+        _stop_names[stop_id] = String(stop.get("name",stop_id))
     _clock = 0.0
     _spacing_at = spacing_at
     _stale = true
@@ -63,14 +85,20 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
             corridor.color = String(line.get("color","808183")).trim_prefix("#")
             corridor.family = sampler._family(route)
             corridor.index = index
+            corridor.terminuses = line.get("turnback_stops",TERMINAL_STOPS.get(route,[]))
+            corridor.traffic_source = "overview_only" if line.get("overview_only",false) \
+                else String(line.get("traffic_source","manhattan_3d"))
             var source: PackedVector3Array = sampler._sample_path(paths[index],route,project,elevation)
             if source.size() < 2: continue
             corridor.points = _aligned_points(source,corridor.family,align_at,lead_at)
             if corridor.points.size() < 2: continue
             _mark_distances(corridor,allows_span)
-            var calls := _locate_calls(corridor,stops,project)
-            for direction: int in [-1,1]:
-                _add_runs(corridor,calls,direction)
+            var path_calls: Dictionary = line.get("path_call_ids",{})
+            var calls := _locate_calls(corridor,stops,project,path_calls.get(index,[]))
+            var trim: Dictionary = line.get("trim_bad_tail",{})
+            if trim.has(index) and not calls.is_empty():
+                _trim_tail(corridor,float(calls[-1].distance)+44.0,allows_span)
+            _add_runs(corridor,calls)
     sampler.free()
 
 
@@ -85,7 +113,7 @@ func pose_at(id: String, offset_m: float) -> Transform3D:
     if not _spotted.has(id): return Transform3D.IDENTITY
     var head := _spotted[id]
     var run: Run = head.run
-    return _pose(run,float(head.distance)-offset_m*run.direction)
+    return _pose(run.corridor,float(head.distance)-offset_m*int(head.direction),head.direction,head.track_side)
 
 
 func map_snapshot(include_cars := true) -> Array[Dictionary]:
@@ -102,19 +130,114 @@ func sample_near(world_position: Vector3, radius: float = 420.0, height_range: f
     var neighbors: Array[Dictionary] = []
     var radius_squared := radius * radius
     for head: Dictionary in _head_rows:
-        if not routes.is_empty() and head.run.corridor.route not in routes: continue
+        var corridor: Corridor = head.run.corridor
+        if corridor.traffic_source == "overview_only": continue
+        if not routes.is_empty() and corridor.route not in routes: continue
         var pose: Transform3D = head.pose
         var delta := pose.origin-world_position
         if absf(delta.y)>height_range or delta.length_squared()>radius_squared: continue
-        if not _has_rail(head): continue
+        if head.turnaround or not _has_rail(head): continue
         neighbors.append(head)
     neighbors.sort_custom(func (a: Dictionary,b: Dictionary) -> bool:
-        return world_position.distance_squared_to(a.pose.origin)<world_position.distance_squared_to(b.pose.origin))
+        if a.dwell != b.dwell: return a.dwell
+        return String(a.run.id) < String(b.run.id))
     var rows: Array[Dictionary] = []
     for head: Dictionary in neighbors:
         if not _overlaps_visible_consist(head,rows):
             rows.append(_payload(head))
+    rows.sort_custom(func (a: Dictionary,b: Dictionary) -> bool:
+        return world_position.distance_squared_to(a.position)<world_position.distance_squared_to(b.position))
     return rows
+
+
+func next_arrivals(station_id: String, limit: int = 8, routes: Array = [], direction: int = 0,
+        include_overview := false) -> Array[Dictionary]:
+    var rows: Array[Dictionary] = []
+    if limit <= 0 or direction < -1 or direction > 1: return rows
+    for call_at: Dictionary in _calls_by_station.get(station_id,[]):
+        var run: Run = call_at.run
+        if not routes.is_empty() and run.corridor.route not in routes: continue
+        if not _show_call(call_at,include_overview): continue
+        if direction != 0 and int(run.legs[call_at.index].direction) != direction: continue
+        rows.append(_estimate(call_at))
+    _set_headways(rows)
+    rows.sort_custom(_arrival_before)
+    rows.resize(mini(limit,rows.size()))
+    return rows
+
+
+func next_calls(train_id: String, limit: int = 8, include_overview := false) -> Array[Dictionary]:
+    var rows: Array[Dictionary] = []
+    if limit <= 0: return rows
+    for call_at: Dictionary in _calls_by_run.get(train_id,[]):
+        if _show_call(call_at,include_overview):
+            var row := _estimate(call_at)
+            row.erase("_period")
+            rows.append(row)
+    rows.sort_custom(_arrival_before)
+    rows.resize(mini(limit,rows.size()))
+    return rows
+
+
+func _show_call(call_at: Dictionary, include_overview: bool) -> bool:
+    var run: Run = call_at.run
+    if run.corridor.traffic_source == "overview_only": return include_overview
+    return call_at.has_rail
+
+
+func _estimate(call_at: Dictionary) -> Dictionary:
+    var run: Run = call_at.run
+    var index := int(call_at.index)
+    var stop_leg := run.legs[index]
+    var begins := run.start_times[index]
+    var ends := run.start_times[index+1]
+    var phase := fposmod(_clock+run.shift,run.cycle)
+    var is_here := phase >= begins and phase < ends
+    var eta := 0.0 if is_here else fposmod(begins-phase,run.cycle)
+    var departs := ends-phase if is_here else eta+ends-begins
+    var station := String(stop_leg.station_id)
+    var destination_id := String(stop_leg.destination_id)
+    var destination: String = _stop_names.get(destination_id,destination_id)
+    var role := String(stop_leg.call_kind)
+    var terminates: bool = stop_leg.destination_is_terminal
+    var ends_here := role == "terminal_arrival" or role == "crop_arrival"
+    return {"id":run.id,"train_id":run.id,"route":run.corridor.route,"color":run.corridor.color,
+        "path":run.corridor.index,"direction":int(stop_leg.direction),"station_id":station,
+        "destination_id":destination_id,"destination_name":destination,"destination":destination,
+        "destination_is_terminal":terminates,"continues_off_map":not terminates,
+        "eta_seconds":eta,"seconds":eta,"departure_eta_seconds":departs,"headway_seconds":run.cycle,
+        "at_station":is_here,"boards":not ends_here,"turnback":role == "terminal_departure",
+        "call_kind":role,"traffic_source":run.corridor.traffic_source,"_period":run.cycle}
+
+
+func _arrival_before(a: Dictionary, b: Dictionary) -> bool:
+    if a.seconds != b.seconds: return float(a.seconds) < float(b.seconds)
+    if a.departure_eta_seconds != b.departure_eta_seconds:
+        return float(a.departure_eta_seconds) < float(b.departure_eta_seconds)
+    if a.id != b.id: return String(a.id) < String(b.id)
+    return int(a.direction) < int(b.direction)
+
+
+func _set_headways(rows: Array[Dictionary]) -> void:
+    var patterns := {}
+    for row: Dictionary in rows:
+        var key := "%s:%d:%d:%s" % [row.route,row.path,row.direction,row.call_kind]
+        if not patterns.has(key): patterns[key] = []
+        patterns[key].append(row)
+    for group: Array in patterns.values():
+        group.sort_custom(func (a: Dictionary,b: Dictionary) -> bool:
+            return float(a.departure_eta_seconds) < float(b.departure_eta_seconds))
+        for i in group.size():
+            var row: Dictionary = group[i]
+            var departure := float(row.departure_eta_seconds)
+            var after := INF
+            for following: Dictionary in group:
+                var candidate := float(following.departure_eta_seconds)
+                if candidate <= departure: candidate += float(following._period)
+                if candidate > departure: after = minf(after,candidate)
+            row["headway_seconds"] = after-departure
+    for row: Dictionary in rows:
+        row.erase("_period")
 
 
 func _aligned_points(source: PackedVector3Array, family: String, align_at: Callable, lead_at: Callable) -> PackedVector3Array:
@@ -151,14 +274,30 @@ func _mark_distances(corridor: Corridor, allows_span: Callable) -> void:
         corridor.metres[i] = finish
 
 
-func _locate_calls(corridor: Corridor, stops: Array, project: Callable) -> Array[Dictionary]:
+func _trim_tail(corridor: Corridor, until: float, allows_span: Callable) -> void:
+    if until >= corridor.metres[-1]: return
+    var last := _sample_center(corridor,until)
+    var keep := corridor.metres.bsearch(until)
+    if keep < 2: return
+    corridor.points.resize(keep)
+    corridor.points.append(last)
+    corridor.hidden_spans.clear()
+    _mark_distances(corridor,allows_span)
+
+
+func _locate_calls(corridor: Corridor, stops: Array, project: Callable, required: Array = []) -> Array[Dictionary]:
     var nearest_per_complex := {}
     for stop: Dictionary in stops:
         if corridor.route not in stop.get("routes",[]): continue
+        if not required.is_empty() and stop["id"] not in required: continue
         var point: Vector3 = project.call(float(stop["lat"]),float(stop["lon"]))
         var closest := _closest_along(corridor,point)
-        if closest.y > ANCHOR_RADIUS*ANCHOR_RADIUS: continue
         var id := String(stop["id"])
+        # A source shape can end short of its documented final stop (Q05). The map
+        # can keep the call, whereas physical boards still require nearby rails.
+        var authored_end := not required.is_empty() and id in [required[0],required[-1]]
+        var radius := OVERVIEW_TERMINAL_RADIUS if corridor.traffic_source == "overview_only" and authored_end else ANCHOR_RADIUS
+        if closest.y > radius*radius: continue
         var complex := String(stop.get("complex",id))
         if complex.is_empty(): complex = id
         if nearest_per_complex.has(complex) and float(nearest_per_complex[complex].offset)<=closest.y: continue
@@ -186,49 +325,116 @@ func _closest_along(corridor: Corridor, point: Vector3) -> Vector2:
     return best
 
 
-func _add_runs(corridor: Corridor, station_calls: Array[Dictionary], direction: int) -> void:
+func _add_runs(corridor: Corridor, station_calls: Array[Dictionary]) -> void:
+    var length := corridor.metres[-1]
+    if length < 2.0*HALF_CONSIST+12.0: return
     var calls := station_calls.duplicate()
     if calls.is_empty() or float(calls[0].distance) > 100.0:
         calls.push_front({"id":"","distance":0.0})
-    if float(calls[-1].distance) < corridor.metres[-1]-100.0 or calls.size()==1:
-        calls.append({"id":"","distance":corridor.metres[-1]})
-    if direction<0: calls.reverse()
+    if float(calls[-1].distance) < length-100.0 or calls.size()==1:
+        calls.append({"id":"","distance":length})
+    var first := _terminal(corridor,calls[0],-1)
+    var last := _terminal(corridor,calls[-1],1)
+    if float(last.center)-float(first.center) <= 2.0*HALF_BODY_CENTRES+1.0: return
     var legs: Array[Dictionary] = []
+    _add_direction(legs,calls,first,last,1)
+    _add_direction(legs,calls,last,first,-1)
     var starts := PackedFloat64Array()
-    var seconds := 0.0
-    for i in calls.size():
-        var call_at: Dictionary = calls[i]
-        if not String(call_at.id).is_empty():
-            starts.append(seconds)
-            legs.append({"distance":float(call_at.distance),"station_id":String(call_at.id)})
-            seconds += END_DWELL if i==0 or i==calls.size()-1 else STATION_DWELL
-        if i==calls.size()-1: continue
-        var next: Dictionary = calls[i+1]
-        var length := absf(float(next.distance)-float(call_at.distance))
-        if length < .1: continue
-        var peak := minf(CRUISE,sqrt(length*ACCELERATION))
-        var ramp := peak/ACCELERATION
-        var duration := 2.0*ramp + maxf(0.0,length-peak*ramp)/peak
-        starts.append(seconds)
-        legs.append({"distance":float(call_at.distance),"length":length,"ramp":ramp,
-            "peak":peak,"duration":duration,"station_id":""})
-        seconds += duration
-    if starts.is_empty(): return
-    var cycle := seconds+OFFSTAGE
+    var cycle := 0.0
+    for leg: Dictionary in legs:
+        starts.append(cycle)
+        cycle += float(leg.duration)
+    starts.append(cycle)
     var count := maxi(1,floori(cycle/HEADWAY))
-    var stencil := "%s:%d:%d" % [corridor.route,corridor.index,direction]
-    var phase := float(posmod(stencil.hash(),10007))/10007.0
-    starts.append(seconds)
+    var prefix := "overview:" if corridor.traffic_source == "overview_only" else ""
+    var stencil := "%s%s:%d" % [prefix,corridor.route,corridor.index]
+    # At least one consist per path starts onstage even if a terminal lies beyond the crop.
+    var phase := .12 + .20*float(posmod(stencil.hash(),10007))/10007.0
     for slot in count:
         var run := Run.new()
         run.id = "%s:%d" % [stencil,slot]
         run.corridor = corridor
-        run.direction = direction
-        run.shift = (phase+slot)*cycle/count
+        run.shift = phase*cycle + float(slot)*cycle/count
         run.cycle = cycle
         run.start_times = starts
         run.legs = legs
         _runs.append(run)
+        _index_run_calls(run)
+
+
+func _index_run_calls(run: Run) -> void:
+    var calls: Array = []
+    for i in run.legs.size():
+        var leg := run.legs[i]
+        if leg.kind != Leg.DWELL: continue
+        var station := String(leg.station_id)
+        var centre := float(leg.distance)-int(leg.direction)*HALF_BODY_CENTRES
+        var call_at := {"run":run,"index":i,"has_rail":_rail_covers(run.corridor,centre)}
+        if not _calls_by_station.has(station): _calls_by_station[station] = []
+        _calls_by_station[station].append(call_at)
+        calls.append(call_at)
+    _calls_by_run[run.id] = calls
+
+
+func _terminal(corridor: Corridor, call_at: Dictionary, incoming: int) -> Dictionary:
+    var length := corridor.metres[-1]
+    var center := clampf(float(call_at.distance)-incoming*HALF_BODY_CENTRES,HALF_CONSIST,length-HALF_CONSIST)
+    var station := String(call_at.id)
+    var has_service_end := station in corridor.terminuses
+    return {"center":center,"station_id":station,"is_service_end":has_service_end,
+        "has_turnback":has_service_end and _rail_covers(corridor,center)}
+
+
+func _add_direction(legs: Array[Dictionary], calls: Array[Dictionary],
+        departure: Dictionary, arrival: Dictionary, direction: int) -> void:
+    var destination := String(arrival.station_id)
+    if destination.is_empty():
+        for i in calls.size():
+            var terminal_call: Dictionary = calls[calls.size()-1-i if direction > 0 else i]
+            if not String(terminal_call.id).is_empty():
+                destination = String(terminal_call.id)
+                break
+    var journey := {"direction":direction,"destination_id":destination,
+        "destination_is_terminal":bool(arrival.is_service_end)}
+    var from := float(departure.center)+direction*HALF_BODY_CENTRES
+    if not String(departure.station_id).is_empty():
+        var role := "terminal_departure" if departure.has_turnback else "crop_departure"
+        _add_hold(legs,from,String(departure.station_id),journey,DEPARTURE_DWELL,role)
+    var to := float(arrival.center)+direction*HALF_BODY_CENTRES
+    for i in range(1,calls.size()-1):
+        var call_at: Dictionary = calls[i if direction>0 else calls.size()-1-i]
+        var anchor := float(call_at.distance)
+        if (anchor-from)*direction <= .1 or (to-anchor)*direction <= .1: continue
+        _add_motion(legs,from,anchor,direction)
+        _add_hold(legs,anchor,String(call_at.id),journey,STATION_DWELL,"arrival")
+        from = anchor
+    _add_motion(legs,from,to,direction)
+    if not String(arrival.station_id).is_empty():
+        var role := "terminal_arrival" if arrival.is_service_end else "crop_arrival"
+        _add_hold(legs,to,String(arrival.station_id),journey,END_DWELL,role)
+    # No track switches are modeled. At a playable end the map keeps the consist at the
+    # same location during the logical lane change, while the 3D renderer omits it.
+    var playable: bool = arrival.has_turnback
+    legs.append({"kind":Leg.TURNBACK if playable else Leg.OFFSTAGE,
+        "distance":float(arrival.center),"direction":direction,"station_id":String(arrival.station_id),
+        "duration":TURN_TIME if playable else OFFSTAGE})
+
+
+func _add_hold(legs: Array[Dictionary], distance: float, station: String, journey: Dictionary,
+        duration: float, role: String) -> void:
+    var hold := journey.duplicate()
+    hold.merge({"kind":Leg.DWELL,"distance":distance,"station_id":station,"duration":duration,"call_kind":role})
+    legs.append(hold)
+
+
+func _add_motion(legs: Array[Dictionary], from: float, to: float, direction: int) -> void:
+    var length := (to-from)*direction
+    if length <= .1: return
+    var peak := minf(CRUISE,sqrt(length*ACCELERATION))
+    var ramp := peak/ACCELERATION
+    var duration := 2.0*ramp+maxf(0.0,length-peak*ramp)/peak
+    legs.append({"kind":Leg.RUNNING,"distance":from,"direction":direction,"length":length,
+        "ramp":ramp,"peak":peak,"duration":duration,"station_id":""})
 
 
 func _refresh_heads() -> void:
@@ -237,31 +443,42 @@ func _refresh_heads() -> void:
     _spotted.clear()
     for run in _runs:
         var phase := fposmod(_clock+run.shift,run.cycle)
-        if phase>=run.start_times[-1]: continue
         var segment := clampi(run.start_times.bsearch(phase,false)-1,0,run.legs.size()-1)
         var leg := run.legs[segment]
+        if leg.kind == Leg.OFFSTAGE: continue
+        var elapsed := phase-run.start_times[segment]
         var distance := float(leg.distance)
+        var direction := int(leg.direction)
+        var side := float(direction)
         var velocity := 0.0
-        var station := String(leg.station_id)
-        if station.is_empty():
-            var elapsed := phase-run.start_times[segment]
-            var remaining := float(leg.duration)-elapsed
-            var ramp := float(leg.ramp)
-            var covered: float
-            if elapsed<ramp:
-                covered = .5*ACCELERATION*elapsed*elapsed
-                velocity = ACCELERATION*elapsed
-            elif remaining<ramp:
-                covered = float(leg.length)-.5*ACCELERATION*remaining*remaining
-                velocity = ACCELERATION*remaining
-            else:
-                velocity = float(leg.peak)
-                covered = velocity*(elapsed-.5*ramp)
-            distance += run.direction*covered
-        var head := {"run":run,"distance":distance,"speed":velocity,"station_id":station,"pose":_pose(run,distance)}
+        var is_turnback: bool = leg.kind == Leg.TURNBACK
+        var is_dwell: bool = leg.kind == Leg.DWELL
+        if leg.kind == Leg.RUNNING:
+            var motion := _running_motion(leg,elapsed)
+            distance += direction*motion.x
+            velocity = motion.y
+        elif is_turnback:
+            var progress := elapsed/float(leg.duration)
+            side *= 1.0-2.0*smoothstep(0.,1.,progress)
+            if progress >= .5: direction *= -1
+            distance += direction*HALF_BODY_CENTRES
+        var head := {"run":run,"distance":distance,"speed":velocity,"station_id":String(leg.station_id),
+            "direction":direction,"track_side":side,"turnaround":is_turnback,"dwell":is_dwell,
+            "pose":_pose(run.corridor,distance,direction,side)}
         _head_rows.append(head)
         _spotted[run.id] = head
     _stale = false
+
+
+func _running_motion(leg: Dictionary, elapsed: float) -> Vector2:
+    var remaining := float(leg.duration)-elapsed
+    var ramp := float(leg.ramp)
+    if elapsed < ramp:
+        return Vector2(.5*ACCELERATION*elapsed*elapsed,ACCELERATION*elapsed)
+    if remaining < ramp:
+        return Vector2(float(leg.length)-.5*ACCELERATION*remaining*remaining,ACCELERATION*remaining)
+    var velocity := float(leg.peak)
+    return Vector2(velocity*(elapsed-.5*ramp),velocity)
 
 
 func _sample_center(corridor: Corridor, distance: float) -> Vector3:
@@ -271,26 +488,27 @@ func _sample_center(corridor: Corridor, distance: float) -> Vector3:
     return corridor.points[index-1].lerp(corridor.points[index],(distance-start)/maxf(finish-start,.001))
 
 
-func _pose(run: Run, distance: float) -> Transform3D:
-    var corridor := run.corridor
+func _pose(corridor: Corridor, distance: float, direction: int, side: float) -> Transform3D:
     var center := _sample_center(corridor,distance)
-    var heading := (_sample_center(corridor,distance+1.8)-_sample_center(corridor,distance-1.8)).normalized()*run.direction
+    var heading := (_sample_center(corridor,distance+1.8)-_sample_center(corridor,distance-1.8)).normalized()*direction
     if heading.length_squared()<.98: heading = Vector3.FORWARD
     var right := heading.cross(Vector3.UP).normalized()
     var up := right.cross(heading).normalized()
     var offset := 1.905
     if _spacing_at.is_valid(): offset = maxf(offset,float(_spacing_at.call(center,corridor.family)))
-    return Transform3D(Basis(right,up,-heading),center+right*offset)
+    return Transform3D(Basis(right,up,-heading),center+right*offset*side*direction)
 
 
 func _has_rail(head: Dictionary) -> bool:
     var run: Run = head.run
-    var front := float(head.distance)+run.direction*.5*CAR_PITCH
-    var rear := front-run.direction*CAR_PITCH*CAR_COUNT
-    var near := minf(front,rear)
-    var far := maxf(front,rear)
-    if near < -.1 or far > run.corridor.metres[-1]+.1: return false
-    for span in run.corridor.hidden_spans:
+    return _rail_covers(run.corridor,float(head.distance)-int(head.direction)*HALF_BODY_CENTRES)
+
+
+func _rail_covers(corridor: Corridor, centre: float) -> bool:
+    var near := centre-HALF_CONSIST
+    var far := centre+HALF_CONSIST
+    if near < -.1 or far > corridor.metres[-1]+.1: return false
+    for span in corridor.hidden_spans:
         if span.x>far: break
         if span.y>=near: return false
     return true
@@ -310,14 +528,18 @@ func _overlaps_visible_consist(head: Dictionary, rows: Array[Dictionary]) -> boo
 func _payload(head: Dictionary, include_cars := true) -> Dictionary:
     var run: Run = head.run
     var pose: Transform3D = head.pose
+    var direction := int(head.direction)
+    var side := float(head.track_side)
+    var centre := _pose(run.corridor,float(head.distance)-direction*HALF_BODY_CENTRES,direction,side).origin
     var cars: Array[Dictionary] = []
     for i in (CAR_COUNT if include_cars else 0):
-        var car := pose if i==0 else _pose(run,float(head.distance)-run.direction*CAR_PITCH*i)
+        var car := pose if i==0 else _pose(run.corridor,float(head.distance)-direction*CAR_PITCH*i,direction,side)
         cars.append({"position":car.origin,"forward":-car.basis.z,"basis":car.basis})
     var station := String(head.station_id)
     return {"id":run.id,"route":run.corridor.route,"color":run.corridor.color,
-        "path":run.corridor.index,"direction":run.direction,"position":pose.origin,
+        "path":run.corridor.index,"direction":direction,"position":pose.origin,
         "forward":-pose.basis.z,"basis":pose.basis,"speed":float(head.speed),
-        "station_id":station,"dwell":not station.is_empty(),
-        "lat":CAPE_LAT-pose.origin.z/METRES_LAT,"lon":CAPE_LON+pose.origin.x/METRES_LON,
+        "station_id":station,"dwell":head.dwell,"turnaround":head.turnaround,
+        "track_side":side,"consist_center":centre,"traffic_source":run.corridor.traffic_source,
+        "lat":CAPE_LAT-centre.z/METRES_LAT,"lon":CAPE_LON+centre.x/METRES_LON,
         "cars":CAR_COUNT,"car_samples":cars}

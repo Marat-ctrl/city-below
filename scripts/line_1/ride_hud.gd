@@ -10,6 +10,7 @@ var location := ""
 var on_foot := ""
 var door_action := ""
 var route_walk := false
+var city_flight := false
 var _state := ""
 var _font: Font
 var _panel := StyleBoxFlat.new()
@@ -25,7 +26,7 @@ func _ready() -> void:
     _keycap.set_corner_radius_all(4)
 
 func _process(_delta: float) -> void:
-    var next := str(location, on_foot, door_action, route_walk, muted, Input.mouse_mode, train.speed == 0, train.active, train.direction, train.view, train.focus_car,
+    var next := str(location, on_foot, door_action, route_walk, city_flight, muted, Input.mouse_mode, train.speed == 0, train.active, train.direction, train.view, train.focus_car,
         roundi(train.remaining()), roundi(train.speed*3.6), train.doors_open,
         train.door_amount == 0, train.door_amount == 1, train.at_station())
     if next != _state:
@@ -74,16 +75,19 @@ func _draw() -> void:
         if train.speed == 0:
             keys.append(["F", "Выйти из кабины"])
         keys.append(["V", "Вид"])
-        keys.append(["Tab", "Вагон"])
+        keys.append(["C", "Вагон"])
         if docked:
             keys.append(["T", "На платформу"])
     elif not docked and not route_walk:
-        keys = [["T", "Продолжить поездку"]]
-    if not driving:
+        keys = [["T", "Перехватить управление" if train.autonomous_enabled else "Продолжить поездку"]]
+    if city_flight:
+        keys = [["WASD", "Полёт"], ["Q/E", "Высота"], ["⇧F", "Назад"], ["M", "Карта"]]
+    elif not driving:
         if not door_action.is_empty():
             keys.append(["E", door_action])
         keys.append(["WASD", "Идти"])
         keys.append(["F3", "Манхэттен"])
+        keys.append(["F4", "Весь город"])
         keys.append(["M", "Карта"])
     if muted:
         keys.append(["⇧M","Включить звук"])

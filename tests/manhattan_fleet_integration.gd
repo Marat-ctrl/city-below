@@ -30,7 +30,7 @@ func run() -> void:
     expect(ids.size() == scene.lines.size(),"all configured services active")
     expect(scene.camera.far >= 1750.0,"longer rendered distance")
     expect(int(ProjectSettings.get_setting("application/run/max_fps")) == 30,"30 FPS remains")
-    expect(scene.terrain.visible,"overview uses city terrain")
+    expect(scene.borough_map.opened and not scene.terrain.visible,"map overview does not place the player on detached terrain")
     var index: int = scene.by_id["110"]
     scene.select_station(index)
     expect(not scene.terrain.visible,"terrain does not cover underground station")

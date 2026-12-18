@@ -3,14 +3,22 @@ extends Node3D
 signal network_ready
 const Evidence := preload("res://scripts/manhattan/evidence.gd")
 const BoroughMap := preload("res://scripts/manhattan/borough_map.gd")
+const ControlsReference := preload("res://scripts/controls_reference.gd")
+const EntranceJump := preload("res://scripts/manhattan/entrance_jump.gd")
+const PENDING_ENTRY := "city_below_jump"
 const MapSelector := preload("res://scripts/manhattan/network_selector.gd")
 const TrackBuilder := preload("res://scripts/manhattan/network_tracks.gd")
 const StationKit := preload("res://scripts/manhattan/station_kit.gd")
 const PublicExit := preload("res://scripts/manhattan/public_exit.gd")
 const Passage := preload("res://scripts/manhattan/transfer_kit.gd")
 const TrainService := preload("res://scripts/manhattan/network_service.gd")
+const MapServiceFeed := preload("res://scripts/manhattan/map_service_feed.gd")
+const CityScope := preload("res://scripts/manhattan/city_scope.gd")
+const Arrivals := preload("res://scripts/manhattan/train_eta_widget.gd")
+const CITY := "res://scenes/city_preview.tscn"
 const TrainDraw := preload("res://scripts/manhattan/network_train_visuals.gd")
 const CityTerrain := preload("res://scripts/manhattan/manhattan_terrain.gd")
+const NYCTerrain := preload("res://scripts/manhattan/nyc_terrain.gd")
 const StreetSurface := preload("res://scripts/manhattan/street_surface.gd")
 const WALK_VIEW := 1800.0
 const NETWORK := "res://data/manhattan_network.json"
@@ -27,6 +35,7 @@ const FAMILIES := {
 }
 const ELEVATED_ONE := ["116","108","107","106","104","103","101"]
 
+@export var citywide_mode := false
 var stops: Array = []
 var lines: Array = []
 var official_transfers: Array = []
@@ -34,32 +43,35 @@ var by_id := {}
 var placements: Array[Transform3D] = []
 var loaded_complex := ""
 var members := Node3D.new()
-var overview_art := Node3D.new()
-var atlas_trains: MultiMesh
 var track_mesh := TrackBuilder.new()
 var traffic := TrainService.new()
+var outer_traffic: RefCounted
 var train_draw := TrainDraw.new()
-var terrain := CityTerrain.new()
+var terrain: Node3D
 var street_paving := StreetSurface.new()
 var street_data_ready := false
 var street_active := false
 var street_foot_y := 0.0
 var street_jump_speed := 0.0
+var arrival_marker: Node3D
+var arrival_deck := false
+var last_map_entry: Dictionary = {}
 var map_train_timer := 0.0
 var last_fleet_view := false
 var selector := MapSelector.new()
 var borough_map := BoroughMap.new()
+var controls_reference := ControlsReference.new()
+var arrivals := Arrivals.new()
+var city_heights: Dictionary = {}
+var transfer_layouts: Dictionary = {}
 var body := CharacterBody3D.new()
 var camera := Camera3D.new()
-var view_camera := Camera3D.new()
 var world_environment: Environment
 var daylight: DirectionalLight3D
 var passage_fill: OmniLight3D
 var exit_outdoors := false
 var current_index := -1
 var network_built := false
-var overview_center := Vector3.ZERO
-var overview_span := 25500.0
 var station_nodes := {}
 var corridor_count := 0
 var track_ready := false
@@ -80,24 +92,58 @@ var widening_cells: Dictionary[Vector2i,Array] = {}
 
 
 func _ready() -> void:
+    var transit_root := get_node_or_null("Transit")
+    var surface_root := get_node_or_null("Surface")
+    var fleet_root := get_node_or_null("Fleet")
     members.name = "WalkableComplex"
-    add_child(members)
-    overview_art.name = "ManhattanAtlas"
-    add_child(overview_art)
-    track_mesh.name = "ManhattanTracks"
-    add_child(track_mesh)
+    (transit_root if transit_root != null else self).add_child(members)
+    track_mesh.name = "RailStreaming" if citywide_mode else "ManhattanTracks"
+    (transit_root if transit_root != null else self).add_child(track_mesh)
     track_mesh.hide()
-    terrain.name = "ManhattanGround"
-    add_child(terrain)
+    terrain = NYCTerrain.new() if citywide_mode else CityTerrain.new()
+    terrain.name = "NYCGround" if citywide_mode else "ManhattanGround"
+    (surface_root if surface_root != null else self).add_child(terrain)
     terrain.clear_surface()
     street_paving.name = "StreetCenterlines"
     terrain.add_child(street_paving)
     street_paving.hide()
     train_draw.name = "RunningTrains"
-    add_child(train_draw)
+    (fleet_root if fleet_root != null else self).add_child(train_draw)
     _make_world()
     _make_observer()
+    controls_reference.name = "ControlsReference"
+    add_child(controls_reference)
+    controls_reference.setup(controls_context,controls_blocked)
+    arrivals.name = "NextTrainBoard"
+    add_child(arrivals)
+    arrivals.setup(_arrival_rows,_arrival_title,_arrival_hidden)
     _load_network.call_deferred()
+
+func _arrival_rows() -> Array:
+    if current_index < 0 or current_index >= stops.size() or not traffic.has_method("next_arrivals"):
+        return []
+    var stop := String(stops[current_index]["id"])
+    return traffic.next_arrivals(stop,4,[],1) + traffic.next_arrivals(stop,4,[],-1)
+
+func _arrival_title() -> String:
+    return String(stops[current_index]["name"]) if current_index >= 0 and current_index < stops.size() else ""
+
+func _arrival_hidden() -> bool:
+    return controls_blocked() or controls_reference.opened or street_active or fullscreen_passage()
+
+func fullscreen_passage() -> bool:
+    return is_instance_valid(active_passage) or is_instance_valid(exit_preview)
+
+
+func controls_context() -> String:
+    if current_index < 0: return ""
+    if street_active: return "manhattan_street"
+    if is_instance_valid(exit_preview): return "manhattan_exit"
+    if is_instance_valid(active_passage): return "manhattan_transfer"
+    return "manhattan_walk"
+
+func controls_blocked() -> bool:
+    return borough_map.opened or selector.has_open_panel() or transfer_menu.visible or exit_menu.visible
 
 func _load_network() -> void:
     if not FileAccess.file_exists(NETWORK):
@@ -105,8 +151,10 @@ func _load_network() -> void:
         return
     var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string(NETWORK))
     if not raw is Dictionary: return
+    if citywide_mode:
+        raw = CityScope.assemble(raw)
     stops = raw.get("stations", [])
-    lines = raw.get("lines", [])
+    lines = raw.get("lines", []) if citywide_mode else MapServiceFeed.geometry_lines(raw.get("lines", []))
     official_transfers = raw.get("transfers", [])
     # The paid South Ferry–Whitehall connection is documented but missing from GTFS timings.
     official_transfers.append({"from":"142","to":"R27","kind":"paid"})
@@ -115,38 +163,56 @@ func _load_network() -> void:
     official_transfers.append({"from":"902","to":"D16","kind":"paid","documented_cross_complex":true})
     if stops.is_empty() or lines.is_empty(): return
     evidence.load_all()
+    if citywide_mode:
+        evidence.add_city_entrances(CityScope.entrances())
+        evidence.add_city_profiles(stops)
+        _prepare_city_heights()
     _locate_stations()
     _put_widenings_in_cells()
     _index_transfers()
-    traffic.build(lines,stops,project,route_level,_platform_axis,_local_spacing,_platform_lead,_allows_track_span)
-    _draw_map()
+    traffic.build(lines if citywide_mode else MapServiceFeed.game_lines(lines),stops,project,route_level,_platform_axis,_local_spacing,_platform_lead,_allows_track_span)
+    if citywide_mode:
+        borough_map.set_outer_services([],[])
+        borough_map.set_street_archive(NYCTerrain.STREET_ARCHIVE)
+    else:
+        outer_traffic = MapServiceFeed.make_service(MapServiceFeed.read_city())
     add_child(selector)
     selector.setup(stops, select_station, show_overview, return_to_line_one)
     _build_transfer_controls()
     add_child(borough_map)
     borough_map.setup(lines,stops,position_on_map)
-    if borough_map.has_method("set_evidence"):
-        borough_map.set_evidence(evidence.entries,evidence.profiles)
+    borough_map.set_evidence(evidence.entries,evidence.profiles)
+    borough_map.set_entrance_travel(teleport_to_entrance)
+    borough_map.map_open_changed.connect(_map_open_changed)
     _refresh_train_maps()
-    show_overview()
+    var queued: Variant = get_tree().get_meta(PENDING_ENTRY,{})
+    if not (queued is Dictionary and queued.is_empty()):
+        get_tree().remove_meta(PENDING_ENTRY)
+    if not queued is Dictionary or queued.is_empty() or not teleport_to_entrance(queued):
+        select_station(_first_station())
+        show_overview()
     network_built = true
     network_ready.emit()
 
 func _process(delta: float) -> void:
     if not network_built: return
     traffic.advance(delta)
+    if outer_traffic != null: outer_traffic.advance(delta)
     map_train_timer += delta
     if map_train_timer >= .17:
         map_train_timer = fmod(map_train_timer,.17)
         _refresh_train_maps()
-    var track_view := current_index >= 0 and not is_instance_valid(active_passage) and not is_instance_valid(exit_preview) and not street_active
+    var track_view := current_index >= 0 and not borough_map.opened and not is_instance_valid(active_passage) and not is_instance_valid(exit_preview) and not street_active
     if not track_view:
         if last_fleet_view:
             train_draw.clear()
         last_fleet_view = false
         return
     var visible_routes: Array = stops[current_index]["routes"]
-    var candidates: Array = traffic.sample_near(body.global_position,WALK_VIEW,4.8,visible_routes)
+    var draw_radius := 2600.0 if citywide_mode else WALK_VIEW
+    if citywide_mode:
+        track_mesh.stream_view(camera.global_position,3)
+    var candidates: Array = traffic.sample_near(body.global_position,draw_radius,4.8,visible_routes)
     var visible_trains: Array[Dictionary] = []
     var deck_y := placements[current_index].origin.y
     for row: Dictionary in candidates:
@@ -158,18 +224,25 @@ func _process(delta: float) -> void:
     last_fleet_view = true
 
 func _refresh_train_maps() -> void:
-    var rows := traffic.map_snapshot(false)
+    var rows: Array = traffic.map_snapshot(false)
+    if outer_traffic != null and borough_map.opened and borough_map.outer_services_visible:
+        rows.append_array(MapServiceFeed.outer_markers(outer_traffic))
     borough_map.set_train_positions(rows)
-    if current_index >= 0 or atlas_trains == null: return
-    var count := mini(rows.size(),atlas_trains.instance_count)
-    var diamond := Basis(Vector3.UP,PI*.25)
-    for i in count:
-        var row: Dictionary = rows[i]
-        var position: Vector3 = row["position"]
-        position.y = 236.0
-        atlas_trains.set_instance_transform(i,Transform3D(diamond,position))
-        atlas_trains.set_instance_color(i,Color.from_string(String(row["color"]),Color("#f8eaca")))
-    atlas_trains.visible_instance_count = count
+
+func _first_station() -> int:
+    var origin: Variant = get_tree().get_meta("manhattan_origin",Vector2.INF)
+    var index := int(by_id.get("142",0))
+    if not origin is Vector2 or not origin.is_finite(): return index
+    var best := 950.0
+    var at := project(origin.x,origin.y)
+    for i in stops.size():
+        var point: Vector3 = placements[i].origin
+        point.y = 0.0
+        var distance := at.distance_to(point)
+        if distance < best:
+            best = distance
+            index = i
+    return index
 
 func project(lat: float, lon: float) -> Vector3:
     return Vector3((lon-CAPE.y)*111320.0*cos(deg_to_rad(CAPE.x)),0.0,
@@ -200,11 +273,54 @@ func _grade_detail(lat: float, route_id: String) -> float:
         rise -= 1.42*(1.0-smoothstep(100.0,245.0,distance))
     return rise
 
-func route_level(lat: float, _lon: float, route_id: String) -> float:
+func _public_environment(station: Dictionary) -> String:
+    var fact: Dictionary = station.get("city_evidence",{})
+    var kind := str(fact.get("environment",fact.get("structure",""))).to_lower().replace("_"," ")
+    if "elevat" in kind or kind == "viaduct": return "elevated"
+    if kind in ["open","surface","at grade","open cut","embankment","ground"]: return "open"
+    return "tunnel"
+
+func _prepare_city_heights() -> void:
+    city_heights.clear()
+    for station: Dictionary in stops:
+        if station.get("borough","M") == "M": continue
+        var position := project(station["lat"],station["lon"])
+        var ground: float = terrain.ground_at(position.x,position.z)
+        if not is_finite(ground): continue
+        var environment := _public_environment(station)
+        var level := ground + (6.0 if environment == "elevated" else -.3 if environment == "open" else -9.0)
+        var cell := Vector2i(floori(position.x/800.0),floori(position.z/800.0))
+        var anchor := Vector3(position.x,level,position.z)
+        for route: String in station["routes"]:
+            if not city_heights.has(route): city_heights[route] = {}
+            var bins: Dictionary = city_heights[route]
+            for x in range(-1,2):
+                for z in range(-1,2):
+                    var key := cell + Vector2i(x,z)
+                    if not bins.has(key): bins[key] = []
+                    bins[key].append(anchor)
+
+func route_level(lat: float, lon: float, route_id: String) -> float:
+    var baseline := float(FAMILIES.get(route_id,0.0)) + _grade_detail(lat,route_id)
     if route_id == "1":
         var valley := smoothstep(40.8121,40.8145,lat)*(1.0-smoothstep(40.8162,40.8202,lat))
-        return 12.0*valley + 10.0*smoothstep(40.8594,40.8635,lat) + _grade_detail(lat,route_id)
-    return float(FAMILIES.get(route_id,0.0)) + _grade_detail(lat,route_id)
+        baseline += 12.0*valley + 10.0*smoothstep(40.8594,40.8635,lat)
+    if not citywide_mode or not city_heights.has(route_id): return baseline
+    var point := project(lat,lon)
+    var key := Vector2i(floori(point.x/800.0),floori(point.z/800.0))
+    var bins: Dictionary = city_heights[route_id]
+    var best := INF
+    var total := 0.0
+    var weights := 0.0
+    for anchor: Vector3 in bins.get(key,[]):
+        var distance := Vector2(point.x-anchor.x,point.z-anchor.z).length()
+        if distance > 930: continue
+        best = minf(distance,best)
+        var weight := pow(1.0-smoothstep(0.0,930.0,distance),4)/maxf(10.0,distance)
+        total += weight*anchor.y
+        weights += weight
+    if weights < .000001: return baseline
+    return lerpf(baseline,total/weights,1.0-smoothstep(430.0,900.0,best))
 
 func _locate_stations() -> void:
     var geometry := {}
@@ -254,7 +370,7 @@ func _locate_stations() -> void:
         nearest.y = baseline
         station["preview_route"] = chosen_route
         station["anchor_delta_m"] = Vector2(nearest.x-position.x,nearest.z-position.z).length()
-        station["environment"] = String(level.get("environment",
+        station["environment"] = _public_environment(station) if citywide_mode and station.get("borough","M") != "M" else String(level.get("environment",
             "elevated" if chosen_route == "1" and id in ELEVATED_ONE else "open" if id == "109" else "tunnel"))
         placements.append(Transform3D(Basis(forward.cross(Vector3.UP),Vector3.UP,-forward),nearest))
 
@@ -295,7 +411,7 @@ func _put_widenings_in_cells() -> void:
     widening_cells.clear()
     for i in stops.size():
         var station: Dictionary = stops[i]
-        var form := evidence.used_form(String(station["id"]))
+        var form := String(station.get("city_evidence",{}).get("form",evidence.used_form(String(station["id"]))))
         var transform := placements[i]
         var center := transform.origin
         var cell := Vector2i(floori(center.x/230.0),floori(center.z/230.0))
@@ -427,76 +543,10 @@ func _make_observer() -> void:
     body.add_child(collider)
     camera.position.y = EYE
     camera.near = .10
-    camera.far = WALK_VIEW
+    camera.far = 3000.0 if citywide_mode else WALK_VIEW
     camera.fov = 64.0
     body.add_child(camera)
-    view_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-    view_camera.near = 3.0
-    view_camera.far = 51000.0
-    add_child(view_camera)
-    view_camera.make_current()
-
-func _draw_map() -> void:
-    var lo := Vector3(INF,0,INF)
-    var hi := Vector3(-INF,0,-INF)
-    for station in stops:
-        var at := project(station["lat"],station["lon"])
-        lo.x = minf(lo.x,at.x)
-        lo.z = minf(lo.z,at.z)
-        hi.x = maxf(hi.x,at.x)
-        hi.z = maxf(hi.z,at.z)
-    overview_center = (lo+hi)*.5
-    overview_span = maxf(hi.z-lo.z,hi.x-lo.x)*1.12
-    var marks := MultiMesh.new()
-    marks.transform_format = MultiMesh.TRANSFORM_3D
-    var dot := CylinderMesh.new()
-    dot.top_radius = 62.0
-    dot.bottom_radius = 62.0
-    dot.radial_segments = 10
-    dot.height = 5.0
-    dot.material = _flat(Color("#f5f0d7"))
-    marks.mesh = dot
-    marks.instance_count = stops.size()
-    for i in stops.size():
-        var station: Dictionary = stops[i]
-        var p := project(station["lat"],station["lon"]) + Vector3.UP*218.0
-        marks.set_instance_transform(i,Transform3D(Basis.IDENTITY,p))
-    var pins := MultiMeshInstance3D.new()
-    pins.multimesh = marks
-    pins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    overview_art.add_child(pins)
-    atlas_trains = MultiMesh.new()
-    atlas_trains.transform_format = MultiMesh.TRANSFORM_3D
-    atlas_trains.use_colors = true
-    var marker := BoxMesh.new()
-    marker.size = Vector3(86,5,86)
-    var marker_mat := _flat(Color.WHITE)
-    marker_mat.vertex_color_use_as_albedo = true
-    marker.material = marker_mat
-    atlas_trains.mesh = marker
-    atlas_trains.instance_count = 300
-    atlas_trains.visible_instance_count = 0
-    var moving := MultiMeshInstance3D.new()
-    moving.name = "AtlasTrainMarkers"
-    moving.multimesh = atlas_trains
-    moving.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    overview_art.add_child(moving)
-    var order := 0
-    for line: Dictionary in lines:
-        var surface := SurfaceTool.new()
-        surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-        surface.set_material(_flat(Color.from_string(String(line["color"]),Color("#a8aeb0"))))
-        for path: Array in line["paths"]:
-            for j in range(1,path.size()):
-                var a := project(path[j-1][0],path[j-1][1]) + Vector3.UP*(125.0+order*2)
-                var b := project(path[j][0],path[j][1]) + Vector3.UP*(125.0+order*2)
-                var d := (b-a).normalized().cross(Vector3.UP)*46.0
-                for p in [a-d,a+d,b+d,a-d,b+d,b-d]: surface.add_vertex(p)
-        var mesh := MeshInstance3D.new()
-        mesh.mesh = surface.commit()
-        mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        overview_art.add_child(mesh)
-        order += 1
+    camera.make_current()
 
 func _flat(color: Color) -> StandardMaterial3D:
     var material := StandardMaterial3D.new()
@@ -505,32 +555,31 @@ func _flat(color: Color) -> StandardMaterial3D:
     material.cull_mode = BaseMaterial3D.CULL_DISABLED
     return material
 
+func _map_open_changed(opened: bool) -> void:
+    if opened: controls_reference.set_open(false)
+    if opened and selector.has_open_panel():
+        var previous: int = selector.saved_mouse_mode()
+        selector.close_station_panel()
+        borough_map.remember_mouse_mode(previous)
+        Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+    selector.map_open = opened
+
 func show_overview() -> void:
-    _remove_passage()
-    _leave_street()
-    terrain.show_overview()
-    current_index = -1
-    transfer_hud.hide()
-    overview_art.show()
-    track_mesh.hide()
-    members.hide()
-    _scene_lighting(true)
-    view_camera.position = overview_center + Vector3.UP*31000.0
-    view_camera.rotation_degrees = Vector3(-90,0,0)
-    view_camera.size = overview_span
-    view_camera.make_current()
-    Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-    if selector.is_node_ready():
-        selector.set_current_station(-1)
+    selector.close_station_panel()
+    if current_index < 0:
+        select_station(_first_station())
+    selector.set_current_station(current_index)
+    borough_map.open_overview()
 
 func select_station(index: int) -> void:
     if index < 0 or index >= stops.size(): return
+    borough_map.set_open(false)
     _remove_passage()
     _leave_street()
     var station: Dictionary = stops[index]
     var key := _complex_key(station)
     if not track_ready:
-        track_mesh.build(lines,project,route_level,_local_spacing,_platform_axis,_platform_lead,_allows_track_span)
+        track_mesh.build(lines,project,route_level,_local_spacing,_platform_axis,_platform_lead,_allows_track_span,citywide_mode)
         track_ready = true
     if loaded_complex != key:
         _make_complex(key)
@@ -548,10 +597,12 @@ func select_station(index: int) -> void:
     camera.make_current()
     members.show()
     track_mesh.show()
-    overview_art.hide()
+    if citywide_mode:
+        track_mesh.stream_view(body.global_position,12)
     selector.set_current_station(index)
     transfer_hud.show()
     _update_transfer_hint()
+    arrivals.refresh()
     var outside: bool = station["environment"] != "tunnel"
     _scene_lighting(outside)
     if outside:
@@ -575,13 +626,19 @@ func _show_station_ground(index: int) -> void:
 
 func _leave_street() -> void:
     street_active = false
+    arrival_deck = false
+    last_map_entry.clear()
+    if is_instance_valid(arrival_marker):
+        remove_child(arrival_marker)
+        arrival_marker.queue_free()
+    arrival_marker = null
     street_paving.hide()
     street_jump_speed = 0.0
     body.collision_mask = 1
     terrain.clear_surface()
 
 func _surface_landmark(at: Vector3) -> Vector3:
-    var value := terrain.ground_at(at.x,at.z)
+    var value: float = terrain.ground_at(at.x,at.z)
     if is_finite(value):
         return Vector3(at.x,value,at.z)
     for radius in [3.0,6.0,12.0,18.0,24.0]:
@@ -608,6 +665,30 @@ func enter_street() -> bool:
         return false
     var at := _surface_landmark(landmark)
     if not at.is_finite(): return false
+    _start_street(at)
+    return true
+
+func teleport_to_entrance(clicked: Dictionary) -> bool:
+    var target := EntranceJump.resolve(clicked,evidence.entries,stops,by_id,project)
+    if target.is_empty(): return false
+    var index: int = target["index"]
+    var entry: Dictionary = target["entry"]
+    var at: Vector3 = target["position"]
+    var sampled: float = terrain.ground_at(at.x,at.z)
+    var passage := String(entry.get("kind","")) == "Easement - Passage"
+    select_station(index)
+    last_map_entry = entry
+    arrival_deck = passage or not is_finite(sampled)
+    if arrival_deck:
+        at.y = (sampled+.14) if is_finite(sampled) else float(entry.get("ground_navd88_m",street_level(index,entry)))
+    else:
+        at.y = sampled
+    _start_street(at)
+    _mark_arrival(at,entry)
+    position_on_map()
+    return true
+
+func _start_street(at: Vector3) -> void:
     _remove_passage()
     street_active = true
     street_foot_y = at.y
@@ -617,24 +698,69 @@ func enter_street() -> bool:
     body.collision_mask = 0
     terrain.show_overview()
     if not street_data_ready:
-        street_paving.setup(project,terrain.ground_at)
+        street_paving.setup(project,terrain.ground_at,NYCTerrain.STREET_ARCHIVE if citywide_mode else "res://data/manhattan_street_centerlines.json")
         street_data_ready = true
     street_paving.show()
     street_paving.build_near(at,2)
     body.global_position = at + Vector3.UP*.026
     body.velocity = Vector3.ZERO
+    camera.make_current()
     camera.rotation.x = deg_to_rad(-6.0)
     _scene_lighting(true)
     world_environment.background_color = Color("#67828e")
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     _update_transfer_hint()
-    return true
+
+func _mark_arrival(at: Vector3, entry: Dictionary) -> void:
+    arrival_marker = Node3D.new()
+    arrival_marker.name = "MTAEntranceMarker"
+    add_child(arrival_marker)
+    arrival_marker.global_position = at
+    arrival_marker.set_meta("official_id",entry["id"])
+    if arrival_deck:
+        var pad := MeshInstance3D.new()
+        var slab := BoxMesh.new()
+        slab.size = Vector3(12.0,.38,12.0)
+        var pavement := StandardMaterial3D.new()
+        pavement.albedo_color = Color("#6a7272")
+        pavement.roughness = .92
+        slab.material = pavement
+        pad.mesh = slab
+        pad.position.y = -.19
+        arrival_marker.add_child(pad)
+    var pin := MeshInstance3D.new()
+    var ring := TorusMesh.new()
+    ring.inner_radius = .38
+    ring.outer_radius = .55
+    ring.rings = 12
+    ring.ring_segments = 8
+    ring.material = _flat(Color("#60ddda"))
+    pin.mesh = ring
+    pin.position.y = .085
+    pin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    arrival_marker.add_child(pin)
+    var plaque := Label3D.new()
+    var name := str(entry.get("name",stops[current_index]["name"]))
+    var direction := -body.global_basis.z
+    plaque.position = direction*3.1 + Vector3.UP*1.78
+    plaque.text = name + ("\nУсловная точка входа MTA" if arrival_deck else "\nТочка входа MTA")
+    plaque.font_size = 34
+    plaque.outline_size = 8
+    plaque.pixel_size = .006
+    plaque.modulate = Color("#dffbf9")
+    plaque.outline_modulate = Color("#172728")
+    plaque.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    arrival_marker.add_child(plaque)
 
 func _walk_surface(delta: float, wish: Vector2, jumping: bool) -> void:
     var movement := body.global_basis * Vector3(wish.x,0.0,wish.y).normalized()*4.1*delta
     var at := body.global_position
     var target := Vector2(at.x+movement.x,at.z+movement.z)
-    var ground := terrain.ground_at(target.x,target.y)
+    var ground: float = terrain.ground_at(target.x,target.y)
+    if arrival_deck and is_instance_valid(arrival_marker):
+        var marker := arrival_marker.global_position
+        var local := target-Vector2(marker.x,marker.z)
+        ground = marker.y if absf(local.x)<5.60 and absf(local.y)<5.60 else NAN
     if is_finite(ground) and absf(ground-street_foot_y) / maxf(.03,movement.length()) < 2.4:
         at.x = target.x
         at.z = target.y
@@ -699,7 +825,9 @@ func _finish(station: Dictionary) -> Dictionary:
     var candidate_style := evidence.style_name(String(factual.get("style","")))
     if not candidate_style.is_empty(): style = candidate_style
     if station["environment"] != "tunnel": style = "elevated"
-    var form := evidence.used_form(id)
+    var city_profile: Dictionary = station.get("city_evidence",{})
+    var form := String(city_profile.get("form",evidence.used_form(id)))
+    if form not in ["side","island","dual"]: form = "side"
     var result := {"style":style,"finish":style,"form":form,"environment":station["environment"],
         "through_offset":3.75 if form == "island" and station["environment"] == "tunnel" else 1.905}
     if factual.has("color"):
@@ -736,6 +864,9 @@ func _index_transfers() -> void:
         if not neighbors.has(b): neighbors[b] = []
         if b not in neighbors[a]: neighbors[a].append(b)
         if a not in neighbors[b]: neighbors[b].append(a)
+        var connection := String(edge.get("layout","passage"))
+        transfer_layouts[Vector2i(a,b)] = connection
+        transfer_layouts[Vector2i(b,a)] = connection
 
 func available_transfers(index: int) -> Array[int]:
     var results: Array[int] = []
@@ -807,7 +938,8 @@ func public_exits(index: int) -> Array[Dictionary]:
     if index < 0 or index >= stops.size(): return []
     var station: Dictionary = stops[index]
     var entries: Array = evidence.entrances_by_complex.get(String(station["complex"]),[])
-    var options := PublicExit.nearest(station,entries,project,entries.size())
+    var exits := entries.filter(func(row: Dictionary) -> bool: return row.get("exit_allowed",true))
+    var options := PublicExit.nearest(station,exits,project,exits.size())
     options.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
         var a_match: bool = a.get("stop_id","") == station["id"]
         var b_match: bool = b.get("stop_id","") == station["id"]
@@ -898,12 +1030,19 @@ func _transfer_key() -> void:
     transfer_menu.clear()
     for i in transfer_targets.size():
         var stop: Dictionary = stops[transfer_targets[i]]
-        transfer_menu.add_item("%s  ·  %s" % [stop["name"]," / ".join(stop["routes"])], i)
+        var target := int(transfer_targets[i])
+        var shared: bool = transfer_layouts.get(Vector2i(current_index,target),"passage") == "shared_platform"
+        var detail := " · общая платформа" if shared else ""
+        transfer_menu.add_item("%s  ·  %s%s" % [stop["name"]," / ".join(stop["routes"]),detail], i)
     transfer_menu.popup_centered(Vector2i(430,0))
 
 func start_transfer(target: int) -> bool:
     if current_index < 0 or not station_nodes.has(target) or target not in available_transfers(current_index):
         return false
+    if transfer_layouts.get(Vector2i(current_index,target),"passage") == "shared_platform":
+        select_station(target)
+        Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+        return true
     _remove_passage()
     terrain.clear_surface()
     var from_model: Node3D = station_nodes[current_index]
@@ -968,7 +1107,10 @@ func _finish_transfer() -> void:
 
 func _update_transfer_hint() -> void:
     if street_active:
-        transfer_hud.text = "Улица: рельеф NYC LiDAR   ·   WASD: ходить   ·   E / X: на станцию   ·   M: карта"
+        if arrival_deck:
+            transfer_hud.text = "Вход MTA · условная площадка   ·   E / X: на станцию   ·   M: карта"
+        else:
+            transfer_hud.text = "Улица: рельеф NYC LiDAR   ·   WASD: ходить   ·   E / X: на станцию   ·   M: карта"
     elif is_instance_valid(exit_preview):
         transfer_hud.text = "У точки MTA: T на улицу   ·   E / X обратно на станцию   ·   M: карта"
     elif is_instance_valid(active_passage):
@@ -981,9 +1123,14 @@ func _update_transfer_hint() -> void:
         transfer_hud.text = "Клик: захват мыши   ·   WASD: ходить   ·   X: выходы MTA   ·   M: карта"
 
 func return_to_line_one() -> void:
-    get_tree().change_scene_to_file(DEMO)
+    get_tree().call_deferred("change_scene_to_file",DEMO)
 
 func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F4:
+        get_viewport().set_input_as_handled()
+        if citywide_mode: show_overview()
+        else: get_tree().call_deferred("change_scene_to_file",CITY)
+        return
     if current_index < 0 or borough_map.opened: return
     if event is InputEventKey and event.pressed:
         if event.physical_keycode == KEY_ESCAPE:

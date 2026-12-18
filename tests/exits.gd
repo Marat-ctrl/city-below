@@ -9,6 +9,7 @@ var walked := 0
 
 func _test() -> void:
     var scene = load("res://scenes/line_1_stations.tscn").instantiate()
+    scene.get_node("R62A").autonomous_enabled = false
     root.add_child(scene)
     viewer = scene.get_node("Observer")
     sf = scene.get_node("SouthFerry")

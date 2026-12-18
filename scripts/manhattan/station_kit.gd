@@ -11,6 +11,11 @@ const LANDING_X := 14.38
 const LANDING_RISE := 1.17
 const FIXTURE_LIGHT_COUNT := 8
 const FIXTURE_CULL_DISTANCE := 22.0
+const DETAIL_CELL := 32.0
+const DETAIL_CULL_DISTANCE := 59.0
+const BOARD_CULL_DISTANCE := 94.0
+const BOARD_FONT_SIZE := 48
+const EXPRESS_MARKERS := ["6X", "7X", "FX"]
 const SHADOW_BATCHES := ["column", "metal_column", "furniture"]
 const ROUTE_COLORS := {
     "1": "ee352e", "2": "ee352e", "3": "ee352e",
@@ -19,7 +24,7 @@ const ROUTE_COLORS := {
     "B": "ff6319", "D": "ff6319", "F": "ff6319", "M": "ff6319",
     "G": "6cbe45", "J": "996633", "Z": "996633", "L": "a7a9ac",
     "N": "fccc0a", "Q": "fccc0a", "R": "fccc0a", "W": "fccc0a",
-    "S": "808183",
+    "S": "808183", "6X": "00933c", "7X": "b933ad", "FX": "ff6319", "SI": "08179c",
 }
 const DARK_TEXT := ["N", "Q", "R", "W", "L", "G"]
 const LEGACY_TINTS := [Color("#576d62"), Color("#70644b"), Color("#7a5754"), Color("#606d7c")]
@@ -51,9 +56,12 @@ void fragment() {
 """
 
 static var _bases: Dictionary = {}
+static var _surface_shader: Shader
 var _kit: Node3D
 var _physics: StaticBody3D
 var _batches: Dictionary = {}
+var _box_shapes: Dictionary[Vector3, BoxShape3D] = {}
+var _platform_sign_count := 0
 var _name := ""
 var _routes: Array[String] = []
 var _style := "irt"
@@ -87,6 +95,8 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     _physics.name = "StationCollision"
     _kit.add_child(_physics)
     _batches.clear()
+    _box_shapes.clear()
+    _platform_sign_count = 0
     _fixture_points.clear()
     _fixture_lights.clear()
     _shadow_light = null
@@ -129,7 +139,9 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
             _outer_tracks(int(profile.get("tracks",4)))
         else:
             _concourse()
+    _add_platform_markers()
     _commit_batches()
+    _box_shapes.clear()
     _make_lighting()
     set_meta("station_id", id)
     set_meta("station_name", _name)
@@ -137,6 +149,7 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     set_meta("station_style", _style)
     set_meta("station_form", _form)
     set_meta("platform_length_m", _length)
+    set_meta("station_sign_count", _platform_sign_count)
 
 
 func _process(_delta: float) -> void:
@@ -283,8 +296,6 @@ func _normalize_routes(raw: Variant) -> Array[String]:
         var code := str(item.get("id", item.get("route", item.get("route_id", ""))) if item is Dictionary else item).strip_edges().to_upper()
         if code in ["GS", "FS", "H"]:
             code = "S"
-        elif code in ["6X", "7X", "FX"]:
-            code = code.left(1)
         if code in ROUTE_COLORS and code not in routes:
             routes.append(code)
     return routes
@@ -294,7 +305,7 @@ func _is_numbered() -> bool:
     if _routes.is_empty():
         return false
     for route in _routes:
-        if route.is_valid_int():
+        if route.trim_suffix("X").is_valid_int():
             return true
     return false
 
@@ -307,7 +318,7 @@ func _choose_style(station: Dictionary, profile: Dictionary, id: String) -> Stri
         return "elevated"
     if hint in ["modern", "second_avenue", "contemporary", "rebuilt"] or name.begins_with("wtc") or "hudson yards" in name:
         return "modern"
-    if id in ["Q01", "Q02", "Q03"] or ("Q" in _routes and (name.begins_with("72 st") or name.begins_with("86 st") or name.begins_with("96 st"))):
+    if id in ["Q02", "Q03"] or ("Q" in _routes and (name.begins_with("72 st") or name.begins_with("86 st") or name.begins_with("96 st"))):
         return "modern"
     if hint in ["vault", "vaulted", "deep"] or id in ["110", "111", "112"]:
         return "vault"
@@ -369,7 +380,7 @@ func _platform(side: int) -> void:
         var z := j * 5.5
         if _style == "elevated" and absf(z) > 30.5:
             continue
-        _box("metal", Vector3(lamp_x, lamp_y + .054, z), Vector3(.271, .071, lamp_len + .082), Color("#929b9b"))
+        _detail_box("metal", Vector3(lamp_x, lamp_y + .054, z), Vector3(.271, .071, lamp_len + .082), Color("#929b9b"))
         _box("diffuser", Vector3(lamp_x, lamp_y + .007, z), Vector3(.212, .028, lamp_len), Color("#e7dbc2"))
         if j % 2 == 0 and _style in ["modern", "vault"]:
             _fixture_hanger(lamp_x, lamp_y + .151, z)
@@ -386,10 +397,10 @@ func _platform(side: int) -> void:
             var px := outer - side * .48
             _box("column", Vector3(px, cy, z), Vector3(.30, h, .263), _girder, true)
             for y in [PLATFORM_Y + .061, lamp_y - .065]:
-                _box("metal", Vector3(px, y, z), Vector3(.351, .117, .32), _girder.lightened(.15))
+                _detail_box("metal", Vector3(px, y, z), Vector3(.351, .117, .32), _girder.lightened(.15))
             if j % 2 == 0 and _style in ["bmt", "irt", "ind"]:
                 for lip in [-1, 1]:
-                    _box("structure", Vector3(px, cy, z + lip * .130), Vector3(.346, h, .039), _girder)
+                    _detail_box("structure", Vector3(px, cy, z + lip * .130), Vector3(.346, h, .039), _girder)
     for z in [-_length * .29, _length * .254, _length * .23, _length * .067, _length * .18, _length * .34]:
         if side > 0 and absf(z - PASSAGE_Z) < 3.4:
             continue
@@ -422,7 +433,7 @@ func _island() -> void:
                 _box("metal_column",Vector3(.04,2.41,z+.12),Vector3(.253,2.64,.261),_girder,j%2==0)
             var fixture := Vector3(side * 1.275, 3.55, z)
             _box("diffuser", fixture, Vector3(.235, .069, 2.27), Color("#e6dac6"))
-            _box("metal", fixture + Vector3.UP * .051, Vector3(.268, .058, 2.32), Color("#929b9b"))
+            _detail_box("metal", fixture + Vector3.UP * .051, Vector3(.268, .058, 2.32), Color("#929b9b"))
             for mount_z in [-.66, .66]:
                 _fixture_hanger(fixture.x, fixture.y + .078, z + mount_z)
             _fixture_points.append(fixture - Vector3.UP * .21)
@@ -573,7 +584,7 @@ func _fixture_hanger(x: float, bottom: float, z: float) -> void:
         var x0 := floorf(index) * step - half_span
         top = lerpf(_arc_height(x0), _arc_height(x0 + step), index - floorf(index)) - .029
     if top > bottom:
-        _box("metal", Vector3(x, (top + bottom) * .5, z), Vector3(.052, top - bottom, .052), _girder)
+        _detail_box("metal", Vector3(x, (top + bottom) * .5, z), Vector3(.052, top - bottom, .052), _girder)
 
 
 func _roof() -> void:
@@ -597,7 +608,7 @@ func _roof() -> void:
     for i in range(-floori(_length / 9.75), floori(_length / 9.75) + 1):
         var z := i * 4.877
         _box("structure", Vector3(0, 3.936, z), Vector3(WALL_X * 2.03, .183, .144), _girder)
-        _box("metal", Vector3(0, 3.834, z), Vector3(WALL_X * 2.03, .028, .267), _girder.lightened(.107))
+        _detail_box("metal", Vector3(0, 3.834, z), Vector3(WALL_X * 2.03, .028, .267), _girder.lightened(.107))
         if i % 3 == 1:
             if _form != "island": _box("column", Vector3(0, 1.781, z), Vector3(.226, 4.081, .287), _girder, true)
 
@@ -696,53 +707,135 @@ func _help_point(x: float, z: float, side: int) -> void:
             Vector3(.023, .043, .056), Color("#9b4b45") if dy > 0 else Color("#427673"))
 
 
-func _sign(p: Vector3, side: int, text: String, bullets: Array, historic: bool) -> void:
-    var card := .194 if bullets.size() < 9 else .161
-    var step := card + .032
-    var title_width := clampf(text.length() * .117 + .35, .86, 3.39)
-    var width := maxf(title_width, bullets.size() * step + .20)
-    var height := .39 if bullets.is_empty() else .631
-    var bg := Color("#253231") if historic else Color("#171c20")
-    _box("structure", p, Vector3(.057, height, width), bg)
+func _add_platform_markers() -> void:
+    var platforms := [0.0] if _form == "island" else [-(EDGE_X + WALL_X)*.5, (EDGE_X + WALL_X)*.5]
+    var marker_y := 3.65 if _style in ["modern", "vault"] else 3.57
+    for x: float in platforms:
+        for z: float in [-11.7, 11.7]:
+            var center := Vector3(x, marker_y, z)
+            var backplate := _board_size(_name, _routes.size(), 3.02, true)
+            _place_board(center, Basis.IDENTITY, backplate, false)
+            _board_face(center, Basis.IDENTITY, _name, _routes, backplate, true)
+            _board_face(center, Basis(Vector3.UP, PI), _name, _routes, backplate, true)
+            for end: float in [-.30, .30]:
+                _fixture_hanger(x + end * backplate.x, marker_y + backplate.y * .5, z)
+            _platform_sign_count += 1
+
+
+func _sign(center: Vector3, side: int, text: String, bullets: Array, historic: bool) -> void:
+    var face := Basis(Vector3.UP, float(side) * PI * .5)
+    var board := _board_size(text, bullets.size(), 3.40, false)
+    _place_board(center, face, board, historic)
+    _board_face(center, face, text, bullets, board, false)
+
+
+func _board_size(text: String, routes: int, limit: float, overhead: bool) -> Vector2:
+    var target_scale := .0053 if overhead else .0046
+    var name_width := _board_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, BOARD_FONT_SIZE).x * target_scale
+    var wants_wrap := name_width > limit - .22 and text.contains(" ")
+    var height := .46 if routes == 0 else .63
+    if wants_wrap:
+        height += .17
+    var width := clampf(maxf(name_width + .23, float(routes) * .245 + .19), 1.05, limit)
+    return Vector2(width, height)
+
+
+func _place_board(center: Vector3, face: Basis, board: Vector2, historic: bool) -> void:
+    var finish := Color("#27322c") if historic else Color("#191c20")
+    _instance("wayfinding", center, face.scaled_local(Vector3(board.x, board.y, .056)), finish)
     if historic:
-        for hand in [-1, 1]:
-            _box("structure", p + Vector3(side*.035, hand*(height*.5-.022), 0),
-                Vector3(.019, .021, width-.028), _tint.lightened(.30))
-    var title_at := p + Vector3(side*.043, .102 if not bullets.is_empty() else 0.0, 0)
-    var glyph_size := .0035 if text.length() > 33 else .00415
-    _label(title_at, side, text, glyph_size, Color("#f6f2e9"), true)
-    for i in bullets.size():
-        var code: String = bullets[i]
-        var z := p.z + side * ((float(bullets.size() - 1) * .5 - i) * step)
-        var dot := Vector3(p.x + side * .045, p.y - .153, z)
-        var color := Color(ROUTE_COLORS[code])
-        _instance("badge", dot, Basis(Vector3.BACK, PI * .5).scaled_local(Vector3(card, .023, card)), color)
-        var node := _label(dot + Vector3(side * .021, 0, 0), side, code, card / 50.0,
-            Color("#181d20") if code in DARK_TEXT else Color("#ffffff"), false)
-        node.set_meta("route_id", code)
+        for edge: float in [-1, 1]:
+            _instance("wayfinding", center + face * Vector3(0, edge * (board.y*.5 - .024), .034),
+                face.scaled_local(Vector3(board.x - .035, .023, .019)), _tint.lightened(.39))
 
 
-func _label(at: Vector3, side: int, value: String, scale: float, tint: Color, title: bool) -> Label3D:
+func _board_face(center: Vector3, face: Basis, text: String, routes: Array, board: Vector2, overhead: bool) -> void:
+    var glyph_scale := .0053 if overhead else .0046
+    var usable := board.x - .23
+    var size := _board_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, BOARD_FONT_SIZE).x
+    var wrapped := _wrap_sign(text) if size * glyph_scale > usable and text.contains(" ") else text
+    var widest := 1.0
+    for line in wrapped.split("\n"):
+        var pixels := _board_font().get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, BOARD_FONT_SIZE).x
+        widest = maxf(widest, pixels)
+    if "\n" in wrapped:
+        glyph_scale = minf(glyph_scale, .00465)
+    glyph_scale = minf(glyph_scale, usable / widest)
+    var title_y := .104 if not routes.is_empty() else 0.0
+    var label := _label(center + face * Vector3(0, title_y, .043), face, wrapped, glyph_scale,
+        Color("#fffdf8"), BOARD_FONT_SIZE, "PlatformMarker" if overhead else "StationBoard")
+    label.set_meta("station_text", text)
+    if routes.is_empty():
+        return
+    var step := minf(.246, (board.x - .17) / float(routes.size()))
+    var marker := minf(.196, step - .025)
+    for i in routes.size():
+        var code: String = routes[i]
+        var offset := (float(i) - float(routes.size() - 1) * .5) * step
+        var location := center + face * Vector3(offset, -.5 * board.y + .137, .047)
+        var word := "SIR" if code == "SI" else code
+        var shape := face * Basis(Vector3.RIGHT, PI * .5)
+        var dimensions := Vector3(marker, .020, marker)
+        var kind := "badge"
+        if code in EXPRESS_MARKERS:
+            kind = "express_badge"
+            shape = face * Basis(Vector3.BACK, PI * .25)
+            dimensions = Vector3(marker*.71, marker*.71, .020)
+            word = code.left(1)
+        _instance(kind, location, shape.scaled_local(dimensions), Color(ROUTE_COLORS[code]))
+        var text_size := 27 if code == "SI" else 34
+        var text_scale := marker / 54.0 if code == "SI" else marker / 42.0
+        var glyph := _label(location + face * Vector3.BACK * .017, face, word, text_scale,
+            Color("#101317") if code in DARK_TEXT else Color.WHITE, text_size, "RouteBadge")
+        glyph.set_meta("route_id", code)
+
+
+func _wrap_sign(text: String) -> String:
+    var words := text.split(" ", false)
+    var best := text
+    var narrowest := INF
+    for cut in range(1, words.size()):
+        var left := " ".join(words.slice(0, cut))
+        var right := " ".join(words.slice(cut))
+        var width := maxf(_board_font().get_string_size(left, HORIZONTAL_ALIGNMENT_LEFT, -1.0, BOARD_FONT_SIZE).x,
+            _board_font().get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1.0, BOARD_FONT_SIZE).x)
+        if width < narrowest:
+            best = left + "\n" + right
+            narrowest = width
+    return best
+
+
+static func _board_font() -> Font:
+    return ThemeDB.get_fallback_font()
+
+
+func _label(at: Vector3, face: Basis, value: String, scale: float, tint: Color, points: int, label_prefix: String) -> Label3D:
     var label := Label3D.new()
-    label.name = "%s%03d" % ["StationBoard" if title else "RouteBadge", _label_count]
+    label.name = "%s%03d" % [label_prefix, _label_count]
     _label_count += 1
     label.text = value
-    label.position = at
-    label.rotation.y = side * PI * .5
-    label.font_size = 46 if title else 40
+    label.transform = Transform3D(face, at)
+    label.font = _board_font()
+    label.font_size = points
     label.pixel_size = scale
     label.modulate = tint
-    label.outline_size = 0
+    label.outline_size = 1
+    label.outline_modulate = tint.darkened(.62)
     label.double_sided = false
+    label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    label.visibility_range_end = BOARD_CULL_DISTANCE
+    label.visibility_range_end_margin = 5.0
     _kit.add_child(label)
     return label
 
 
 func _solid(at: Vector3, size: Vector3, roll: float = 0.0) -> void:
     var part := CollisionShape3D.new()
-    var shape := BoxShape3D.new()
-    shape.size = size
-    part.shape = shape
+    if not _box_shapes.has(size):
+        var box := BoxShape3D.new()
+        box.size = size
+        _box_shapes[size] = box
+    part.shape = _box_shapes[size]
     part.transform = Transform3D(Basis(Vector3.BACK, roll), at)
     _physics.add_child(part)
 
@@ -753,33 +846,52 @@ func _box(kind: String, at: Vector3, size: Vector3, tint: Color, solid: bool = f
         _solid(at, size, roll)
 
 
-func _instance(kind: String, at: Vector3, frame: Basis, tint: Color) -> void:
-    if not _batches.has(kind):
-        _batches[kind] = [[], []]
-    _batches[kind][0].append(Transform3D(frame, at))
-    _batches[kind][1].append(tint)
+func _detail_box(kind: String, at: Vector3, size: Vector3, tint: Color) -> void:
+    _instance(kind, at, Basis.IDENTITY.scaled_local(size), tint, true)
+
+
+func _instance(kind: String, at: Vector3, frame: Basis, tint: Color, detail := false) -> void:
+    var key := "%s@%d" % [kind, floori(at.z / DETAIL_CELL)] if detail else kind
+    if not _batches.has(key):
+        _batches[key] = [[], []]
+    _batches[key][0].append(Transform3D(frame, at))
+    _batches[key][1].append(tint)
 
 
 func _commit_batches() -> void:
     var linear_rendering := RenderingServer.get_current_rendering_method() != "gl_compatibility"
-    for kind: String in _batches:
-        var pack: Array = _batches[kind]
+    var detail_instances := 0
+    var detail_batches := 0
+    for key: String in _batches:
+        var detail := key.contains("@")
+        var kind := key.get_slice("@", 0)
+        var pack: Array = _batches[key]
         var batch := MultiMesh.new()
         batch.transform_format = MultiMesh.TRANSFORM_3D
         batch.use_colors = true
         batch.mesh = _base_mesh(kind)
         batch.instance_count = pack[0].size()
-        var lit := linear_rendering and kind not in ["diffuser", "badge"]
+        var lit := linear_rendering and kind != "diffuser"
         for i in batch.instance_count:
             batch.set_instance_transform(i, pack[0][i])
             var tint: Color = pack[1][i]
             batch.set_instance_color(i, tint.srgb_to_linear() if lit else tint)
         var obj := MultiMeshInstance3D.new()
-        obj.name = kind.capitalize()
+        obj.name = "Detail%d%s" % [detail_batches, kind.capitalize()] if detail else kind.capitalize()
         obj.multimesh = batch
-        obj.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind in SHADOW_BATCHES
+        obj.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if not detail and kind in SHADOW_BATCHES
             else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+        if detail:
+            obj.visibility_range_end = DETAIL_CULL_DISTANCE
+            obj.visibility_range_end_margin = 7.0
+            detail_instances += batch.instance_count
+            detail_batches += 1
+        elif kind in ["badge", "express_badge"]:
+            obj.visibility_range_end = BOARD_CULL_DISTANCE + _length*.3
         _kit.add_child(obj)
+    set_meta("station_detail_instances", detail_instances)
+    set_meta("station_detail_batches", detail_batches)
+    _batches.clear()
 
 
 static func _base_mesh(kind: String) -> PrimitiveMesh:
@@ -793,10 +905,11 @@ static func _base_mesh(kind: String) -> PrimitiveMesh:
         mesh.bottom_radius = .5
         mesh.height = 1.0
     if kind in ["tile", "large_tile", "brick", "floor"]:
-        var shader := Shader.new()
-        shader.code = SURFACE_SHADER
+        if _surface_shader == null:
+            _surface_shader = Shader.new()
+            _surface_shader.code = SURFACE_SHADER
         var surface := ShaderMaterial.new()
-        surface.shader = shader
+        surface.shader = _surface_shader
         var period := Vector2(.1524, .1524)
         if kind == "large_tile":
             period = Vector2(.6096, .3048)
@@ -814,7 +927,7 @@ static func _base_mesh(kind: String) -> PrimitiveMesh:
         var is_metal := kind in ["metal", "metal_column"]
         surface.roughness = .39 if is_metal else .73
         surface.metallic = .56 if is_metal else .04
-        if kind in ["diffuser", "badge"]:
+        if kind in ["diffuser", "badge", "express_badge", "wayfinding"]:
             surface.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
         mesh.material = surface
     _bases[kind] = mesh

@@ -13,7 +13,7 @@ const MIDDLE_CAR_BUDGET := 24
 const CAR_PITCH := 15.6464
 const NEAR_METERS := 72.0
 const MIDDLE_METERS := 207.0
-const DRAW_METERS := 720.0
+const DRAW_METERS := 1050.0
 const LOD_MARGIN := 8.0
 const ROUTES := "1234567ABCDEFGJLMNQRSWZ"
 const EXPRESS_ROUTES := ["6X", "7X", "FX"]
@@ -241,6 +241,7 @@ static func _make_materials() -> void:
 
 static func _route_slot(route: String) -> int:
     var key := route.to_upper()
+    if key == "SI": return ROUTES.length()+EXPRESS_ROUTES.size()
     var express := EXPRESS_ROUTES.find(key)
     if express >= 0:
         return ROUTES.length() + express
@@ -252,11 +253,12 @@ static func _route_slot(route: String) -> int:
 static func _make_route_atlas() -> ImageTexture:
     var tile := 64
     var image := Image.create_empty(8 * tile, 4 * tile, false, Image.FORMAT_RGBA8)
-    for i in ROUTES.length() + EXPRESS_ROUTES.size():
-        var is_express := i >= ROUTES.length()
-        var route := String(EXPRESS_ROUTES[i - ROUTES.length()]).left(1) if is_express else ROUTES.substr(i, 1)
-        var base := Color(ROUTE_COLORS[ROUTES.find(route)])
-        var spacing := 5.0 if is_express else 6.0
+    for i in ROUTES.length() + EXPRESS_ROUTES.size() + 1:
+        var is_sir := i == ROUTES.length()+EXPRESS_ROUTES.size()
+        var is_express := i >= ROUTES.length() and not is_sir
+        var route := "S" if is_sir else String(EXPRESS_ROUTES[i - ROUTES.length()]).left(1) if is_express else ROUTES.substr(i, 1)
+        var base := Color("#1a5689") if is_sir else Color(ROUTE_COLORS[ROUTES.find(route)])
+        var spacing := 4.0 if is_sir else 5.0 if is_express else 6.0
         var text_color := Color("#16191b") if route in ["L", "N", "Q", "R", "W"] else Color("#fcfcfa")
         var glyph: Array = GLYPHS[route]
         var origin := Vector2i((i % 8) * tile, (i / 8) * tile)
@@ -269,6 +271,13 @@ static func _make_route_atlas() -> ImageTexture:
                 if column >= 0 and column < 5 and line >= 0 and line < 7:
                     if int(glyph[line]) & (1 << (4 - column)):
                         stamp = text_color
+                if is_sir and line >= 0 and line < 7:
+                    var sir_column := floori((x-32.0)/spacing+5.5)
+                    var letter_i := [31,4,4,4,4,4,31]
+                    var inked := false
+                    if sir_column in range(0,5): inked = bool(int(glyph[line]) & (1 << (4-sir_column)))
+                    elif sir_column in range(6,11): inked = bool(int(letter_i[line]) & (1 << (10-sir_column)))
+                    stamp = text_color if inked else base
                 var distance := absf(xy.x) + absf(xy.y) if is_express else xy.length()
                 stamp.a = 1.0 - smoothstep(29.0, 30.8, distance)
                 image.set_pixelv(origin + Vector2i(x, y), stamp)

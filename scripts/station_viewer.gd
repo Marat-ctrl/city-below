@@ -2,9 +2,11 @@ extends CharacterBody3D
 ## View the stations on foot or take over the same train in either direction.
 const Train := preload("res://scripts/line_1/r62a.gd")
 const Hud := preload("res://scripts/line_1/ride_hud.gd")
+const ControlsReference := preload("res://scripts/controls_reference.gd")
 const StationDoors := preload("res://scripts/line_1/station_doors.gd")
 @onready var ride: Train = $"../R62A"
 var hud := Hud.new()
+var controls_reference := ControlsReference.new()
 var station_doors := StationDoors.new()
 var next_door_hint := 0.0
 
@@ -14,6 +16,8 @@ var next_door_hint := 0.0
 var flying := false
 var fly_return := Transform3D.IDENTITY
 var fly_pitch := 0.0
+var fly_fov := 58.0
+var _is_city_flight := false
 var has_fly_return := false
 var route_label := ""
 var stairs: Array[Vector3] = []
@@ -57,9 +61,27 @@ func _ready() -> void:
     add_child(layer)
     hud.train = ride
     layer.add_child(hud)
+    controls_reference.name = "ControlsReference"
+    add_child(controls_reference)
+    controls_reference.setup(controls_context,controls_blocked)
+    var extension := get_parent().get_node_or_null("FullLine1")
+    if extension != null:
+        extension.borough_map.map_open_changed.connect(_close_help_for_map)
     jump_to(1)
 
+func _close_help_for_map(opened: bool) -> void:
+    if opened: controls_reference.set_open(false)
+
+func controls_context() -> String:
+    if ride.active: return "line_drive"
+    return "line_fly" if flying else "line_walk"
+
+func controls_blocked() -> bool:
+    var extension := get_parent().get_node_or_null("FullLine1")
+    return extension != null and (extension.is_map_open() or extension.selection.has_open_list())
+
 func jump_to(index: int) -> void:
+    _leave_city_flight()
     has_fly_return = false
     route_label = ""
     hud.route_walk = false
@@ -84,6 +106,7 @@ func jump_to(index: int) -> void:
         0: _transfer_view()
 
 func enter_route_station(frame: Node3D, feet: Vector3, station: String) -> void:
+    _leave_city_flight()
     route_label = station
     has_fly_return = false
     _pose(frame,feet+Vector3.UP*EYE,0,-6)
@@ -116,14 +139,20 @@ func _pose(anchor: Node3D, eye: Vector3, yaw: float, pitch: float, fly := false)
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventKey and event.pressed and not event.echo:
         var k: Key = event.physical_keycode
-        if k == KEY_F3:
+        if k == KEY_F3 or k == KEY_F4:
             var extension := get_parent().get_node_or_null("FullLine1")
             if extension != null:
                 get_tree().set_meta("manhattan_origin",extension.position_on_map())
-            get_tree().change_scene_to_file("res://scenes/manhattan_preview.tscn")
+            var target := "res://scenes/city_preview.tscn" if k == KEY_F4 else "res://scenes/manhattan_preview.tscn"
+            get_viewport().set_input_as_handled()
+            get_tree().call_deferred("change_scene_to_file",target)
             return
         if k == KEY_H:
             hud.visible = not hud.visible
+            return
+        if k == KEY_F and event.shift_pressed:
+            if not ride.active: _toggle_city_flight()
+            get_viewport().set_input_as_handled()
             return
         if k == KEY_F and ride.active and ride.speed == 0.0:
             ride.open_cab()
@@ -134,6 +163,8 @@ func _unhandled_input(event: InputEvent) -> void:
             return
         if k == KEY_T:
             if not route_label.is_empty(): return
+            if _is_city_flight:
+                _toggle_city_flight()
             if not ride.active:
                 ride.take_controls()
             elif ride.at_station():
@@ -148,7 +179,7 @@ func _unhandled_input(event: InputEvent) -> void:
             Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
         elif ride.active:
             match k:
-                KEY_TAB: ride.focus_next_car()
+                KEY_C: ride.focus_next_car()
                 KEY_V: ride.switch_view()
                 KEY_E: ride.toggle_doors()
                 KEY_R: ride.change_ends()
@@ -156,23 +187,6 @@ func _unhandled_input(event: InputEvent) -> void:
         elif k == KEY_E and not flying:
             station_doors.use(camera, self)
             next_door_hint = 0.0
-        elif k == KEY_F and event.shift_pressed:
-            if flying:
-                if has_fly_return:
-                    flying = false
-                    has_fly_return = false
-                    global_transform = fly_return
-                    camera.rotation.x = fly_pitch
-                    velocity = Vector3.ZERO
-                    reset_physics_interpolation()
-                else:
-                    jump_to(2 if global_position.z < -400 else 1)
-            else:
-                fly_return = global_transform
-                fly_pitch = camera.rotation.x
-                has_fly_return = true
-                flying = true
-                velocity = Vector3.ZERO
     if event is InputEventMouseButton and event.pressed:
         match event.button_index:
             MOUSE_BUTTON_LEFT: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -184,6 +198,52 @@ func _unhandled_input(event: InputEvent) -> void:
                     camera.fov = clampf(camera.fov + 3*steps, 24, 85)
     if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
         look(event.screen_relative)
+
+func _toggle_city_flight() -> void:
+    if flying:
+        if has_fly_return:
+            _leave_city_flight()
+            flying = false
+            has_fly_return = false
+            global_transform = fly_return
+            camera.rotation.x = fly_pitch
+            camera.fov = fly_fov
+            velocity = Vector3.ZERO
+            camera.make_current()
+            reset_physics_interpolation()
+            _walking_hints()
+        else:
+            jump_to(2 if global_position.z < -400 else 1)
+        return
+    var extension := get_parent().get_node_or_null("FullLine1")
+    if extension == null:
+        return
+    var overhead: Vector3 = extension.begin_city_flight(global_position)
+    if not overhead.is_finite():
+        return
+    fly_return = global_transform
+    fly_pitch = camera.rotation.x
+    fly_fov = camera.fov
+    has_fly_return = true
+    flying = true
+    _is_city_flight = true
+    velocity = Vector3.ZERO
+    global_position = overhead - Vector3.UP * EYE
+    camera.rotation.x = deg_to_rad(-39)
+    camera.fov = 69.0
+    camera.make_current()
+    reset_physics_interpolation()
+    _walking_hints()
+
+func _leave_city_flight() -> void:
+    if _is_city_flight:
+        _is_city_flight = false
+        $"../FullLine1".end_city_flight()
+
+func _process(_delta: float) -> void:
+    if _is_city_flight:
+        var ground: float = $"../FullLine1".city_flight_ground(global_position)
+        camera.far = clampf(2500.0 + (camera.global_position.y - ground) * 11.0, 2500.0, 9000.0)
 
 func look(pixels: Vector2) -> void:
     if ride.active:
@@ -212,6 +272,9 @@ func _physics_process(delta: float) -> void:
     if flying:
         var motion := camera.global_basis * direction + Vector3.UP * _axis(KEY_E, KEY_Q)
         global_position += motion.normalized() * (54.0 if fast else 5.0) * delta
+        if _is_city_flight:
+            var ground: float = extension.city_flight_ground(global_position)
+            global_position.y = maxf(global_position.y, ground + 4.0)
     else:
         var walk := global_basis * direction * (5.5 if fast else 2.3)
         velocity.x = walk.x
@@ -235,6 +298,11 @@ func _physics_process(delta: float) -> void:
 
 func _walking_hints() -> void:
     hud.location = ""
+    hud.city_flight = _is_city_flight
+    if _is_city_flight:
+        hud.location = "Облёт Манхэттена"
+        hud.on_foot = "Shift+F: вернуться к станции"
+        return
     if flying:
         hud.location = "Обзор без коллизий"
         hud.on_foot = "Shift + F: вернуться к ходьбе"

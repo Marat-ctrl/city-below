@@ -117,7 +117,10 @@ func _exit_tree() -> void:
     if is_instance_valid(_list_panel) and _list_panel.visible:
         Input.mouse_mode = _restore_mouse
 
+var map_open := false
+
 func _input(event: InputEvent) -> void:
+    if map_open: return
     if not event is InputEventKey or not event.pressed or event.echo or event.ctrl_pressed or event.meta_pressed or event.alt_pressed:
         return
     var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
@@ -165,13 +168,22 @@ func _refresh() -> void:
         _position_label.text = "Нет станций"
         return
     _route_name.text = _names[current_index]
-    _position_label.text = "Линия 1   ·   %d из %d" % [current_index + 1, _names.size()]
+    _position_label.text = "Линия 1 · Local   ·   %d из %d" % [current_index + 1, _names.size()]
     if _list_panel.visible:
         _scroll_to_active.call_deferred()
 
 func _scroll_to_active() -> void:
     if _list_panel.visible and current_index >= 0 and current_index < _rows.size():
         _scroll.ensure_control_visible(_rows[current_index])
+
+func has_open_list() -> bool:
+    return is_instance_valid(_list_panel) and _list_panel.visible
+
+func saved_mouse_mode() -> int:
+    return _restore_mouse
+
+func close_list() -> void:
+    if has_open_list(): _toggle_list()
 
 func _toggle_list() -> void:
     if not is_instance_valid(_list_panel):

@@ -30,23 +30,20 @@ func _run() -> void:
     fixture.build(fixture_lines,fixture_stops,local_project,light)
     var coverage := {}
     var saw_motion := false
-    var saw_hidden := false
     var same_lane := true
     var chains_ok := true
-    var phases_differ := false
     var maximum_speed := 0.0
     var stopped := {}
     var previous_rows := {}
     for frame in 250:
         var rows := fixture.map_snapshot()
         var near := fixture.sample_near(Vector3(0,-6,600),1000)
-        var by_direction := {}
         for row in rows:
             var direction: int = row.direction
             coverage[direction] = true
             maximum_speed = maxf(maximum_speed,row.speed)
-            by_direction[direction] = row.position
-            same_lane = same_lane and absf(row.position.x + direction*1.905) < .01
+            if not row.get("turnaround",false):
+                same_lane = same_lane and absf(row.position.x + direction*1.905) < .01
             chains_ok = chains_ok and row.car_samples.size()==4 and row.basis.z.dot(row.forward) < -.999
             if row.dwell:
                 stopped[row.station_id] = true
@@ -55,9 +52,6 @@ func _run() -> void:
                 var before: Vector3 = previous_rows[row.id]
                 saw_motion = saw_motion or before.distance_to(row.position) > .03
             previous_rows[row.id] = row.position
-        if by_direction.size() == 2:
-            phases_differ = phases_differ or absf(by_direction[1].z+by_direction[-1].z-1200) > 4
-        if rows.size()<2: saw_hidden = true
         if near.size() > 0:
             chains_ok = chains_ok and near[0].position.distance_to(Vector3(0,-6,600)) <= 1000
             var cars: Array = near[0].car_samples
@@ -69,7 +63,7 @@ func _run() -> void:
     _assert(chains_ok,"four wheel-level cars with matching pitch and stop velocity zero")
     _assert(saw_motion and maximum_speed > 5.0 and maximum_speed < 24.0,"bounded running speed and forward movement")
     _assert(stopped.has("A") and stopped.has("B") and stopped.has("C"),"all fixture stations serve actual dwell")
-    _assert(phases_differ and saw_hidden,"staggered directions and offstage cycling")
+    _turnbacks(fixture_lines,local_project,light)
     _assert(fixture.sample_near(Vector3(5000,-6,600),100).is_empty(),"far trains stay out of 3D sample")
     var with_guard := SERVICE.new()
     with_guard.build(fixture_lines,fixture_stops,local_project,light,Callable(),Callable(),Callable(),
@@ -88,25 +82,103 @@ func _run() -> void:
     service.build(network.lines,network.stations,project,light)
     var service_coverage := {}
     var station_coverage := {}
+    var turnback_coverage := {}
     var maximum_trains := 0
     var previous: Dictionary = {}
     var valid := true
-    for minute in 75:
+    for tick in 900:
         var current: Dictionary = {}
-        var rows := service.map_snapshot()
+        var rows := service.map_snapshot(false)
         maximum_trains = maxi(maximum_trains,rows.size())
         for row in rows:
             service_coverage["%s:%d" % [row.route,row.direction]] = true
             if row.dwell: station_coverage[row.station_id] = true
+            if row.turnaround: turnback_coverage["%s:%s" % [row.route,row.station_id]] = true
             valid = valid and row.position.is_finite() and row.lat>40.69 and row.lat<40.91 and row.lon< -73.89 and row.lon> -74.03
-            valid = valid and not current.has(row.id) and row.car_samples.size()==4
+            valid = valid and not current.has(row.id) and row.cars==4
             current[row.id] = true
         previous = current
-        service.advance(60.0)
+        service.advance(5.0)
     _assert(service_coverage.size()==50,"all 25 service IDs run both directions")
-    _assert(station_coverage.size()>=145,"most Manhattan stops observed dwelling across sampled hour")
+    _assert(station_coverage.size()==153,"all Manhattan stops observe dwell across the sampled 75 minutes")
+    var terminal_pairs := ["1:142","3:301","6:640","6X:640","7:726","7X:726","A:A02","C:A09",
+        "E:E01","GS:901","GS:902","J:M23","Z:M23","L:L01","Q:Q05","W:R27"]
+    var turns_correct := turnback_coverage.size()==terminal_pairs.size()
+    for key: String in terminal_pairs:
+        turns_correct = turns_correct and turnback_coverage.has(key)
+    _assert(turns_correct,"all known service terminals turn back, without visible turnbacks at Manhattan clipping boundaries")
     _assert(valid and not previous.is_empty(),"finite geographic positions, stable unique IDs and render payload")
     _assert(maximum_trains<300,"bounded borough train budget")
-    print("Network service: %d signed services, %d station dwells observed, %d peak active; %d checks, %d failures." %
-        [service_coverage.size(),station_coverage.size(),maximum_trains,checked,failed])
+    print("Network service: %d signed services, %d station dwells, %d terminal pairs, %d peak active; %d checks, %d failures." %
+        [service_coverage.size(),station_coverage.size(),turnback_coverage.size(),maximum_trains,checked,failed])
     quit(1 if failed else 0)
+
+
+func _turnbacks(lines: Array, project: Callable, elevation: Callable) -> void:
+    var terminals := [
+        {"id":"A","lat":78.0,"lon":0.0,"complex":"a","routes":["1"]},
+        {"id":"B","lat":1122.0,"lon":0.0,"complex":"b","routes":["1"]},
+    ]
+    var terminal_lines: Array = lines.duplicate(true)
+    terminal_lines[0]["turnback_stops"] = ["A","B"]
+    var closed := SERVICE.new()
+    closed.build(terminal_lines,terminals,project,elevation)
+    var ids := {}
+    var reversed_at := {}
+    var saw_modeled_turn := false
+    var smooth := true
+    var hid_unsupported_crossing := true
+    var previous := {}
+    var stable_steps := true
+    var waited: Dictionary = {}
+    for tick in 2300:
+        var rows := closed.map_snapshot()
+        var current := {}
+        for row in rows:
+            var id: String = row.id
+            ids[id] = true
+            current[id] = true
+            var center: Vector3 = row.get("consist_center",row.position)
+            if row.dwell:
+                waited[id] = row.station_id
+            if row.get("turnaround",false):
+                saw_modeled_turn = true
+                hid_unsupported_crossing = hid_unsupported_crossing and row.speed==0.0
+                if absf(float(row.track_side)) < .9:
+                    var nearby := closed.sample_near(center,22.0)
+                    for drawn in nearby:
+                        if drawn.id==id: hid_unsupported_crossing = false
+            if previous.has(id):
+                var old: Dictionary = previous[id]
+                var old_center: Vector3 = old.get("consist_center",old.position)
+                smooth = smooth and center.distance_to(old_center) <= 7.0
+                if old.direction != row.direction:
+                    var label := "A" if center.z < 200.0 else "B" if center.z > 1000.0 else "mid"
+                    if waited.get(id,"") != label: label = "mid"
+                    reversed_at[label] = true
+            previous[id] = row
+        stable_steps = stable_steps and rows.size()==1 and current.size()==1
+        closed.advance(.4)
+    _assert(stable_steps and ids.size()==1,"the same single consist remains on the closed route")
+    _assert(reversed_at.has("A") and reversed_at.has("B") and not reversed_at.has("mid"),
+        "same identity reverses at both boundaries after a station dwell")
+    _assert(smooth,"consist centre never jumps when opposite cab becomes lead")
+    _assert(saw_modeled_turn and hid_unsupported_crossing,"logical lane switch is timed and not drawn across absent rails")
+    var opened := SERVICE.new()
+    opened.build(lines,[],project,elevation)
+    var hidden := false
+    var reentered := false
+    var old: Dictionary = {}
+    for tick in 920:
+        var rows := opened.map_snapshot()
+        if rows.is_empty():
+            hidden = hidden or not old.is_empty()
+        else:
+            var row: Dictionary = rows[0]
+            if hidden and not old.is_empty() and old.id == row.id and old.direction != row.direction:
+                var before: Vector3 = old.get("consist_center",old.position)
+                var after: Vector3 = row.get("consist_center",row.position)
+                reentered = reentered or before.distance_to(after) < 8.0
+            old = row
+        opened.advance(.5)
+    _assert(hidden and reentered,"a clipped route can lay over out of view and re-enter the same boundary")

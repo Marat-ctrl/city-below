@@ -3,16 +3,23 @@ extends Node3D
 ## not a survey of rail centerlines, levels or yard connections.
 signal route_ready
 const BoroughMap := preload("res://scripts/manhattan/borough_map.gd")
+const MapServiceFeed := preload("res://scripts/manhattan/map_service_feed.gd")
 const RouteSelector := preload("res://scripts/line_1/full_route_selector.gd")
 const Track := preload("res://scripts/line_1/full_route_track.gd")
 const Underground := preload("res://scripts/line_1/full_route_underground.gd")
 const Surface := preload("res://scripts/line_1/full_route_surface.gd")
+const CityTerrain := preload("res://scripts/manhattan/manhattan_terrain.gd")
+const StreetSurface := preload("res://scripts/manhattan/street_surface.gd")
 const ROUTE := "res://data/line1_route_full.json"
 const PROFILES := "res://data/line1_station_profiles.json"
 const STEP := 3.0
 const SPREAD := 1.905
 const RECT_NORTH := 80.486
 const STATION_FILL_COUNT := 10
+const RECTOR_ANCHOR := Vector2(40.707513, -74.013783)
+const TERRAIN_ANCHOR := Vector2(40.70078, -74.01419)
+const NORTH_M := 111047.0
+const LONGITUDE_M := 111320.0
 
 var stops: Array = []
 var points := PackedVector3Array()
@@ -28,6 +35,16 @@ var _station_fills: Array[OmniLight3D] = []
 var _station_spot := SpotLight3D.new()
 var _light_station := -1
 var _last_light_focus := Vector2(INF, INF)
+
+var _flight_terrain: Node3D
+var _flight_streets: Node3D
+var _flight_hidden: Dictionary[Node3D, bool] = {}
+var _is_city_flight := false
+var _preview_map_data: Dictionary = {}
+var _map_fleet: RefCounted
+var _map_outer_fleet: RefCounted
+var _map_refresh_left := 0.0
+var _map_entrances: Dictionary[String, Dictionary] = {}
 
 @onready var observer: CharacterBody3D = $"../Observer"
 @onready var rector: Node3D = $"../RectorSt"
@@ -69,12 +86,18 @@ func _build() -> void:
     add_child(selection)
     selection.setup(stops, go_to, 0)
     var manhattan := _json("res://data/manhattan_network.json")
+    manhattan["lines"] = MapServiceFeed.geometry_lines(manhattan.get("lines",[]))
+    _preview_map_data = manhattan
     add_child(borough_map)
     borough_map.setup(manhattan.get("lines",[]),manhattan.get("stations",[]),position_on_map,true)
     if borough_map.has_method("set_evidence"):
         var evidence := preload("res://scripts/manhattan/evidence.gd").new()
         evidence.load_all()
         borough_map.set_evidence(evidence.entries,evidence.profiles)
+        for entry: Dictionary in evidence.entries:
+            _map_entrances[String(entry["id"])] = entry
+    borough_map.set_entrance_travel(_map_entrance_travel)
+    borough_map.map_open_changed.connect(_close_route_picker)
     _station_lights()
     built = true
     route_ready.emit()
@@ -89,9 +112,103 @@ func _json(path: String) -> Dictionary:
 func position_on_map() -> Vector2:
     var eye := get_viewport().get_camera_3d()
     var offset := (eye.global_position if eye != null else observer.global_position)-rector.global_position
-    const LAT := 40.707513
-    const LON := -74.013783
-    return Vector2(LAT-offset.z/111047.0,LON+offset.x/(111320.0*cos(deg_to_rad(LAT))))
+    return Vector2(RECTOR_ANCHOR.x - offset.z / NORTH_M,
+        RECTOR_ANCHOR.y + offset.x / (LONGITUDE_M * cos(deg_to_rad(RECTOR_ANCHOR.x))))
+
+func _map_entrance_travel(entry: Dictionary) -> bool:
+    var id := String(entry.get("id", ""))
+    if not _map_entrances.has(id):
+        return false
+    var canonical: Dictionary = _map_entrances[id]
+    for key in ["lat","lon","complex"]:
+        if entry.get(key) != canonical.get(key): return false
+    get_tree().set_meta("city_below_jump",canonical.duplicate(true))
+    get_tree().call_deferred("change_scene_to_file", "res://scenes/manhattan_preview.tscn")
+    return true
+
+func _close_route_picker(opened: bool) -> void:
+    selection.map_open = opened
+    if opened and selection.has_open_list():
+        var previous: int = selection.saved_mouse_mode()
+        selection.close_list()
+        borough_map.remember_mouse_mode(previous)
+        Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func begin_city_flight(at: Vector3) -> Vector3:
+    if not built:
+        return Vector3.INF
+    if _flight_terrain == null:
+        _flight_terrain = CityTerrain.new()
+        _flight_terrain.name = "FlightTerrain"
+        add_child(_flight_terrain)
+        _flight_streets = StreetSurface.new()
+        _flight_streets.name = "StreetCenterlines"
+        _flight_terrain.add_child(_flight_streets)
+        _flight_streets.setup(_terrain_project, _flight_terrain.ground_at)
+    if not _flight_terrain.show_overview():
+        return Vector3.INF
+    var x_scale := cos(deg_to_rad(RECTOR_ANCHOR.x)) / cos(deg_to_rad(TERRAIN_ANCHOR.x))
+    _flight_terrain.scale = Vector3(x_scale, 1, 1)
+    var source_rector := _terrain_project(RECTOR_ANCHOR.x, RECTOR_ANCHOR.y)
+    _flight_terrain.global_position = rector.global_position - Vector3(source_rector.x * x_scale, 0, source_rector.z)
+    var anchor := _flight_land_near(_flight_terrain.to_local(at))
+    if not anchor.is_finite():
+        _flight_terrain.clear_surface()
+        return Vector3.INF
+    _flight_terrain.global_position.y = _station_surface_height(at) - anchor.y
+    _flight_streets.build_near(anchor, 4)
+    _flight_hidden.clear()
+    _hide_flight_slab($"../Ground/Surface")
+    for station in [$"../SouthFerry", rector]:
+        for plaza: MeshInstance3D in station.get_node("Model").find_children("GEO-Plaza*", "MeshInstance3D", true, false):
+            _hide_flight_slab(plaza)
+    _is_city_flight = true
+    return _flight_terrain.to_global(anchor) + Vector3.UP * 47.0
+
+func end_city_flight() -> void:
+    if not _is_city_flight:
+        return
+    _is_city_flight = false
+    _flight_terrain.clear_surface()
+    for slab: Node3D in _flight_hidden:
+        if is_instance_valid(slab):
+            slab.visible = _flight_hidden[slab]
+    _flight_hidden.clear()
+
+func city_flight_ground(at: Vector3) -> float:
+    var local := _flight_terrain.to_local(at)
+    var grade: float = _flight_terrain.ground_at(local.x, local.z)
+    return _flight_terrain.global_position.y + (grade if is_finite(grade) else 0.0)
+
+func _terrain_project(lat: float, lon: float) -> Vector3:
+    return Vector3((lon - TERRAIN_ANCHOR.y) * LONGITUDE_M * cos(deg_to_rad(TERRAIN_ANCHOR.x)),
+        0.0, -(lat - TERRAIN_ANCHOR.x) * NORTH_M)
+
+func _flight_land_near(at: Vector3) -> Vector3:
+    var y: float = _flight_terrain.ground_at(at.x, at.z)
+    if is_finite(y):
+        return Vector3(at.x, y, at.z)
+    for radius in [8.0, 20.0, 36.0]:
+        for ray in range(8):
+            var angle := TAU * ray / 8.0
+            var point := Vector2(at.x, at.z) + Vector2(cos(angle), sin(angle)) * float(radius)
+            y = _flight_terrain.ground_at(point.x, point.y)
+            if is_finite(y):
+                return Vector3(point.x, y, point.y)
+    return Vector3.INF
+
+func _station_surface_height(at: Vector3) -> float:
+    if _light_station < 2:
+        return lerpf(14.55, 8.44, smoothstep(163.0, 465.0, -at.z))
+    var ground_y := frames[_light_station].global_position.y
+    var setting := environment_at(stops[_light_station]["sample"])
+    if setting == "elevated":
+        return ground_y - 6.0
+    return ground_y - 1.0 if setting == "open" else ground_y + 7.0
+
+func _hide_flight_slab(slab: Node3D) -> void:
+    _flight_hidden[slab] = slab.visible
+    slab.hide()
 
 func is_map_open() -> bool:
     return borough_map.opened
@@ -223,12 +340,40 @@ func _station_lights() -> void:
     _station_spot.visible = false
     add_child(_station_spot)
 
-func _process(_delta: float) -> void:
-    if _light_station < 2:
+func _process(delta: float) -> void:
+    _update_fleet_map(delta)
+    if _is_city_flight or _light_station < 2:
         return
     var camera := get_viewport().get_camera_3d()
     if camera:
         _move_station_lights(camera.global_position)
+
+func _update_fleet_map(delta: float) -> void:
+    if not built: return
+    if borough_map.opened and _map_fleet == null:
+        _map_fleet = MapServiceFeed.make_service(_preview_map_data)
+        _map_outer_fleet = MapServiceFeed.make_service(MapServiceFeed.read_city())
+    if _map_fleet != null:
+        _map_fleet.advance(delta)
+        _map_outer_fleet.advance(delta)
+    _map_refresh_left -= delta
+    if _map_refresh_left > 0.0: return
+    _map_refresh_left = .19
+    var rows: Array = []
+    if borough_map.opened and _map_fleet != null:
+        for record: Dictionary in _map_fleet.map_snapshot(false):
+            if record["route"] != "1":
+                rows.append(record)
+        if borough_map.outer_services_visible:
+            rows.append_array(MapServiceFeed.outer_markers(_map_outer_fleet))
+    var cars: Array = observer.ride.cars
+    if not cars.is_empty():
+        var lead := cars[observer.ride.lead_index()] as Node3D
+        var offset := lead.global_position - rector.global_position
+        var lat := RECTOR_ANCHOR.x-offset.z/NORTH_M
+        var lon := RECTOR_ANCHOR.y+offset.x/(LONGITUDE_M*cos(deg_to_rad(RECTOR_ANCHOR.x)))
+        rows.append({"id":"line-one-demonstration","route":"1","color":"#D82233","lat":lat,"lon":lon})
+    borough_map.set_train_positions(rows)
 
 func _move_station_lights(eye: Vector3) -> void:
     var station := frames[_light_station]
@@ -263,6 +408,8 @@ func _move_station_lights(eye: Vector3) -> void:
         _station_spot.light_color = tint
 
 func station_daylight_at(eye: Vector3) -> float:
+    if _is_city_flight:
+        return 1.0
     if _light_station < 2:
         return -1.0
     var local := frames[_light_station].to_local(eye)

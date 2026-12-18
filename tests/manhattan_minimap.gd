@@ -54,7 +54,9 @@ func run() -> void:
     await process_frame
     var mini: Control = map.get_node("Minimap")
     check(not map.opened and mini.visible, "minimap is visible during gameplay")
-    check(mini.position == Vector2(18, 18), "minimap occupies upper left")
+    check(is_equal_approx(mini.position.x,18.0) and absf(root.get_visible_rect().size.y-mini.position.y-mini.size.y-70.0)<1.0, "minimap uses a safe lower-left margin")
+    check(mini.size.x>=290 and mini.size.y>=210, "minimap is comfortably enlarged")
+    check(float(mini.chart.ink.PIXELS_PER_KM)>250.0, "minimap is zoomed in more closely")
     check(mini.mouse_filter == Control.MOUSE_FILTER_IGNORE, "minimap does not intercept game input")
     var mini_center: Vector2 = mini.chart.size * 0.5
     check(mini.chart.project(mini.chart.map_center).distance_to(mini_center) < 0.01, "player marks the center of the minimap")
@@ -71,7 +73,7 @@ func run() -> void:
     if DisplayServer.get_name() != "headless":
         await RenderingServer.frame_post_draw
         var mini_frame := root.get_texture().get_image()
-        mini_frame.save_png("res://minimap.png")
+        if "--screens" in OS.get_cmdline_user_args(): mini_frame.save_png("res://minimap.png")
         var player_screen := Vector2i(mini.position + mini.chart.position + mini_center)
         var pixel := mini_frame.get_pixelv(player_screen)
         check(pixel.b > 0.9 and pixel.g > 0.9, "screenshot has bright centered player dot")
@@ -90,7 +92,7 @@ func run() -> void:
     check(map._surface.selected_index >= 0, "station click still works with train layer present")
     if DisplayServer.get_name() != "headless":
         await RenderingServer.frame_post_draw
-        root.get_texture().get_image().save_png("res://full_train_map.png")
+        if "--screens" in OS.get_cmdline_user_args(): root.get_texture().get_image().save_png("res://full_train_map.png")
     map.set_train_positions([])
     check(map._surface.train_markers.trains.is_empty() and mini.chart.trains.is_empty(), "empty snapshot clears both layers")
     press(map, KEY_ESCAPE)
