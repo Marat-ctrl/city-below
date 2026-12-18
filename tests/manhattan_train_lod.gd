@@ -16,19 +16,20 @@ func run() -> void:
     var routes := ["1", "A", "N", "L", "5", "J", "B", "F"]
     var rows: Array = []
     for i in routes.size():
-        rows.append({"id": "inbound%d" % i, "route": routes[i], "position": Vector3(0, 0, -(i * 71 + 9)), "basis": Basis.IDENTITY, "cars": 2})
+        rows.append({"id": "inbound%d" % i, "route": routes[i], "position": Vector3(0, 0, -(i * 71 + 9)), "basis": Basis.IDENTITY, "cars": 4})
     painter.update_trains(rows, Vector3.ZERO)
     expect(painter.get_meta("visible_trains") == 6, "six closest consists")
-    expect(painter.get_meta("visible_cars") == 12, "both cars per displayed consist")
+    expect(painter.get_meta("visible_cars") == 24, "four cars per displayed consist")
     var meshes := painter.find_children("*", "MultiMeshInstance3D", true, false)
-    expect(meshes.size() == 3, "one batch per detail tier")
+    expect(meshes.size() == 6, "one batch per detail tier and wagon form")
     var triangles: Array[int] = []
     var route_slots := {}
+    var tier_uses := PackedInt32Array([0,0,0])
     var native := DisplayServer.get_name() != "headless"
     for node: MultiMeshInstance3D in meshes:
         expect(node.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "no NPC shadow map " + String(node.name))
         var batch := node.multimesh
-        expect(batch.visible_instance_count > 0, "the tier is exercised: " + String(node.name))
+        tier_uses[triangles.size()%3] += batch.visible_instance_count
         var triangle_count := 0
         for surface in batch.mesh.get_surface_count():
             triangle_count += batch.mesh.surface_get_arrays(surface)[Mesh.ARRAY_INDEX].size()/3
@@ -36,7 +37,11 @@ func run() -> void:
         if native:
             for i in batch.visible_instance_count:
                 route_slots[roundi(batch.get_instance_custom_data(i).r)] = true
-    expect(triangles[0] > triangles[1] * 2 and triangles[1] > triangles[2] * 2 and triangles[2] < 2600, "genuinely smaller near/mid/far meshes %s" % str(triangles))
+    for tier in tier_uses.size():
+        expect(tier_uses[tier] > 0,"proxy tier %d is used in the camera sweep" % tier)
+    for index in [0,3]:
+        expect(triangles[index] > triangles[index+1]*2 and triangles[index+1] > triangles[index+2]*2
+            and triangles[index+2] < 2600,"genuine near/mid/far reductions for both wagon forms %s" % str(triangles))
     if native:
         for state: Dictionary in painter._detailed.values():
             var car = state.node

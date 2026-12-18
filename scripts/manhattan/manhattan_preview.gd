@@ -9,6 +9,7 @@ const PENDING_ENTRY := "city_below_jump"
 const MapSelector := preload("res://scripts/manhattan/network_selector.gd")
 const TrackBuilder := preload("res://scripts/manhattan/network_tracks.gd")
 const StationKit := preload("res://scripts/manhattan/station_kit.gd")
+const AuthoredLink := preload("res://scripts/manhattan/authored_line_one_link.gd")
 const AuthoredLineOne := preload("res://scripts/manhattan/authored_line_one.gd")
 const AuthoredStreetLink := preload("res://scripts/manhattan/authored_street_link.gd")
 const PublicExit := preload("res://scripts/manhattan/public_exit.gd")
@@ -32,6 +33,9 @@ const SharedRail := preload("res://scripts/manhattan/shared_platform_rails.gd")
 const CAPE := Vector2(40.70078,-74.01419)
 const PLATFORM_Y := 1.09
 const EYE := 1.64
+const FLIGHT_COLLISION := 2
+const FLIGHT_STATION_CAP := 3
+const FLIGHT_STATION_RANGE := 230.0
 const DEMO := "res://scenes/line_1_stations.tscn"
 const FAMILIES := {
     "1":0.0, "2":0.0, "3":0.0, "4":-6.0, "5":-6.0, "6":-6.0, "6X":-6.0,
@@ -86,6 +90,13 @@ var transfer_layouts: Dictionary = {}
 var body := CharacterBody3D.new()
 var camera := Camera3D.new()
 var fly_camera := Camera3D.new()
+var _fly_stations := Node3D.new()
+var _fly_fill := OmniLight3D.new()
+var _fly_models: Dictionary[int,Node3D] = {}
+var _fly_refresh := 0.0
+var _fly_land_requested := false
+var _fly_notice_until := 0
+var _walker_shape: CapsuleShape3D
 var _city_sound: Node
 var world_environment: Environment
 var daylight: DirectionalLight3D
@@ -113,6 +124,7 @@ var street_entrance: Node3D
 var street_entrance_index := -1
 var _street_links: Dictionary[int,Node3D] = {}
 var _authored_entries: Dictionary[String,Dictionary] = {}
+var _authored_link: AuthoredLink
 var _inside_street_entrance := false
 var exit_menu := PopupMenu.new()
 var exit_options: Array[Dictionary] = []
@@ -131,6 +143,8 @@ func _ready() -> void:
     var fleet_root := get_node_or_null("Fleet")
     members.name = "WalkableComplex"
     (transit_root if transit_root != null else self).add_child(members)
+    _fly_stations.name = "FlightStations"
+    (transit_root if transit_root != null else self).add_child(_fly_stations)
     track_mesh.name = "RailStreaming" if citywide_mode else "ManhattanTracks"
     (transit_root if transit_root != null else self).add_child(track_mesh)
     track_mesh.hide()
@@ -266,11 +280,18 @@ func _load_network() -> void:
                 if entry.id == AuthoredLineOne.STAIR_PINS[id] and PublicExit.can_model_street_walk(entry):
                     _authored_entries[id] = entry
     _locate_stations()
+    if citywide_mode and _authored_entries.has("142") and _authored_entries.has("139"):
+        _authored_link = AuthoredLink.new()
+        _authored_link.name = "AuthoredLineOneLink"
+        add_child(_authored_link)
+        _authored_link.configure(placements[by_id["142"]],placements[by_id["139"]])
     if citywide_mode:
+        for i in placements.size():
+            stops[i]["service_platform_center"] = placements[i].origin
         shared_rail.configure(stops,placements,project,route_level,track_mesh._family)
     _put_widenings_in_cells()
     _index_transfers()
-    traffic.build(lines if citywide_mode else MapServiceFeed.game_lines(lines),stops,project,_rail_level,_platform_axis,_local_spacing,_platform_lead,_allows_track_span)
+    traffic.build(lines if citywide_mode else MapServiceFeed.game_lines(lines),stops,project,_rail_level,_platform_axis,_local_spacing,_platform_lead,_allows_track_span,_line_one_path,_line_one_right)
     if citywide_mode:
         traffic.enable_spacing()
         borough_map.set_outer_services([],[])
@@ -283,7 +304,8 @@ func _load_network() -> void:
     add_child(borough_map)
     if citywide_mode: borough_map.set_wayfinding_only(true)
     borough_map.setup(lines,stops,position_on_map)
-    borough_map.set_player_heading(func() -> float: return body.global_rotation.y)
+    borough_map.set_player_heading(func() -> float:
+        return fly_camera.global_rotation.y if fly_camera.current else body.global_rotation.y)
     borough_map.set_evidence(evidence.entries,evidence.profiles)
     if not citywide_mode: borough_map.set_entrance_travel(teleport_to_entrance)
     borough_map.map_open_changed.connect(_map_open_changed)
@@ -307,13 +329,16 @@ func _load_network() -> void:
 func _process(delta: float) -> void:
     if not network_built: return
     traffic.advance(delta)
-    if passenger.is_aboard(): _follow_passenger()
+    if passenger.is_aboard() and not fly_camera.current: _follow_passenger()
     if outer_traffic != null: outer_traffic.advance(delta)
     _update_train_wait_button()
     map_train_timer += delta
     if map_train_timer >= .17:
         map_train_timer = fmod(map_train_timer,.17)
         _refresh_train_maps()
+    if fly_camera.current:
+        _update_flight_view(delta)
+        return
     var track_view := current_index >= 0 and not borough_map.opened and not fullscreen_passage() and not street_active
     if not track_view:
         if last_fleet_view: train_draw.clear()
@@ -330,6 +355,7 @@ func _render_station_trains(delta: float) -> void:
     var radius := 2600.0 if citywide_mode else WALK_VIEW
     var view := fly_camera if fly_camera.current else camera
     if citywide_mode: track_mesh.stream_view(view.global_position,3)
+    if is_instance_valid(_authored_link): _authored_link.update_observer(view.global_position)
     var candidates: Array = traffic.sample_near(body.global_position,radius,4.8,routes,train_draw.visible_consist_ids())
     var visible_trains: Array[Dictionary] = []
     var deck_y := placements[current_index].origin.y
@@ -545,6 +571,7 @@ func position_on_map() -> Vector2:
         var saved: Variant = get_tree().get_meta("manhattan_origin",Vector2(NAN,NAN))
         return saved if saved is Vector2 else Vector2(NAN,NAN)
     var at := body.global_position if citywide_mode else body.global_position-transfer_offset
+    if fly_camera.current: at = fly_camera.global_position
     if not citywide_mode and is_instance_valid(exit_preview):
         var marker: Vector3 = exit_preview.physical_street_position()
         at = exit_preview.source_street_position() if body.global_position.distance_to(marker) < 4.0 else placements[current_index].origin
@@ -763,7 +790,19 @@ func _nearest_rule(point: Vector3, family: String, across: float, along: float, 
         result = [transform,local,rule[2],rule[3],baseline,rule[5]]
     return result
 
+func _line_one_path(route: String, points: PackedVector3Array) -> PackedVector3Array:
+    return _authored_link.splice(route,points) if is_instance_valid(_authored_link) else points
+
+
+func _line_one_right(route: String, point: Vector3, fallback: Vector3) -> Vector3:
+    if route!="1" or not is_instance_valid(_authored_link): return fallback
+    return _authored_link.right_at(point,fallback)
+
+
 func _local_spacing(point: Vector3, family: String) -> float:
+    if is_instance_valid(_authored_link):
+        var old_spacing: float = _authored_link.spacing(point,family)
+        if is_finite(old_spacing): return old_spacing
     var rule := _nearest_rule(point,family,5.2,170.0,true)
     if rule.is_empty() or not rule[2]: return 1.905
     var local: Vector3 = rule[1]
@@ -812,6 +851,7 @@ func _allows_track_span(a: Vector3, b: Vector3, family: String) -> bool:
 
 func _replaced_rail_visual(a: Vector3,b: Vector3,family: String) -> bool:
     if not citywide_mode or family != "Broadway–7 Av": return false
+    if is_instance_valid(_authored_link) and _authored_link.replaces(a,b,family): return true
     var midpoint := a.lerp(b,.5)
     for id in ["139","142"]:
         if not by_id.has(id): continue
@@ -875,6 +915,7 @@ func _make_observer() -> void:
     var shape := CapsuleShape3D.new()
     shape.height = 1.77
     shape.radius = .26
+    _walker_shape = shape
     var collider := CollisionShape3D.new()
     collider.shape = shape
     collider.position.y = .885
@@ -890,17 +931,195 @@ func _make_observer() -> void:
     fly_camera.far = camera.far
     fly_camera.fov = camera.fov
     add_child(fly_camera)
+    _fly_fill.light_color = Color("#e2ebf2")
+    _fly_fill.light_energy = 0.0
+    _fly_fill.omni_range = 33.0
+    _fly_fill.shadow_enabled = false
+    _fly_fill.hide()
+    fly_camera.add_child(_fly_fill)
 
 func toggle_free_camera() -> void:
     if not citywide_mode or not network_built or controls_blocked() or passenger.transitioning():
         return
     if fly_camera.current:
-        camera.make_current()
-    else:
-        fly_camera.global_transform = camera.global_transform
-        fly_camera.make_current()
+        _fly_land_requested = true
+        return
+    fly_camera.global_transform = camera.global_transform
+    fly_camera.make_current()
+    _fly_notice_until = 0
+    _fly_refresh = 0.0
+    members.show()
+    track_mesh.show()
+    _prepare_street_paving()
+    if not terrain.show_walkable(body.global_position):
+        terrain.show_overview()
+    _publish_street_entrances()
+    street_paving.show()
+    track_mesh.stream_view(fly_camera.global_position,3)
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     _update_transfer_hint()
+
+
+func _update_flight_view(delta: float) -> void:
+    var eye := fly_camera.global_position
+    _fly_refresh -= delta
+    if _fly_refresh <= 0.0:
+        _stream_flight_stations(eye,1)
+        _fly_refresh = .18
+    track_mesh.stream_view(eye,3)
+    if is_instance_valid(_authored_link): _authored_link.update_observer(eye)
+    var grade: float = terrain.ground_at(eye.x,eye.z)
+    if is_finite(grade) and not terrain.get("_walking"):
+        terrain.show_walkable(eye)
+        _publish_street_entrances()
+    var above := smoothstep(-1.8,1.8,eye.y-grade) if is_finite(grade) else 1.0
+    daylight.visible = above > .01
+    daylight.light_energy = .66*above
+    world_environment.background_color = Color("#141c22").lerp(Color("#67828e"),above)
+    world_environment.ambient_light_energy = lerpf(.31,.66,above)
+    world_environment.ambient_light_color = Color("#e0e0d2").lerp(Color("#dce8f1"),above)
+    passage_fill.hide()
+    _fly_fill.visible = above < .99
+    _fly_fill.light_energy = .72*(1.0-above)
+    if not borough_map.opened:
+        var trains := traffic.sample_near(eye,920.0,95.0,[],train_draw.visible_consist_ids())
+        train_draw.update_trains(trains,eye,traffic.pose_at)
+        last_fleet_view = true
+    _update_transfer_hint()
+
+
+func _stream_flight_stations(at: Vector3, budget: int) -> void:
+    var nearest: Array[Vector2] = []
+    for i in placements.size():
+        if i == current_index and station_nodes.has(i): continue
+        var frame: Transform3D = placements[i]
+        var offset := frame.affine_inverse()*at
+        var half := .5*float(stops[i].get("platform_m",170.0))
+        var distance := Vector2(offset.x,maxf(0.0,absf(offset.z)-half)).length()
+        if distance < FLIGHT_STATION_RANGE:
+            nearest.append(Vector2(i,distance+.18*absf(offset.y)))
+    nearest.sort_custom(func(a: Vector2,b: Vector2) -> bool: return a.y < b.y)
+    nearest.resize(mini(nearest.size(),FLIGHT_STATION_CAP))
+    var wanted := {}
+    for entry in nearest: wanted[int(entry.x)] = true
+    for i: int in _fly_models.keys():
+        if i not in wanted:
+            var model: Node3D = _fly_models[i]
+            _fly_stations.remove_child(model)
+            model.queue_free()
+            _fly_models.erase(i)
+    for entry in nearest:
+        var i := int(entry.x)
+        if _fly_models.has(i): continue
+        if budget <= 0: break
+        var model := _build_station_model(i,_fly_stations)
+        for collider: CollisionObject3D in model.find_children("*","CollisionObject3D",true,false):
+            collider.collision_layer = FLIGHT_COLLISION
+            collider.collision_mask = 0
+        _fly_models[i] = model
+        budget -= 1
+
+
+func _flight_floor_owner(collider: Node) -> Dictionary:
+    if is_instance_valid(_authored_link) and _authored_link.is_ancestor_of(collider):
+        var south: int = by_id["142"]
+        var north: int = by_id["139"]
+        var at := fly_camera.global_position
+        var i := south if at.distance_squared_to(placements[south].origin) \
+            < at.distance_squared_to(placements[north].origin) else north
+        return {"index":i,"corridor":true}
+    for i: int in _street_links:
+        var entry: Node3D = _street_links[i]
+        if entry.is_ancestor_of(collider): return {"index":i,"entrance":true}
+    if is_instance_valid(active_passage) and active_passage.is_ancestor_of(collider):
+        return {"index":current_index,"passage":true}
+    var node := collider
+    while node != null and node != self:
+        if node.has_meta("flight_floor_station"):
+            return {"index":int(node.get_meta("flight_floor_station"))}
+        node = node.get_parent()
+    return {}
+
+
+func _flight_has_room(feet: Vector3) -> bool:
+    var probe := PhysicsShapeQueryParameters3D.new()
+    probe.shape = _walker_shape
+    probe.transform.origin = feet+Vector3.UP*.90
+    probe.collision_mask = 1 | FLIGHT_COLLISION
+    probe.exclude = [body.get_rid()]
+    return get_world_3d().direct_space_state.intersect_shape(probe,1).is_empty()
+
+
+func _flight_landing(eye: Vector3) -> Dictionary:
+    var grade: float = terrain.ground_at(eye.x,eye.z)
+    var ray := PhysicsRayQueryParameters3D.create(eye+Vector3.UP*.05,eye-Vector3.UP*5.0,
+        1 | FLIGHT_COLLISION,[body.get_rid()])
+    var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+    if not hit.is_empty() and (hit.normal as Vector3).y > .66:
+        var floor_at: Vector3 = hit.position
+        var owner := _flight_floor_owner(hit.collider)
+        if not owner.is_empty() and (not is_finite(grade) or eye.y < grade+.05 \
+                or floor_at.y >= grade-.055 or owner.get("entrance",false)):
+            var i: int = owner.index
+            var allow_floor := owner.has("entrance") or owner.has("passage") or owner.has("corridor")
+            if not allow_floor:
+                var local := placements[i].affine_inverse()*floor_at
+                allow_floor = local.y < 3.78
+                if AuthoredLineOne.supports(String(stops[i].id)):
+                    allow_floor = local.y < 3.78 or eye.y < grade
+            var feet := floor_at+Vector3.UP*.034
+            if allow_floor and _flight_has_room(feet):
+                owner["feet"] = feet
+                return owner
+    if not is_finite(grade) or eye.y < grade-.08: return {}
+    var feet := Vector3(eye.x,grade+.026,eye.z)
+    if terrain.street_open_at(feet) or not _flight_has_room(feet): return {}
+    return {"feet":feet,"street":true}
+
+
+func _land_free_camera() -> void:
+    _fly_land_requested = false
+    var landing := _flight_landing(fly_camera.global_position)
+    if landing.is_empty():
+        _fly_notice_until = Time.get_ticks_msec()+3600
+        _update_transfer_hint()
+        return
+    var yaw := fly_camera.global_rotation.y
+    var pitch := fly_camera.global_rotation.x
+    var feet: Vector3 = landing.feet
+    if passenger.is_aboard(): _end_passenger_ride()
+    train_draw.clear()
+    _close_flight_view()
+    camera.make_current()
+    if not landing.get("passage",false): _remove_passage()
+    if landing.get("street",false):
+        body.global_position = feet
+        _enable_city_street()
+    elif not landing.get("passage",false):
+        _leave_street()
+        _show_station(int(landing.index),false)
+        body.global_position = feet
+        if landing.get("entrance",false): _enter_city_entrance(int(landing.index))
+    else:
+        body.global_position = feet
+        _scene_lighting(false,true)
+        passage_fill.global_position = feet+Vector3.UP*2.35
+    body.rotation.y = yaw
+    camera.rotation.x = pitch
+    body.velocity = Vector3.ZERO
+    body.reset_physics_interpolation()
+    Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    _update_transfer_hint()
+
+
+func _close_flight_view() -> void:
+    _fly_land_requested = false
+    for model: Node3D in _fly_models.values():
+        _fly_stations.remove_child(model)
+        model.queue_free()
+    _fly_models.clear()
+    _fly_fill.hide()
+
 
 func fly_step(delta: float, wish: Vector3, fast: bool) -> void:
     var direction := fly_camera.global_basis * Vector3(wish.x,0.0,wish.z) + Vector3.UP*wish.y
@@ -939,6 +1158,7 @@ func _focus_city_station(index: int) -> void:
 
 func select_station(index: int) -> void:
     if index < 0 or index >= stops.size(): return
+    if fly_camera.current: _close_flight_view()
     if passenger.is_aboard(): _end_passenger_ride()
     passenger_notice_until = 0
     _wait_message_until = 0
@@ -957,7 +1177,8 @@ func _show_station(index: int, place_observer: bool) -> void:
     if not track_ready:
         track_mesh.configure_enclosures(terrain.navd88_at,_allow_tunnel_enclosure)
         track_mesh.replace_station_visuals(_replaced_rail_visual)
-        track_mesh.build(lines,project,_rail_level,_local_spacing,_platform_axis,_platform_lead,_allows_track_span,citywide_mode)
+        track_mesh.build(lines,project,_rail_level,_local_spacing,_platform_axis,_platform_lead,_allows_track_span,citywide_mode,_line_one_path)
+        if is_instance_valid(_authored_link): _authored_link.build_art()
         track_ready = true
     if loaded_complex != key:
         _make_complex(key)
@@ -1374,20 +1595,8 @@ func _make_complex(key: String) -> void:
         for other in available_transfers(i):
             if other not in roster: roster.append(other)
     for i in roster:
-        var station: Dictionary = stops[i]
-        var authored := citywide_mode and AuthoredLineOne.supports(String(station.id))
-        var model: Node3D = AuthoredLineOne.new() if authored else StationKit.new()
-        model.name = "Station_%s" % station["id"]
-        members.add_child(model)
-        model.transform = placements[i]
-        model.set_lighting_active(false)
-        var finish := _finish(station)
-        if citywide_mode:
-            finish["connector_open"] = _may_build_connector(String(station.id))
-        if authored:
-            finish["linked_street_art"] = _authored_entries.has(String(station.id))
-        model.build(station,finish)
-        _attach_station_evidence(model,station)
+        var model := _build_station_model(i,members)
+        _attach_station_evidence(model,stops[i])
         station_nodes[i] = model
     var accounted := {}
     for i in roster:
@@ -1399,6 +1608,23 @@ func _make_complex(key: String) -> void:
     if citywide_mode: _plan_world_transfers(roster)
     for i in roster:
         if not _walkable_transfer_targets(i).is_empty(): _make_transfer_portal(i)
+
+func _build_station_model(index: int, parent: Node3D) -> Node3D:
+    var station: Dictionary = stops[index]
+    var id := String(station.id)
+    var authored := citywide_mode and AuthoredLineOne.supports(id)
+    var model: Node3D = AuthoredLineOne.new() if authored else StationKit.new()
+    model.name = "Station_"+id
+    parent.add_child(model)
+    model.transform = placements[index]
+    model.set_lighting_active(false)
+    var finish := _finish(station)
+    if citywide_mode: finish["connector_open"] = _may_build_connector(id)
+    if authored: finish["linked_street_art"] = _authored_entries.has(id)
+    model.build(station,finish)
+    model.set_meta("flight_floor_station",index)
+    return model
+
 
 func _may_build_connector(station: String) -> bool:
     if station in ["139","R26"]: return true
@@ -1908,7 +2134,9 @@ func _return_to_station_mouth(index: int) -> void:
 
 func _update_transfer_hint() -> void:
     if fly_camera.current:
-        transfer_hud.text = "Свободная камера · Пробел / Q: выше / ниже · G: вернуться"
+        transfer_hud.text = "Нет места для посадки. Наведи камеру на улицу или платформу." \
+            if Time.get_ticks_msec() < _fly_notice_until \
+            else "Свободная камера · Пробел / Q: выше / ниже · G: встать здесь"
         return
     if passenger.is_aboard():
         _update_passenger_hint()
@@ -2022,6 +2250,9 @@ func _physics_process(delta: float) -> void:
         z = float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W))
     var sprinting := captured and Input.is_physical_key_pressed(KEY_SHIFT)
     if fly_camera.current:
+        if _fly_land_requested:
+            _land_free_camera()
+            return
         if captured:
             var lift := float(Input.is_physical_key_pressed(KEY_SPACE))-float(Input.is_physical_key_pressed(KEY_Q))
             fly_step(delta,Vector3(x,lift,z),sprinting)

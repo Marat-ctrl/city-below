@@ -100,6 +100,7 @@ var _allows_span: Callable
 var _ground_at: Callable
 var _clears_station: Callable
 var _skip_station_mesh: Callable
+var _correct_path: Callable
 
 
 func replace_station_visuals(replaced: Callable) -> void:
@@ -113,7 +114,8 @@ func configure_enclosures(ground_at: Callable, clear_at: Callable = Callable()) 
 
 func build(lines: Array, project: Callable, elevation: Callable = Callable(),
         spacing_at: Callable = Callable(), align_at: Callable = Callable(), lead_at: Callable = Callable(),
-        allows_span: Callable = Callable(), stream_chunks := false) -> void:
+        allows_span: Callable = Callable(), stream_chunks := false,
+        correct_path: Callable = Callable()) -> void:
     if is_instance_valid(_generated):
         remove_child(_generated)
         _generated.queue_free()
@@ -133,6 +135,7 @@ func build(lines: Array, project: Callable, elevation: Callable = Callable(),
     _align_at = align_at
     _lead_at = lead_at
     _allows_span = allows_span
+    _correct_path = correct_path
     if project.is_valid():
         for line: Dictionary in lines:
             var route_id := String(line.get("id",""))
@@ -229,6 +232,7 @@ func _add_path(path: Array, route_id: String, project: Callable, elevation: Call
         if corrected.is_empty() or corrected[-1].distance_squared_to(last) > .0025:
             corrected.append(last)
         vertices = corrected
+    if _correct_path.is_valid(): vertices = _correct_path.call(route_id,vertices)
     var has_link := PackedByteArray()
     has_link.resize(vertices.size()+1)
     for i in range(1,vertices.size()):

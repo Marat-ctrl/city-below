@@ -106,6 +106,13 @@ class RouteRibbon:
 	var color: Color
 	var points := PackedVector2Array()
 	var pixels := PackedVector2Array()
+	var map_anchors := PackedVector2Array()
+	var map_lanes := PackedVector2Array()
+
+class RouteSlice:
+	var ribbon: RouteRibbon
+	var indices := Vector2i.ZERO
+	var bounds := Rect2()
 
 class RibbonSegment:
 	var route: String
@@ -140,6 +147,7 @@ class MinimapInk extends Node2D:
 		var segment_cells: Dictionary[Vector2i, Array] = {}
 		for route in routes:
 			for path in route.paths:
+				if path.size() < 2: continue
 				var ribbon := RouteRibbon.new()
 				ribbon.route = route.id
 				ribbon.color = route.color
@@ -168,15 +176,20 @@ class MinimapInk extends Node2D:
 			for i in ribbon.points.size():
 				var point := ribbon.points[i]
 				var tangent := ribbon.points[mini(i + 1, ribbon.points.size() - 1)] - ribbon.points[maxi(i - 1, 0)]
-				shifted.append(_bundle_point(point, tangent.normalized(), ribbon.route, segment_cells))
+				var bundle := _bundle_point(point,tangent.normalized(),ribbon.route,segment_cells)
+				var axis := Vector2(bundle.x,bundle.y)
+				var lane := Vector2(bundle.z,bundle.w)
+				ribbon.map_anchors.append(axis)
+				ribbon.map_lanes.append(lane)
+				shifted.append(axis+lane*LANE_GAP)
 			ribbon.points = shifted
 			for point in shifted:
 				ribbon.pixels.append(point * PIXELS_PER_KM)
 			_index_keys(ribbon)
 
 	func _bundle_point(point: Vector2, tangent: Vector2, route: String,
-			segment_cells: Dictionary[Vector2i, Array]) -> Vector2:
-		if tangent.is_zero_approx(): return point
+			segment_cells: Dictionary[Vector2i, Array]) -> Vector4:
+		if tangent.is_zero_approx(): return Vector4(point.x,point.y,0.0,0.0)
 		if tangent.x - tangent.y < 0: tangent = -tangent
 		var normal := Vector2(-tangent.y, tangent.x)
 		var neighbors: Dictionary[String, Vector2] = {}
@@ -200,8 +213,10 @@ class MinimapInk extends Node2D:
 			var weight := 1.0 - smoothstep(BUNDLE_DISTANCE * .55, BUNDLE_DISTANCE, offset.x)
 			center_sum += offset.y * weight
 			center_weight += weight
-			displacement += weight * (LANE_GAP * .5 if neighbor < route else -LANE_GAP * .5)
-		return point + normal * (center_sum / center_weight + displacement)
+			displacement += weight * (.5 if neighbor < route else -.5)
+		var axis := point+normal*(center_sum/center_weight)
+		var lane := normal*displacement
+		return Vector4(axis.x,axis.y,lane.x,lane.y)
 
 	func _index_keys(ribbon: RouteRibbon) -> void:
 		var until_key := KEY_SPACING * .4
@@ -460,6 +475,23 @@ class PositionDot extends Control:
 		draw_circle(screen_position,6.0*ui_scale,ink,true,-1.0,true)
 		draw_circle(screen_position,2.5*ui_scale,Color.WHITE,true,-1.0,true)
 
+class OverviewRouteBadges extends Control:
+	var keys: Array[Dictionary] = []
+	var ui_scale := 1.0
+
+	func _draw() -> void:
+		var font := ThemeDB.get_fallback_font()
+		var font_size := MapText.pixels(12,ui_scale)
+		for key in keys:
+			var box: Rect2 = key.box
+			var color: Color = key.color
+			var baseline := box.position+Vector2((box.size.x-key.width)*.5,
+				(box.size.y-font.get_height(font_size))*.5+font.get_ascent(font_size))
+			var copy_color := Color("#121b23") if color.get_luminance() > .32 else Color.WHITE
+			draw_rect(box.grow(ui_scale),Color("#142029"))
+			draw_rect(box,color)
+			draw_string(font,baseline,key.label,HORIZONTAL_ALIGNMENT_LEFT,-1.0,font_size,copy_color)
+
 class MapSurface extends Control:
 	signal station_info(text: String)
 	signal entrance_info(text: String)
@@ -476,9 +508,16 @@ class MapSurface extends Control:
 	const STREET_CELL_KM := 0.6
 	const STREET_COLOR := Color("#456064")
 	const PATH_COLOR := Color("#617369")
+	const ROUTE_SLICE_POINTS := 42
+	const ROUTE_PITCH_PX := 4.65
+	const ROUTE_THICKNESS_PX := 2.60
+	const ROUTE_INK := Color("#142029")
 
 	var position_dot := PositionDot.new()
 	var train_markers := TrainMarkers.new()
+	var route_badges := OverviewRouteBadges.new()
+	var _route_slices: Array[RouteSlice] = []
+	var _outer_slices: Array[RouteSlice] = []
 	var route_colors: Dictionary[String, Color] = {}
 	var routes: Array[RouteInk] = []
 	var stations: Array[StopDot] = []
@@ -519,6 +558,9 @@ class MapSurface extends Control:
 		train_markers.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		train_markers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		train_markers.project_point = project
+		add_child(route_badges)
+		route_badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		route_badges.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(position_dot)
 		position_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		position_dot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -527,12 +569,14 @@ class MapSurface extends Control:
 	func set_ui_scale(factor: float) -> void:
 		ui_scale = factor
 		train_markers.ui_scale = factor
+		route_badges.ui_scale = factor
 		position_dot.ui_scale = factor
 		_redraw()
 
 	func load_network(line_data: Array, stop_data: Array) -> void:
 		route_colors.clear()
 		routes = _parse_routes(line_data, route_colors)
+		_route_slices.clear()
 		stations = _parse_stops(stop_data)
 		selected_index = -1
 		_nearby.clear()
@@ -542,6 +586,7 @@ class MapSurface extends Control:
 	func load_outer(line_data: Array, stop_data: Array) -> void:
 		outer_route_colors.clear()
 		outer_routes = _parse_routes(line_data, outer_route_colors)
+		_outer_slices.clear()
 		full_city = line_data.size() >= 28
 		var unique_stops: Array = []
 		var local_ids := {}
@@ -825,7 +870,8 @@ class MapSurface extends Control:
 	func _redraw() -> void:
 		queue_redraw()
 		train_markers.named = _scale() > 95.0 * ui_scale
-		train_markers.radius = 3.2 if show_outer and _scale() < 65.0 else 5.2
+		train_markers.radius = 2.85 if _scale() < 36.0*ui_scale else \
+			3.65 if _scale() < 65.0*ui_scale else 5.2
 		train_markers.queue_redraw()
 		_redraw_player()
 
@@ -925,16 +971,140 @@ class MapSurface extends Control:
 				_: labels.append(route)
 		return ", ".join(labels)
 
-	func _draw_routes(inks: Array[RouteInk], thickness: float) -> void:
-		for route in inks:
-			for stroke in route.paths:
-				var screen := PackedVector2Array()
-				screen.resize(stroke.size())
-				for i in stroke.size():
-					screen[i] = project(stroke[i])
+	func set_route_ribbons(ribbons: Array[RouteRibbon]) -> void:
+		_route_slices = _slice_routes(ribbons)
+		queue_redraw()
+
+	func _slice_routes(ribbons: Array[RouteRibbon]) -> Array[RouteSlice]:
+		var pieces: Array[RouteSlice] = []
+		for ribbon in ribbons:
+			for first in range(0,ribbon.map_anchors.size()-1,ROUTE_SLICE_POINTS):
+				var last := mini(first+ROUTE_SLICE_POINTS,ribbon.map_anchors.size()-1)
+				var piece := RouteSlice.new()
+				piece.ribbon = ribbon
+				piece.indices = Vector2i(first,last)
+				piece.bounds = Rect2(ribbon.map_anchors[first],Vector2.ZERO)
+				for i in range(first+1,last+1):
+					piece.bounds = piece.bounds.expand(ribbon.map_anchors[i])
+				piece.bounds = piece.bounds.grow(.001)
+				pieces.append(piece)
+		return pieces
+
+	func _slice_raw_routes(inks: Array[RouteInk]) -> Array[RouteSlice]:
+		# Standalone map surfaces may not have a minimap to share their ribbon cache.
+		var source := MinimapInk.new()
+		source.load_routes(inks)
+		var pieces := _slice_routes(source.ribbons)
+		source.free()
+		return pieces
+
+	func visible_route_strokes() -> Array[Dictionary]:
+		var strokes: Array[Dictionary] = []
+		var scale_px := _scale()
+		var pitch := maxf(ROUTE_PITCH_PX*ui_scale,MinimapInk.LANE_GAP*scale_px)
+		var frame := Rect2(unproject(Vector2.ZERO),size/scale_px).grow(28.0*ui_scale/scale_px)
+		var origin := size*.5-map_center*scale_px
+		if show_outer:
+			if _outer_slices.is_empty() and not outer_routes.is_empty():
+				_outer_slices = _slice_raw_routes(outer_routes)
+			_visible_route_slices(_outer_slices,strokes,frame,scale_px,origin,pitch)
+		if not show_outer or not full_city:
+			if _route_slices.is_empty() and not routes.is_empty():
+				_route_slices = _slice_raw_routes(routes)
+			_visible_route_slices(_route_slices,strokes,frame,scale_px,origin,pitch)
+		return strokes
+
+	func _visible_route_slices(pieces: Array[RouteSlice], strokes: Array[Dictionary],
+			frame: Rect2, scale_px: float, origin: Vector2, pitch: float) -> void:
+		var min_spacing := pow(1.35*ui_scale,2)
+		var ribbon: RouteRibbon
+		var ending := -1
+		var screen := PackedVector2Array()
+		for piece in pieces:
+			if not frame.intersects(piece.bounds): continue
+			var first := piece.indices.x
+			var last := piece.indices.y
+			if ribbon == piece.ribbon and first == ending:
+				first += 1
+			else:
 				if screen.size() >= 2:
-					draw_polyline(screen,Color("#18212a"),thickness+2.25*ui_scale,true)
-					draw_polyline(screen,route.color,thickness,true)
+					strokes.append({"route":ribbon.route,"color":ribbon.color,"points":screen})
+				ribbon = piece.ribbon
+				screen = PackedVector2Array()
+			for i in range(first,last+1):
+				var at := ribbon.map_anchors[i]*scale_px+origin+ribbon.map_lanes[i]*pitch
+				if i == last or screen.is_empty() or screen[-1].distance_squared_to(at) >= min_spacing:
+					screen.append(at)
+			ending = last
+		if screen.size() >= 2:
+			strokes.append({"route":ribbon.route,"color":ribbon.color,"points":screen})
+
+	func visible_route_labels(strokes: Array) -> Array[Dictionary]:
+		var margin := 16.0*ui_scale
+		var interior := size-Vector2(2.0*margin,65.0*ui_scale)
+		if minf(interior.x,interior.y) <= 0.0: return []
+		var viewport := Rect2(Vector2(margin,33.0*ui_scale),interior)
+		var center := size*.5
+		var font := ThemeDB.get_fallback_font()
+		var font_size := MapText.pixels(12,ui_scale)
+		var widths := {}
+		var options := {}
+		var sample_step := pow(38.0*ui_scale,2)
+		var candidates: Array[Dictionary] = []
+		for stroke: Dictionary in strokes:
+			var route := String(stroke.route)
+			var label := _route_label(route)
+			if not widths.has(route):
+				widths[route] = font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1.0,font_size).x
+			var width := float(widths[route])
+			var extent := Vector2(maxf(width+8.0*ui_scale,17.0*ui_scale),17.0*ui_scale)
+			var points: PackedVector2Array = stroke.points
+			var from := points.size()/2
+			var previous := Vector2.INF
+			for i in points.size():
+				var at := points[(from+i)%points.size()]
+				if previous.is_finite() and previous.distance_squared_to(at) < sample_step:
+					continue
+				var box := Rect2(at-extent*.5,extent)
+				if not viewport.encloses(box): continue
+				previous = at
+				options[route] = int(options.get(route,0))+1
+				candidates.append({"route":route,"label":label,"box":box,"width":width,
+					"color":stroke.color,"distance":center.distance_squared_to(at)})
+		candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+			if options[a.route] != options[b.route]: return options[a.route] < options[b.route]
+			if is_equal_approx(a.distance,b.distance): return a.route < b.route
+			return a.distance < b.distance)
+		var labels: Array[Dictionary] = []
+		var occupied: Array[Rect2] = []
+		if position_dot.show_player:
+			var player_at := project(position_dot.map_position)
+			occupied.append(Rect2(player_at-Vector2.ONE*11.0*ui_scale,Vector2.ONE*22.0*ui_scale))
+		if selected_entrance != null:
+			var entrance_at := project(selected_entrance.point)
+			occupied.append(Rect2(entrance_at-Vector2.ONE*9.0*ui_scale,Vector2.ONE*18.0*ui_scale))
+		var placed := {}
+		for key in candidates:
+			if placed.has(key.route): continue
+			var blocked := false
+			for box in occupied:
+				if box.intersects(key.box):
+					blocked = true
+					break
+			if blocked: continue
+			placed[key.route] = true
+			occupied.append(key.box.grow(3.0*ui_scale))
+			labels.append(key)
+			if labels.size() >= 36: break
+		return labels
+
+	static func _route_label(route: String) -> String:
+		match route:
+			"GS": return "S"
+			"FS": return "S-F"
+			"H": return "S-R"
+			"SI": return "SIR"
+			_: return route
 
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), WATER)
@@ -950,10 +1120,13 @@ class MapSurface extends Control:
 		else:
 			_draw_grid()
 		var area := Rect2(Vector2(-10, -10), size + Vector2(20, 20))
-		if show_outer:
-			_draw_routes(outer_routes, 3.2 * ui_scale)
-		if not show_outer or not full_city:
-			_draw_routes(routes, 3.2 * ui_scale)
+		var strokes := visible_route_strokes()
+		for stroke in strokes:
+			draw_polyline(stroke.points,ROUTE_INK,(ROUTE_THICKNESS_PX+1.9)*ui_scale,true)
+		for stroke in strokes:
+			draw_polyline(stroke.points,stroke.color,ROUTE_THICKNESS_PX*ui_scale,true)
+		route_badges.keys = visible_route_labels(strokes)
+		route_badges.queue_redraw()
 		if show_outer:
 			for i in outer_stations.size():
 				var point := project(outer_stations[i].point)
@@ -1463,6 +1636,7 @@ func _set_font(control: Control, design_px: int) -> void:
 func _load_network() -> void:
 	_surface.load_network(_lines, _stops)
 	_minimap.chart.load_network(_surface.routes, _surface.stations)
+	_surface.set_route_ribbons(_minimap.chart.ink.ribbons)
 	_load_trains()
 	_refresh_station_count()
 	for badge in _route_legend.get_children():

@@ -73,7 +73,7 @@ func run() -> void:
     var leader := "A:0:0"
     var follower := "C:0:0"
     service._runs_by_id[leader].shift = first_call(service,leader,Service.Leg.DWELL,"B")+2.0
-    service._runs_by_id[follower].shift = first_call(service,follower,Service.Leg.DWELL,"B")-15.0
+    service._runs_by_id[follower].shift = first_call(service,follower,Service.Leg.DWELL,"B")-19.65
     service.enable_spacing(false)
     var queued := tick_seconds(service,leader,follower,15.0)
     expect(queued.minimum > 2.0 and queued.slowed and queued.step <= Service.CRUISE/30.0+.018,

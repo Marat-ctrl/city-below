@@ -7,7 +7,7 @@ const CAPE_LON := -74.01419
 const METRES_LAT := 111047.0
 const METRES_LON := 111320.0 * cos(deg_to_rad(CAPE_LAT))
 const CAR_PITCH := 15.6464
-const CAR_COUNT := 4
+const CAR_COUNT := 10
 const HALF_TRUCK_SPAN := 5.35
 const ACCELERATION := .92
 const CRUISE := 15.6
@@ -24,11 +24,13 @@ enum Leg { RUNNING, DWELL, TURNBACK, OFFSTAGE }
 const HEADWAY := 390.0
 const WAIT_LEAD_SECONDS := 30.0
 const SPACING_STEP := .20
-const SPACING_CELL := 96.0
-const SPACING_RANGE := 176.0
+const SPACING_CELL := 148.0
+const SPACING_RANGE := 2.0*HALF_CONSIST+156.0
 const SPACING_BUFFER := 5.0
 const SPACING_BRAKE := .64
 const SAME_TRACK_RADIUS := 2.05
+const STOP_ADJUST := HALF_CONSIST*.83
+const STOP_RAIL_MARGIN := .12
 const ANCHOR_RADIUS := 75.0
 const OVERVIEW_TERMINAL_RADIUS := 120.0
 # These are service endpoints in the Manhattan feed, not surveyed turnback geometry.
@@ -70,6 +72,7 @@ var _stop_names: Dictionary[String,String] = {}
 var _calls_by_station: Dictionary[String,Array] = {}
 var _calls_by_run: Dictionary[String,Array] = {}
 var _spacing_at: Callable
+var _guide_right: Callable
 var _clock := 0.0
 var _head_rows: Array[Dictionary] = []
 var _spotted: Dictionary[String,Dictionary] = {}
@@ -81,7 +84,8 @@ var _paced_runs: Array[Run] = []
 
 func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
         align_at: Callable = Callable(), spacing_at: Callable = Callable(),
-        lead_at: Callable = Callable(), allows_span: Callable = Callable()) -> void:
+        lead_at: Callable = Callable(), allows_span: Callable = Callable(),
+        correct_path: Callable = Callable(), guide_right: Callable = Callable()) -> void:
     _runs.clear()
     _runs_by_id.clear()
     _spacing_enabled = false
@@ -95,6 +99,7 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
         _stop_names[stop_id] = String(stop.get("name",stop_id))
     _clock = 0.0
     _spacing_at = spacing_at
+    _guide_right = guide_right
     _stale = true
     if not project.is_valid(): return
     var sampler := Rails.new()
@@ -113,13 +118,17 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
             var source: PackedVector3Array = sampler._sample_path(paths[index],route,project,elevation)
             if source.size() < 2: continue
             corridor.points = _aligned_points(source,corridor.family,align_at,lead_at)
+            if correct_path.is_valid():
+                var revised: Variant = correct_path.call(route,corridor.points)
+                if revised is PackedVector3Array and revised.size() >= 2:
+                    corridor.points = revised
             if corridor.points.size() < 2: continue
             _mark_distances(corridor,allows_span)
             var path_calls: Dictionary = line.get("path_call_ids",{})
             var calls := _locate_calls(corridor,stops,project,path_calls.get(index,[]))
             var trim: Dictionary = line.get("trim_bad_tail",{})
             if trim.has(index) and not calls.is_empty():
-                _trim_tail(corridor,float(calls[-1].distance)+44.0,allows_span)
+                _trim_tail(corridor,float(calls[-1].distance)+HALF_CONSIST+2.0,allows_span)
             _add_runs(corridor,calls)
     sampler.free()
 
@@ -242,8 +251,9 @@ func _prepare_spacing() -> void:
         var cell := _spacing_cell(base.origin)
         var allowed := CRUISE
         var nominal := maxf(float(head.nominal_speed),.75)
-        for x in range(-2,3):
-            for z in range(-2,3):
+        var scan := ceili(SPACING_RANGE/SPACING_CELL)
+        for x in range(-scan,scan+1):
+            for z in range(-scan,scan+1):
                 var bin := cell+Vector2i(x,z)
                 if not grid.has(bin): continue
                 for other: Dictionary in grid[bin]:
@@ -293,8 +303,9 @@ func _seed_spacing() -> void:
             var pose: Transform3D = sample.pose
             var cell := _spacing_cell(pose.origin)
             var conflict := false
-            for x in range(-1,2):
-                for z in range(-1,2):
+            var cells := ceili((2.0*HALF_CONSIST+SPACING_BUFFER)/SPACING_CELL)
+            for x in range(-cells,cells+1):
+                for z in range(-cells,cells+1):
                     for other: Dictionary in accepted.get(cell+Vector2i(x,z),[]):
                         var delta: Vector3 = other.pose.origin-pose.origin
                         var along := delta.dot(-pose.basis.z)
@@ -623,6 +634,9 @@ func _mark_distances(corridor: Corridor, allows_span: Callable) -> void:
             linked[i] = 1
         corridor.metres[i] = finish
     corridor.track_rights = Rails.rail_frames(corridor.points,linked,corridor.metres)
+    if _guide_right.is_valid():
+        for i in corridor.points.size():
+            corridor.track_rights[i] = _guide_right.call(corridor.route,corridor.points[i],corridor.track_rights[i])
     corridor.track_widths.resize(corridor.points.size())
     for i in corridor.points.size():
         var width := Rails.TRACK_OFFSET
@@ -658,17 +672,28 @@ func _locate_calls(corridor: Corridor, stops: Array, project: Callable, required
         var complex := String(stop.get("complex",id))
         if complex.is_empty(): complex = id
         if nearest_per_complex.has(complex) and float(nearest_per_complex[complex].offset)<=closest.y: continue
-        nearest_per_complex[complex] = {"id":id,"distance":closest.x,"offset":closest.y}
+        var distance := closest.x
+        var platform: Vector3 = stop.get("service_platform_center",Vector3.INF)
+        if platform.is_finite() and corridor.traffic_source != "overview_only":
+            var deck := _closest_along(corridor,platform,distance)
+            if deck.y < ANCHOR_RADIUS*ANCHOR_RADIUS and absf(deck.x-distance)<150.0:
+                distance = deck.x
+        nearest_per_complex[complex] = {"id":id,"distance":distance,"offset":closest.y}
     var calls: Array[Dictionary] = []
     for call_at: Dictionary in nearest_per_complex.values(): calls.append(call_at)
     calls.sort_custom(func (a: Dictionary,b: Dictionary) -> bool: return a.distance<b.distance)
     return calls
 
 
-func _closest_along(corridor: Corridor, point: Vector3) -> Vector2:
+func _closest_along(corridor: Corridor, point: Vector3, around := NAN) -> Vector2:
     var locate := Vector2(point.x,point.z)
     var best := Vector2(0,INF)
-    for i in range(1,corridor.points.size()):
+    var first := 1
+    var end := corridor.points.size()
+    if is_finite(around):
+        first = clampi(corridor.metres.bsearch(around-150.0),1,end-1)
+        end = clampi(corridor.metres.bsearch(around+150.0,false)+1,first+1,end)
+    for i in range(first,end):
         var previous := corridor.points[i-1]
         var next := corridor.points[i]
         var a := Vector2(previous.x,previous.z)
@@ -694,8 +719,8 @@ func _add_runs(corridor: Corridor, station_calls: Array[Dictionary]) -> void:
     var last := _terminal(corridor,calls[-1],1)
     if float(last.center)-float(first.center) <= 2.0*HALF_BODY_CENTRES+1.0: return
     var legs: Array[Dictionary] = []
-    _add_direction(legs,calls,first,last,1)
-    _add_direction(legs,calls,last,first,-1)
+    _add_direction(corridor,legs,calls,first,last,1)
+    _add_direction(corridor,legs,calls,last,first,-1)
     var starts := PackedFloat64Array()
     var cycle := 0.0
     for leg: Dictionary in legs:
@@ -734,16 +759,46 @@ func _index_run_calls(run: Run) -> void:
     _calls_by_run[run.id] = calls
 
 
-func _terminal(corridor: Corridor, call_at: Dictionary, incoming: int) -> Dictionary:
+func _terminal(corridor: Corridor, call_at: Dictionary, _incoming: int) -> Dictionary:
     var length := corridor.metres[-1]
-    var center := clampf(float(call_at.distance)-incoming*HALF_BODY_CENTRES,HALF_CONSIST,length-HALF_CONSIST)
     var station := String(call_at.id)
+    var desired := float(call_at.distance)
+    var center := _fit_stop_center(corridor,desired)
+    if not is_finite(center):
+        center = clampf(desired,HALF_CONSIST,length-HALF_CONSIST)
     var has_service_end := station in corridor.terminuses
     return {"center":center,"station_id":station,"is_service_end":has_service_end,
         "has_turnback":has_service_end and _rail_covers(corridor,center)}
 
 
-func _add_direction(legs: Array[Dictionary], calls: Array[Dictionary],
+func _fit_stop_center(corridor: Corridor, desired: float) -> float:
+    # Centre the consist on the modeled deck; shorten the usable door area, not the train,
+    # when a terminal buffer or unsupported rail section restricts its stopping point.
+    if _rail_covers(corridor,desired): return desired
+    var ceiling := corridor.metres[-1]
+    var best := INF
+    var lower := 0.0
+    var deviation := STOP_ADJUST
+    for span: Vector2 in corridor.hidden_spans:
+        if span.x > desired+STOP_ADJUST+HALF_CONSIST: break
+        var min_centre := lower+HALF_CONSIST+STOP_RAIL_MARGIN
+        var max_centre := span.x-HALF_CONSIST-STOP_RAIL_MARGIN
+        if min_centre <= max_centre:
+            var candidate := clampf(desired,min_centre,max_centre)
+            if absf(candidate-desired) < deviation:
+                deviation = absf(candidate-desired)
+                best = candidate
+        lower = maxf(lower,span.y)
+    var min_centre := lower+HALF_CONSIST+STOP_RAIL_MARGIN
+    var max_centre := ceiling-HALF_CONSIST-STOP_RAIL_MARGIN
+    if min_centre <= max_centre:
+        var candidate := clampf(desired,min_centre,max_centre)
+        if absf(candidate-desired) < deviation and _rail_covers(corridor,candidate):
+            best = candidate
+    return best if is_finite(best) and _rail_covers(corridor,best) else INF
+
+
+func _add_direction(corridor: Corridor, legs: Array[Dictionary], calls: Array[Dictionary],
         departure: Dictionary, arrival: Dictionary, direction: int) -> void:
     var destination := String(arrival.station_id)
     if destination.is_empty():
@@ -761,7 +816,9 @@ func _add_direction(legs: Array[Dictionary], calls: Array[Dictionary],
     var to := float(arrival.center)+direction*HALF_BODY_CENTRES
     for i in range(1,calls.size()-1):
         var call_at: Dictionary = calls[i if direction>0 else calls.size()-1-i]
-        var anchor := float(call_at.distance)
+        var centre := _fit_stop_center(corridor,float(call_at.distance))
+        if not is_finite(centre): centre = float(call_at.distance)
+        var anchor := centre+direction*HALF_BODY_CENTRES
         if (anchor-from)*direction <= .1 or (to-anchor)*direction <= .1: continue
         _add_motion(legs,from,anchor,direction)
         _add_hold(legs,anchor,String(call_at.id),journey,STATION_DWELL,"arrival")
@@ -914,7 +971,7 @@ func _overlaps_visible_consist(head: Dictionary, rows: Array[Dictionary]) -> boo
     var pose: Transform3D = head.pose
     for other: Dictionary in rows:
         var separation := pose.origin-Vector3(other.position)
-        if absf(separation.y)>2.9 or separation.length_squared()>4000.0: continue
+        if absf(separation.y)>2.9 or separation.length_squared()>pow(2.0*HALF_CONSIST+6.0,2): continue
         if absf(pose.basis.z.dot(Vector3(other.forward)))<.92: continue
         if absf(separation.dot(pose.basis.x)) < 1.8 and absf(separation.dot(pose.basis.z)) < CAR_PITCH*CAR_COUNT:
             return true

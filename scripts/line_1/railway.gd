@@ -16,11 +16,15 @@ var uptown: Curve3D
 var downtown: Curve3D
 
 func _ready() -> void:
+    if layout != null: return
     var sf: Node3D = $"../SouthFerry"
     var rc: Node3D = $"../RectorSt"
-    layout = Alignment.new(sf.transform, rc.transform)
-    _load_parts(sf.get_node("Model"))
-    _load_parts(rc.get_node("Model"))
+    build(Alignment.new(sf.transform,rc.transform),sf.get_node("Model"),rc.get_node("Model"))
+
+func build(alignment: Alignment, sf: Node, rc: Node) -> void:
+    layout = alignment
+    _load_parts(sf)
+    _load_parts(rc)
     _slab()
     for side: int in SIDES:
         _main(side)
@@ -46,7 +50,7 @@ func _slab() -> void:
     # foundations at -0.45 m and sits directly on the preview ground.
     var sides := [PackedVector3Array(), PackedVector3Array()]
     for i in axis.size():
-        var taper := smoothstep(500.0, 527.89916, -axis[i].z)
+        var taper := smoothstep(500.0,527.89916,layout.northing(i))
         var w := float(layout.offset[i]) + lerpf(2.18, 1.7287, taper)
         sides[0].append(axis[i]-right[i]*w)
         sides[1].append(axis[i]+right[i]*w)
@@ -79,7 +83,7 @@ func _main(side: int) -> void:
     else: downtown = path.curve
     var last := axis.size()-1
     var change := last
-    while -axis[change].z > 415.0: change -= 1
+    while (layout.northing(change) if layout.is_fitted() else -axis[change].z) > 415.0: change -= 1
     var ext := Extrusion.new()
     ext.bar("concrete",axis,right,0,2.88,-0.45,-0.324,0,change)
     ext.bar("invert",axis,right,0,2.88,-0.45,-0.324,change,last)
@@ -90,7 +94,7 @@ func _main(side: int) -> void:
             ext.bar("railseat",axis,right,way*1.25+k*0.045,0.014,-0.319,-0.301,0,last)
     # Cable troughs and concrete walkways end before the narrower opening at Rector.
     var end_walk := last
-    while -axis[end_walk].z > 506.0: end_walk -= 1
+    while (layout.northing(end_walk) if layout.is_fitted() else -axis[end_walk].z) > 506.0: end_walk -= 1
     ext.bar("invert",axis,right,side*1.86,0.586,-0.451,0.016,0,end_walk)
     ext.bar("concrete",axis,right,side*1.86,0.593,0.016,0.092,0,end_walk)
     for k in range(3):
@@ -177,7 +181,11 @@ func _crossing() -> void:
     # Both diagonals join tangentially. Keep the two through roads continuous.
     var axis := PackedVector3Array()
     for i in range(steps+1):
-        axis.append(start.lerp(finish,float(i)/steps))
+        var along := float(i)/steps
+        var sample := lerpf(layout.diamond_begin,layout.diamond_end,along)
+        var first := floori(sample)
+        axis.append(layout.center[first].lerp(layout.center[mini(first+1,layout.diamond_end)],sample-first)
+            if layout.is_fitted() else start.lerp(finish,along))
     var r := Alignment.rights(axis)
     ext.bar("invert",axis,r,0,1.02,-0.45,-0.324,0,steps)
     var ties: Array[Transform3D] = []

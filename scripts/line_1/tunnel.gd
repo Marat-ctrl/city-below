@@ -13,7 +13,10 @@ var boxes := {}
 var shell := Extrusion.new()
 
 func _ready() -> void:
-    var railway = $"../Railway"
+    if line != null: return
+    build($"../Railway")
+
+func build(railway: Node3D) -> void:
     line = railway.layout
     materials = railway.palette.duplicate()
     var cement := StandardMaterial3D.new()
@@ -45,7 +48,7 @@ func _enclose() -> void:
     for i in line.center.size():
         var p := line.center[i]
         if i: chain += p.distance_to(line.center[i-1])
-        if -p.z<380: posts = i
+        if line.northing(i)<380: posts = i
         var n := roof.positions.size()
         var width := _width(i)
         for side: int in SIDES:
@@ -84,7 +87,7 @@ func _enclose() -> void:
                 _box(frame,line.center[i]+right[i]*7.27*side+UP*2,Vector3(.34,4.77,.25),"concrete")
 
 func _width(i: int) -> float:
-    return line.offset[i]+lerpf(2.18,1.7287,smoothstep(500.0,527.89916,-line.center[i].z))
+    return line.offset[i]+lerpf(2.18,1.7287,smoothstep(500.0,527.89916,line.northing(i)))
 
 func _pipe(edge: PackedVector3Array, x: float, y: float, radius: float, key: String) -> void:
     var section := PackedVector2Array()
@@ -125,7 +128,7 @@ func _equipment() -> void:
         var frame := Basis(across,UP,across.cross(UP))
         var p := line.center[i]+frame.z*(chain-next)
         var width := _width(i)
-        if -p.z>380.0 or i<line.diamond_begin-6:
+        if (line.northing(i) if line.is_fitted() else -p.z)>380.0 or i<line.diamond_begin-6:
             _box(frame,p+UP*1.98,Vector3(.135,4.49,.27),"iron")
             for s: int in SIDES:
                 _box(frame,p+UP*1.97+across*.119*s,Vector3(.046,4.48,.35),"blackgreen")

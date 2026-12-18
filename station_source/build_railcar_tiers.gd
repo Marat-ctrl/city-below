@@ -5,7 +5,14 @@ const TIER := ["near", "middle", "far"]
 
 func _initialize() -> void:
     var assembly := SOURCE.instantiate()
-    var prototype := assembly.get_node("CarA") as Node3D
+    for kind in ["A","B"]:
+        build_tiers(assembly.get_node("Car"+kind), kind)
+    assembly.free()
+    quit()
+
+func build_tiers(prototype: Node3D, kind: String) -> void:
+    var prefix := kind+"_"
+    var output_prefix := "network_r62a_" if kind == "A" else "network_r62a_b_"
     for tier in TIER.size():
         var packed := ArrayMesh.new()
         for glass in [false, true]:
@@ -20,7 +27,7 @@ func _initialize() -> void:
                 if tier == 2 and ("Link" in nameplate or "Underfloor" in nameplate):
                     continue
                 var mesh := part.mesh as ArrayMesh
-                var proxy: bool = tier == 2 and not glass and (nameplate == "A_Truck1" or nameplate == "A_Truck2")
+                var proxy: bool = tier == 2 and not glass and (nameplate == prefix+"Truck1" or nameplate == prefix+"Truck2")
                 var proxy_at := Transform3D.IDENTITY
                 if proxy:
                     var source_bounds := mesh.get_aabb()
@@ -39,7 +46,7 @@ func _initialize() -> void:
                 var source_uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
                 var base_indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
                 var reduced := simplified_indices(mesh, surface, tier, base_indices)
-                if not glass and nameplate == "A_Body" and tier > 0:
+                if not glass and nameplate == prefix+"Body" and tier > 0:
                     reduced = retain_route_panels(reduced, base_indices, source_uvs)
                 var transform := part_transform(prototype, part) * proxy_at
                 var normal_transform := transform.basis.inverse().transposed()
@@ -51,7 +58,7 @@ func _initialize() -> void:
                         normals.append((normal_transform * source_normals[old_index]).normalized())
                         uvs.append(Vector2(.19,.066) if proxy else source_uvs[old_index] if old_index < source_uvs.size() else Vector2.ZERO)
                     indices.append(remap[old_index])
-            if not glass:
+            if not glass and kind == "A":
                 var first := vertices.size()
                 var center := Vector3(-.82, 2.64, -7.517)
                 for n in 4:
@@ -68,11 +75,9 @@ func _initialize() -> void:
             written[Mesh.ARRAY_TEX_UV] = uvs
             written[Mesh.ARRAY_INDEX] = indices
             packed.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, written)
-            print(TIER[tier], " ", "glass" if glass else "steel", " vertices ",vertices.size(), " tris ", indices.size()/3)
-        packed.resource_name = "R62A NPC %s" % TIER[tier]
-        assert(ResourceSaver.save(packed, "res://assets/trains/network_r62a_%s.res"%TIER[tier], ResourceSaver.FLAG_COMPRESS) == OK)
-    assembly.free()
-    quit()
+            print(kind, " ", TIER[tier], " ", "glass" if glass else "steel", " vertices ",vertices.size(), " tris ", indices.size()/3)
+        packed.resource_name = "R62A NPC %s" % TIER[tier] if kind == "A" else "R62A B %s" % TIER[tier]
+        assert(ResourceSaver.save(packed,"res://assets/trains/"+output_prefix+TIER[tier]+".res",ResourceSaver.FLAG_COMPRESS) == OK)
 
 func simplified_indices(mesh: ArrayMesh, surface: int, tier: int, base: PackedInt32Array) -> PackedInt32Array:
     if tier == 0:

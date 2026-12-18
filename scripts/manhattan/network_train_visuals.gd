@@ -9,10 +9,19 @@ const CLOSE_PLATFORM_METERS := 16.0
 const LIT_CARS := 3
 const SALOON_VIEW_METERS := 15.0
 const LOD_MESHES := [
-    preload("res://assets/trains/network_r62a_near.res"),
-    preload("res://assets/trains/network_r62a_middle.res"),
-    preload("res://assets/trains/network_r62a_far.res"),
+    [
+        preload("res://assets/trains/network_r62a_near.res"),
+        preload("res://assets/trains/network_r62a_middle.res"),
+        preload("res://assets/trains/network_r62a_far.res"),
+    ],
+    [
+        preload("res://assets/trains/network_r62a_b_near.res"),
+        preload("res://assets/trains/network_r62a_b_middle.res"),
+        preload("res://assets/trains/network_r62a_b_far.res"),
+    ],
 ]
+const LOD_TIERS := 3
+enum Wagon { A, B, A_REVERSED }
 const MAX_TRAINS := 6
 const MAX_CARS := 10
 const NEAR_CAR_BUDGET := 10
@@ -203,39 +212,45 @@ func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callabl
     for key in _detailed.keys():
         if not detail_slots.has(key):
             _release_detail(key)
-    var used := [0, 0, 0]
-    var bounds: Array[AABB] = [AABB(), AABB(), AABB()]
+    var used := PackedInt32Array()
+    var bounds: Array[AABB] = []
+    used.resize(_batches.size())
+    bounds.resize(_batches.size())
+    var tier_totals := PackedInt32Array([0,0,0])
     var kept := {}
     var inverse := global_transform.affine_inverse()
     var visual_delta := get_process_delta_time() if delta < 0.0 else delta
     for car in visible:
         var key := String(car.id)
         if detail_slots.has(key):
-            _update_detail(car,visual_delta,lit.has(key))
+            _update_detail(car,visual_delta,lit.has(key),sample_pose)
             continue
-        var pose: Transform3D = car.travel_pose
-        if car.travel_index > 0 and car.travel_index == car.count - 1:
-            pose.basis = pose.basis.rotated(pose.basis.y.normalized(), PI)
-        var tier := _lod(float(car.distance), int(_previous_lod.get(key, -1)))
-        if tier == 0 and used[0] >= NEAR_CAR_BUDGET:
+        var pose: Transform3D = car.pose
+        var kind := int(car.kind)
+        if kind == Wagon.A_REVERSED:
+            pose.basis = pose.basis.rotated(pose.basis.y.normalized(),PI)
+        var tier := _lod(float(car.distance),int(_previous_lod.get(key,-1)))
+        if tier == 0 and tier_totals[0] >= NEAR_CAR_BUDGET:
             tier = 1
-        if tier == 1 and used[1] >= MIDDLE_CAR_BUDGET:
+        if tier == 1 and tier_totals[1] >= MIDDLE_CAR_BUDGET:
             tier = 2
-        var batch := _batches[tier].multimesh
-        var slot: int = used[tier]
-        var local_pose := inverse * pose
-        var box := AABB(local_pose.origin - Vector3(8.2, 1.0, 8.2), Vector3(16.4, 5.6, 16.4))
-        bounds[tier] = box if slot == 0 else bounds[tier].merge(box)
-        batch.set_instance_transform(slot, local_pose)
-        batch.set_instance_custom_data(slot, Color(float(car.route_slot), float(car.lamp), float(posmod(String(car.train.id).hash() + int(car.physical_index), 10)), 1))
-        used[tier] += 1
+        var batch_index := tier + (LOD_TIERS if kind == Wagon.B else 0)
+        var batch := _batches[batch_index].multimesh
+        var slot := used[batch_index]
+        var local_pose := inverse*pose
+        var box := AABB(local_pose.origin-Vector3(8.2,1.0,8.2),Vector3(16.4,5.6,16.4))
+        bounds[batch_index] = box if slot == 0 else bounds[batch_index].merge(box)
+        batch.set_instance_transform(slot,local_pose)
+        batch.set_instance_custom_data(slot,Color(float(car.route_slot),float(car.lamp),float(car.physical_index),1))
+        used[batch_index] += 1
+        tier_totals[tier] += 1
         kept[key] = tier
     _previous_lod = kept
     for i in _batches.size():
         _batches[i].multimesh.custom_aabb = bounds[i]
         _batches[i].multimesh.visible_instance_count = used[i]
     set_meta("visible_trains", _visible_consists.size())
-    set_meta("visible_cars", used[0] + used[1] + used[2] + _detailed.size())
+    set_meta("visible_cars", tier_totals[0] + tier_totals[1] + tier_totals[2] + _detailed.size())
     set_meta("detailed_cars", _detailed.size())
 
 
@@ -262,8 +277,8 @@ func _nearby_consists(rows: Array, viewer: Vector3, sample_pose: Callable, pinne
             var canonical_pose := travel_pose
             if direction < 0:
                 canonical_pose.basis = canonical_pose.basis.rotated(canonical_pose.basis.y.normalized(),PI)
-            cars.append({"id":key,"train":row,"pose":canonical_pose,"travel_pose":travel_pose,
-                "physical_index":physical_index,"travel_index":i,"count":count,
+            cars.append({"id":key,"train":row,"pose":canonical_pose,
+                "physical_index":physical_index,"travel_index":i,"kind":formation_at(physical_index,count),
                 "distance":distance,"route_slot":route_slot,
                 "lamp":1.0 if i == 0 else -1.0 if i == count - 1 else 0.0})
             nearest = minf(nearest,distance)
@@ -366,18 +381,18 @@ func clear() -> void:
     set_meta("detailed_cars", 0)
 
 
-func _update_detail(car: Dictionary, delta: float, lit: bool) -> void:
+func _update_detail(car: Dictionary, delta: float, lit: bool, sample_pose: Callable) -> void:
     var key := String(car.id)
     var row: Dictionary = car.train
     var index := int(car.physical_index)
-    var reversed := index % 5 == 4 or (index == int(car.count) - 1 and index > 0)
-    var cab := index % 5 == 0 or reversed
+    var kind := int(car.kind)
+    var reversed := kind == Wagon.A_REVERSED
+    var cab := kind != Wagon.B
     var state: Dictionary = _detailed.get(key,{})
     var promoted := state.is_empty()
     if promoted:
         var node := _borrow_detail(cab)
-        node.show_car(posmod(String(row.id).hash() + index, MAX_CARS), reversed,
-            int(car.route_slot), float(car.lamp))
+        node.show_car(index,reversed,int(car.route_slot),float(car.lamp))
         state = {"node": node, "cab": cab}
         _detailed[key] = state
     var detail: Node3D = state.node
@@ -388,6 +403,17 @@ func _update_detail(car: Dictionary, delta: float, lit: bool) -> void:
     if promoted and side != 0:
         open_delta = maxf(delta,clampf(float(row.get("dwell_elapsed",0.0)),0.0,DetailCar.DOOR_SECONDS))
     detail.position_car(pose,float(car.lamp),side,side != 0,open_delta)
+    var train_id := String(row.id)
+    if sample_pose.is_valid():
+        var offset := float(car.travel_index)*CAR_PITCH
+        var forward_truck: Transform3D = sample_pose.call(train_id,offset-DetailCar.HALF_TRUCK_SPACING)
+        var trailing_truck: Transform3D = sample_pose.call(train_id,offset+DetailCar.HALF_TRUCK_SPACING)
+        detail.follow_track(forward_truck,trailing_truck,int(row.get("direction",1)))
+    else:
+        detail.reset_trucks()
+    var preceding: Vector3 = _coupler_anchor(train_id,index-1,DetailCar.HALF_LINK_SPACING)
+    var following: Vector3 = _coupler_anchor(train_id,index+1,-DetailCar.HALF_LINK_SPACING)
+    detail.follow_couplers(preceding,following)
     detail.set_saloon_lit(lit)
     if side != 0 and detail.opening >= .9:
         if bool(row.get("boards",true)):
@@ -446,25 +472,40 @@ func _lod(distance: float, previous: int) -> int:
     return 0 if distance < NEAR_METERS else 1 if distance < MIDDLE_METERS else 2
 
 
+static func formation_at(index: int, count: int) -> int:
+    if index % 5 == 4 or (index == count - 1 and index > 0):
+        return Wagon.A_REVERSED
+    return Wagon.A if index % 5 == 0 else Wagon.B
+
+
+func _coupler_anchor(train_id: String,index: int,end: float) -> Vector3:
+    var key := _key(train_id,index)
+    if not _poses.has(key):
+        return Vector3.INF
+    var pose: Transform3D = _poses[key]
+    return pose*Vector3(0,DetailCar.COUPLER_HEIGHT,end)
+
+
 func _make_batches() -> void:
     _make_materials()
-    var labels := ["NearRailcars", "MiddleRailcars", "FarRailcars"]
-    for i in LOD_MESHES.size():
-        var railcar := LOD_MESHES[i] as ArrayMesh
-        railcar.surface_set_material(0, _steel)
-        railcar.surface_set_material(1, _glass)
-        var batch := MultiMesh.new()
-        batch.transform_format = MultiMesh.TRANSFORM_3D
-        batch.use_custom_data = true
-        batch.mesh = railcar
-        batch.instance_count = MAX_TRAINS * MAX_CARS
-        batch.visible_instance_count = 0
-        var node := MultiMeshInstance3D.new()
-        node.name = labels[i]
-        node.multimesh = batch
-        node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        add_child(node)
-        _batches.append(node)
+    var labels := ["NearRailcars","MiddleRailcars","FarRailcars"]
+    for type in LOD_MESHES.size():
+        for tier in LOD_TIERS:
+            var railcar := LOD_MESHES[type][tier] as ArrayMesh
+            railcar.surface_set_material(0,_steel)
+            railcar.surface_set_material(1,_glass)
+            var batch := MultiMesh.new()
+            batch.transform_format = MultiMesh.TRANSFORM_3D
+            batch.use_custom_data = true
+            batch.mesh = railcar
+            batch.instance_count = MAX_TRAINS*MAX_CARS
+            batch.visible_instance_count = 0
+            var node := MultiMeshInstance3D.new()
+            node.name = labels[tier]+("A" if type == 0 else "B")
+            node.multimesh = batch
+            node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            add_child(node)
+            _batches.append(node)
 
 
 static func _make_materials() -> void:

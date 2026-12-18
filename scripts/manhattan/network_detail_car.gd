@@ -3,6 +3,10 @@ extends Node3D
 const LEAF_TRAVEL := .636
 const DOOR_SECONDS := .9
 const WHEEL_RADIUS := .4318
+const HALF_TRUCK_SPACING := 5.4864
+const HALF_LINK_SPACING := 7.24
+const COUPLER_HEIGHT := .771525
+const COUPLER_REACH := .5832
 const BODY_HALF_WIDTH := 1.35
 const BODY_HALF_LENGTH := 7.49
 const DOOR_HALF_WIDTH := .634
@@ -20,6 +24,10 @@ var body: MeshInstance3D
 var _sign_meshes: Array[MeshInstance3D] = []
 var leaves: Array[Node3D] = []
 var wheels: Array[Node3D] = []
+var _trucks: Array[Node3D] = []
+var _truck_home: Array[Transform3D] = []
+var _links: Array[Node3D] = []
+var _link_home: Array[Transform3D] = []
 var _saloon_lights: Array[OmniLight3D] = []
 var _saloon_lit := false
 var opening := 0.0
@@ -37,9 +45,16 @@ func configure(source: Node3D, skin: ShaderMaterial, glass: ShaderMaterial) -> v
     body = model.get_node(prefix + "Body")
     for suffix in ["LF", "LR", "RF", "RR"]:
         leaves.append(model.get_node(prefix + "Doors" + suffix))
-    for suffix in ["Truck1", "Truck2"]:
-        for node in model.get_node(prefix + suffix).get_children():
+    for suffix in ["Truck1","Truck2"]:
+        var truck := model.get_node(prefix+suffix) as Node3D
+        _trucks.append(truck)
+        _truck_home.append(truck.transform)
+        for node in truck.get_children():
             wheels.append(node)
+    for suffix in ["LinkF","LinkR"]:
+        var coupler := model.get_node(prefix+suffix) as Node3D
+        _links.append(coupler)
+        _link_home.append(coupler.transform)
     for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
         part.set_surface_override_material(0, skin)
         if part == body or "_Interior" in part.name:
@@ -128,6 +143,44 @@ func position_car(pose: Transform3D, lamp: float, side: int, open: bool, delta: 
         var leaf_side := -1 if i < 2 else 1
         var slide := LEAF_TRAVEL * smoothstep(0.0, 1.0, opening) if leaf_side == local_side else 0.0
         leaves[i].position.z = -slide if i % 2 == 0 else slide
+
+
+func follow_track(travel_front: Transform3D, travel_rear: Transform3D, direction: int) -> void:
+    var fore := travel_front.origin.distance_squared_to(global_position)
+    var aft := travel_rear.origin.distance_squared_to(global_position)
+    if fore > 8.5*8.5 or aft > 8.5*8.5 or fore < 9.0 or aft < 9.0:
+        reset_trucks()
+        return
+    var reversed := direction*_model_side < 0
+    var front := travel_rear if reversed else travel_front
+    var rear := travel_front if reversed else travel_rear
+    _place_truck(_trucks[0],rear,reversed)
+    _place_truck(_trucks[1],front,reversed)
+
+
+func _place_truck(truck: Node3D, rail: Transform3D, reversed: bool) -> void:
+    var frame := rail.basis.rotated(rail.basis.y.normalized(),PI) if reversed else rail.basis
+    truck.global_transform = Transform3D(frame,rail.origin+rail.basis.y*WHEEL_RADIUS)
+
+
+func reset_trucks() -> void:
+    for i in _trucks.size():
+        _trucks[i].transform = _truck_home[i]
+
+
+func follow_couplers(previous: Vector3, next: Vector3) -> void:
+    _aim_coupler(0,previous if _model_side == 1 else next,-1)
+    _aim_coupler(1,next if _model_side == 1 else previous,1)
+
+
+func _aim_coupler(index: int, joint: Vector3, extension: int) -> void:
+    var link := _links[index]
+    var half := .5*(joint-link.global_position)
+    if not joint.is_finite() or half.length_squared() < .09 or half.length_squared() > 1.44:
+        link.transform = _link_home[index]
+        return
+    var reach := Vector3(1,1,half.length()/COUPLER_REACH)
+    link.global_basis = Basis.looking_at(-half*extension,global_basis.y).scaled_local(reach)
 
 
 static func distance_to_surface(point: Vector3, pose: Transform3D) -> float:

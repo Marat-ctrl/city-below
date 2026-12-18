@@ -13,6 +13,7 @@ const STEP := 0.62
 var center := PackedVector3Array()
 var offset := PackedFloat64Array()
 var normals := PackedVector3Array()
+var _source_northing := PackedFloat64Array()
 var diamond_begin := 0
 var diamond_end := 0
 var south: Transform3D
@@ -59,6 +60,64 @@ func _init(sf: Transform3D, rc: Transform3D) -> void:
     normals = rights(center)
     normals[0] = Vector3(cos(start_angle), 0, sin(start_angle))
     normals[-1] = rector.basis.x
+
+
+func is_fitted() -> bool: return not _source_northing.is_empty()
+
+
+func northing(index: int) -> float:
+    return -center[index].z if _source_northing.is_empty() else _source_northing[index]
+
+
+func fit_portals(sf: Transform3D, rc: Transform3D) -> void:
+    var original_start := center[0]
+    var original_end := center[-1]
+    var old_bearing := (original_end-original_start).normalized()
+    var old_right := old_bearing.cross(Vector3.UP)
+    var old_span := original_end.distance_to(original_start)
+    var old_start_tangent := Vector3.UP.cross(normals[0])
+    var old_end_tangent := Vector3.UP.cross(normals[-1])
+    var source_length := 0.0
+    var distances := PackedFloat64Array([0.0])
+    for i in range(1,center.size()):
+        source_length += center[i].distance_to(center[i-1])
+        distances.append(source_length)
+    for point in center:
+        _source_northing.append(-point.z)
+
+    south = sf
+    rector = rc
+    var start := sf_point(SF_END,0.0)
+    var end := rector*Vector3(0,0,RECT_END)
+    var new_span := (end-start).slide(Vector3.UP).length()
+    var bearing := (end-start).slide(Vector3.UP).normalized()
+    var right := bearing.cross(Vector3.UP)
+    var scale := new_span/old_span
+    var start_tangent := (sf_point(SF_END+.01,0.0)-start).normalized()
+    var end_tangent := -rc.basis.z
+    var fit_start := bearing*old_start_tangent.dot(old_bearing)+right*old_start_tangent.dot(old_right)
+    var fit_end := bearing*old_end_tangent.dot(old_bearing)+right*old_end_tangent.dot(old_right)
+    var start_blend := distances[diamond_begin]
+    var end_blend := source_length-distances[diamond_end]
+    for i in center.size():
+        var delta := center[i]-original_start
+        var distance := distances[i]
+        var phase := distance/source_length
+        var at := start + scale*(bearing*delta.dot(old_bearing)+right*delta.dot(old_right))
+        at.y = lerpf(start.y,end.y,smoothstep(0.0,1.0,phase))
+        if distance < start_blend:
+            var u := 1.0-distance/start_blend
+            at += (start_tangent-fit_start)*scale*distance*u*u
+        elif source_length-distance < end_blend:
+            var reverse := source_length-distance
+            var u := 1.0-reverse/end_blend
+            at -= (end_tangent-fit_end)*scale*reverse*u*u
+        center[i] = at
+    center[0] = start
+    center[-1] = end
+    normals = rights(center)
+    normals[0] = start_tangent.cross(Vector3.UP)
+    normals[-1] = rc.basis.x
 
 func _span(p: Array, q: Array, approach: bool) -> void:
     # Quintic Hermite interpolation in northing. Matching slopes and second
