@@ -18,6 +18,7 @@ Open `project.godot` in **Godot 4.7.2**, wait for the assets to import, and pres
 | Mode | Controls |
 | --- | --- |
 | On foot | Click to capture the mouse; **WASD** to move, **Space** to jump, **Esc** to release. **E** interacts where prompted. |
+| Waiting on a platform | **J**, or release the cursor with **Esc** and click **Ждать поезд** on the arrivals board. This advances the simulation to 30 seconds before a train you can board from this platform. If the train is already there or closer than 30 seconds, time stays put. |
 | Line 1 cab | **T** takes the controls, **W/S** applies power or brakes, **E** operates doors at platforms, **V** switches view, **C** changes car, and **R** changes ends at the terminus. **F** lets you leave the cab when stopped. **Shift+M** toggles Line 1 sound. |
 | Manhattan | **F2** searches stations; **Home** opens the full Manhattan overview on the map. **E** uses transfers, **X** lists public exits, and **T** starts a surface walk where indicated. **E/X** returns from the surface. |
 

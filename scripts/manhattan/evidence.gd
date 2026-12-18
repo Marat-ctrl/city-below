@@ -18,7 +18,9 @@ var entrances_by_complex: Dictionary[String, Array] = {}
 func load_all() -> void:
     profiles = _json(STATIONS).get("profiles",{})
     entries = _json(ENTRANCES).get("entries",[])
-    passages = _json(TRANSFERS).get("profiles",{})
+    var transfer_data := _json(TRANSFERS)
+    passages = transfer_data.get("profiles",{})
+    _set_manhattan_signage(transfer_data.get("platform_signage",{}))
     var ground := _json(GROUND)
     ground_by_station = ground.get("stations", {})
     var ground_by_entrance: Dictionary = ground.get("entrances", {})
@@ -37,14 +39,28 @@ func load_all() -> void:
             entrances_by_complex[complex] = []
         entrances_by_complex[complex].append(entry)
 
+func _set_manhattan_signage(platforms: Dictionary) -> void:
+    for key: String in passages:
+        var names := {}
+        var routes := {}
+        for id: String in key.split("|"):
+            var note: Dictionary = platforms.get(id,{})
+            if note.is_empty(): continue
+            names[id] = note.get("name","")
+            routes[id] = " / ".join(note.get("routes",[]))
+        passages[key]["platform_names"] = names
+        passages[key]["platform_routes"] = routes
+
 func add_city_profiles(stops: Array) -> void:
     var public_routes := {}
+    var public_names := {}
     for station: Dictionary in stops:
         var id := String(station["id"])
         var raw: Dictionary = station.get("city_evidence",{})
         var routes: Array = raw.get("daytime_labels",[])
         if not routes.is_empty():
             public_routes[id] = " / ".join(routes)
+            public_names[id] = String(raw.get("name",station.get("name","")))
         if profiles.has(id) or raw.is_empty(): continue
         var strength := String(raw.get("layout_confidence",""))
         var confidence := "official_structure"
@@ -61,9 +77,9 @@ func add_city_profiles(stops: Array) -> void:
         if raw.has("public_platform_levels") and confidence != "historical_public":
             profile["public_vertical"] = {"public_platform_levels":int(raw["public_platform_levels"])}
         profiles[id] = profile
-    _add_city_transfers(public_routes)
+    _add_city_transfers(public_routes,public_names)
 
-func _add_city_transfers(public_routes: Dictionary) -> void:
+func _add_city_transfers(public_routes: Dictionary, public_names: Dictionary) -> void:
     for link: Dictionary in _json(CITY_TRANSFERS).get("transfers",[]):
         var a := String(link.get("from",""))
         var b := String(link.get("to",""))
@@ -77,6 +93,7 @@ func _add_city_transfers(public_routes: Dictionary) -> void:
             "title":String(link.get("title",link.get("name",""))),
             "detail":String(link.get("detail_ru","")),
             "layout":String(link.get("layout","passage")),
+            "platform_names":{a:public_names.get(a,""), b:public_names.get(b,"")},
             "platform_routes":{a:public_routes.get(a,""), b:public_routes.get(b,"")}}
 
 func add_city_entrances(extra: Array) -> void:

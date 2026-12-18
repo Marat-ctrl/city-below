@@ -80,9 +80,13 @@ func show_car(plate: int, reversed: bool, route_badge: int, lamp: float) -> void
     body.set_instance_shader_parameter("route_badge", route_badge)
     if is_instance_valid(_front_badge):
         _front_badge.set_instance_shader_parameter("slot", route_badge)
+    reset_motion()
+    visible = true
+
+
+func reset_motion() -> void:
     for leaf in leaves:
         leaf.position.z = 0.0
-    visible = true
     opening = 0.0
     door_side = 0
     _last_position = Vector3.INF

@@ -101,9 +101,9 @@ func build(from: Vector3, entry: Dictionary, street_y: float, offset := Vector3.
     _passage = Passage.new()
     _passage.name = "SchematicPublicPassage"
     add_child(_passage)
-    _passage.build(start, street, "SCHEMATIC PUBLIC EXIT", "street")
+    var street_name := String(entry.get("name","")).strip_edges()
+    _passage.build(start,street,"Public exit","street",Vector3.ZERO,Vector3.ZERO,{"street_name":street_name})
     _walk = _passage.walk_points()
-    _correct_wayfinding(start, street)
     if _walk.size() < 2:
         _clear()
         return false
@@ -125,16 +125,6 @@ func source_street_position() -> Vector3:
 
 func physical_street_position() -> Vector3:
     return _source_street + stage_offset
-
-func _correct_wayfinding(start: Vector3, street: Vector3) -> void:
-    for label: Label3D in _passage.find_children("*", "Label3D", true, false):
-        var anchor := label.global_position - Vector3.UP * 2.34
-        if anchor.distance_squared_to(street) >= anchor.distance_squared_to(start):
-            continue
-        if label.text == "Platforms":
-            label.text = "↑ Street"
-        elif label.text.begins_with("↑  "):
-            label.text = "↓ Platforms"
 
 func _clear() -> void:
     for old in [_passage, _deck]:
@@ -174,16 +164,10 @@ func _build_deck(street: Vector3, heading: Vector3, entry: Dictionary) -> void:
         Vector3(DECK_WIDTH, .86, .09), HANDRAIL, true)
     _box(_deck, Vector3(0, 1.43, DECK_LENGTH - .074),
         Vector3(2.84, .63, .075), Color("#213843"), false)
-    var sign := Label3D.new()
-    sign.text = "MTA · УЛИЧНАЯ ТОЧКА\nСХЕМАТИЧЕСКИЙ ВЫХОД"
-    sign.position = Vector3(0, 1.43, DECK_LENGTH - .118)
-    sign.rotation.y = PI
-    sign.font_size = 40
-    sign.pixel_size = .0044
-    sign.modulate = Color("#dff9f3")
-    sign.outline_size = 2
-    sign.outline_modulate = Color("#14282e")
-    _deck.add_child(sign)
+    var street_name := String(entry.get("name","")).strip_edges()
+    _deck_sign("EXIT",Vector3(0,1.53,DECK_LENGTH-.118),.0042,2.62)
+    if not street_name.is_empty():
+        _deck_sign(street_name,Vector3(0,1.30,DECK_LENGTH-.118),.0028,2.62)
     var light := OmniLight3D.new()
     light.position = Vector3(0, 3.65, 1.8)
     light.omni_range = 4.8
@@ -237,6 +221,22 @@ func _build_pavement() -> void:
             Color("#8c855c"),false)
 
 
+func _deck_sign(copy: String, at: Vector3, scale: float, fit: float) -> void:
+    var sign := Label3D.new()
+    sign.text = copy
+    sign.position = at
+    sign.rotation.y = PI
+    sign.font_size = 50
+    var font := ThemeDB.get_fallback_font()
+    sign.font = font
+    var pixels := font.get_string_size(copy,HORIZONTAL_ALIGNMENT_LEFT,-1.0,50).x
+    sign.pixel_size = minf(scale,fit/maxf(pixels,1.0))
+    sign.modulate = Color("#fff9e7")
+    sign.outline_size = 0
+    sign.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    _deck.add_child(sign)
+
+
 func _build_mouth() -> void:
     var width := Passage.HALF_WIDTH
     var height := Passage.HEIGHT
@@ -244,10 +244,15 @@ func _build_mouth() -> void:
         var x := side*(width+.157)
         _box(_deck,Vector3(x,height*.50-.12,-.13),Vector3(.326,height+.34,.38),
             PORTAL_MASONRY,false)
+        _box(_deck,Vector3(side*(x*side-.127),height*.51,-.103),Vector3(.054,height-.031,.36),
+            Color("#465b51"),false)
         _box(_deck,Vector3(side*(width+.28),-.104,.22),Vector3(.72,.23,.66),
             PORTAL_MASONRY,false)
     _box(_deck,Vector3(0,height+.066,-.138),Vector3(2.0*width+.66,.20,.42),
         PORTAL_MASONRY,false)
+    _box(_deck,Vector3(0,height-.024,.090),Vector3(width*2.0,.063,.095),Color("#465b51"),false)
+    for x in [-width*.59,width*.59]:
+        _box(_deck,Vector3(x,height-.079,.081),Vector3(.244,.037,.103),Color("#e6dfc7"),false)
     _box(_deck,Vector3(0,-.022,.146),Vector3(2.0*width,.034,.34),Color("#9a988b"),false)
 
 

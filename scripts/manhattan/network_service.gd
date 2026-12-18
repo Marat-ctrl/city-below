@@ -19,6 +19,7 @@ const HALF_BODY_CENTRES := .5 * CAR_PITCH * (CAR_COUNT - 1)
 const HALF_CONSIST := .5 * CAR_PITCH * CAR_COUNT
 enum Leg { RUNNING, DWELL, TURNBACK, OFFSTAGE }
 const HEADWAY := 390.0
+const WAIT_LEAD_SECONDS := 30.0
 const ANCHOR_RADIUS := 75.0
 const OVERVIEW_TERMINAL_RADIUS := 120.0
 # These are service endpoints in the Manhattan feed, not surveyed turnback geometry.
@@ -136,9 +137,7 @@ func ride_state(train_id: String, car_index: int = 0) -> Dictionary:
     var physical := false
     if not head.is_empty():
         # Keep the same car and its local frame when the other end becomes the front.
-        var directional_index := car_index if direction > 0 else CAR_COUNT-1-car_index
-        var distance := float(head.distance)-direction*CAR_PITCH*directional_index
-        pose = _pose(run.corridor,distance,1,head.track_side)
+        pose = _physical_car_pose(run.corridor,float(head.distance),direction,head.track_side,car_index)
         heading = -pose.basis.z*direction
         physical = run.corridor.traffic_source != "overview_only" and _has_rail(head)
     var dwell: bool = leg.kind == Leg.DWELL
@@ -243,6 +242,50 @@ func next_arrivals(station_id: String, limit: int = 8, routes: Array = [], direc
     rows.sort_custom(_arrival_before)
     rows.resize(mini(limit,rows.size()))
     return rows
+
+
+func next_boardable_arrival(station_id: String, accepts_doors: Callable = Callable()) -> Dictionary:
+    var call_at := _nearest_boardable_call(station_id,accepts_doors)
+    if call_at.is_empty(): return {}
+    var row := _estimate(call_at)
+    row.erase("_period")
+    return row
+
+
+func skip_to_boardable_arrival(station_id: String, accepts_doors: Callable = Callable()) -> Dictionary:
+    var call_at := _nearest_boardable_call(station_id,accepts_doors)
+    if call_at.is_empty(): return {}
+    var row := _estimate(call_at)
+    var skip := maxf(0.0,float(row.seconds)-WAIT_LEAD_SECONDS)
+    if skip > .000001:
+        advance(skip)
+        row = _estimate(call_at)
+    else:
+        skip = 0.0
+    row.erase("_period")
+    row["advanced_seconds"] = skip
+    return row
+
+
+func _nearest_boardable_call(station_id: String, accepts_doors: Callable) -> Dictionary:
+    var best := {}
+    var best_row := {}
+    for call_at: Dictionary in _calls_by_station.get(station_id,[]):
+        if not _show_call(call_at,false): continue
+        var run: Run = call_at.run
+        var leg := run.legs[int(call_at.index)]
+        if _exit_only(String(leg.call_kind)): continue
+        var row := _estimate(call_at)
+        if not best_row.is_empty() and not _arrival_before(row,best_row): continue
+        if accepts_doors.is_valid():
+            var cars: Array[Transform3D] = []
+            for car_index in CAR_COUNT:
+                cars.append(_physical_car_pose(run.corridor,float(leg.distance),int(leg.direction),
+                    float(leg.direction),car_index))
+            if not bool(accepts_doors.call(cars)): continue
+        best = call_at
+        best_row = row
+    return best
 
 
 func next_calls(train_id: String, limit: int = 8, include_overview := false) -> Array[Dictionary]:
@@ -587,6 +630,12 @@ func _pose(corridor: Corridor, distance: float, direction: int, side: float) -> 
     var offset := 1.905
     if _spacing_at.is_valid(): offset = maxf(offset,float(_spacing_at.call(center,corridor.family)))
     return Transform3D(Basis(right,up,-heading),center+right*offset*side*direction)
+
+
+func _physical_car_pose(corridor: Corridor, front: float, direction: int, track_side: float,
+        car_index: int) -> Transform3D:
+    var directional_index := car_index if direction > 0 else CAR_COUNT-1-car_index
+    return _pose(corridor,front-direction*CAR_PITCH*directional_index,1,track_side)
 
 
 func _has_rail(head: Dictionary) -> bool:

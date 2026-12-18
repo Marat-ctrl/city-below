@@ -50,14 +50,24 @@
     },
     "127|A27": {
       "alignment": "documented_order",
-      "detail": "Из зоны Seventh Avenue идти на запад по существующему проходу нижнего вестибюля к Eighth Avenue и платформам A/C/E. Вход в автобусный терминал не часть оплаченного метро. На схеме использовать только существующий проход, не проектные лестницы.",
+      "detail": "Из зоны Seventh Avenue идти на запад по существующему проходу нижнего вестибюля к Eighth Avenue и платформам A/C/E. Вход в автобусный терминал не часть оплаченного метро. На схеме использовать только существующий проход, не проектные лестницы. MTA описывает западный проход без ступеней, но его пандусы не отвечают требованиям ADA.",
       "features": [
         "paid_passage",
         "intermediate_mezzanine"
       ],
       "label": "NYC / NYCT: существующий проход, рис. 7",
       "source": "https://www.nyc.gov/assets/manhattancb4/downloads/pdf/no-7-subway-secaucus-extension-april2013.pdf#page=33",
-      "title": "Times Sq · 1/2/3 ↔ Port Authority A/C/E"
+      "title": "Times Sq · 1/2/3 ↔ Port Authority A/C/E",
+      "references": [
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        },
+        {
+          "label": "NYC/NYCT: западный проход, рис. 7",
+          "url": "https://www.nyc.gov/assets/manhattancb4/downloads/pdf/no-7-subway-secaucus-extension-april2013.pdf#page=33"
+        }
+      ]
     },
     "127|R16": {
       "alignment": "public_reference",
@@ -73,7 +83,7 @@
     },
     "132|D19": {
       "alignment": "documented_order",
-      "detail": "Платформы Seventh Avenue → собственный вестибюль → оплаченный проход на восток к Sixth Avenue → спуск на F/M. У линий отдельные лифты из своих уровней.",
+      "detail": "Платформы Seventh Avenue → собственный вестибюль → оплаченный проход на восток к Sixth Avenue → спуск на F/M. У линий отдельные лифты из своих уровней. MTA подтверждает действующие доступные пути к платформам 1/2/3, F/M и L. Игровой маршрут не копирует конкретные лифты. Отдельная пересадка L ↔ A/C/E на 8 Av в этот узел не входит.",
       "features": [
         "paid_passage",
         "stairs",
@@ -82,11 +92,25 @@
       ],
       "label": "NYC Planning: проход 7 Av → 6 Av; MTA EL613–EL617",
       "source": "https://www.nyc.gov/assets/planning/download/pdf/plans/west-chelsea/wc_chap17_transitpeds_feis.pdf#page=7",
-      "title": "14 St · 1/2/3 ↔ Sixth Avenue F/M"
+      "title": "14 St · 1/2/3 ↔ Sixth Avenue F/M",
+      "references": [
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        },
+        {
+          "label": "MTA: реконструкция 14 St 6/7 Av",
+          "url": "https://www.mta.info/document/157731#page=21"
+        },
+        {
+          "label": "MTA Arts & Design: отделка открытых зон 14 St",
+          "url": "https://www.mta.info/document/156231#page=2"
+        }
+      ]
     },
     "132|L02": {
       "alignment": "documented_order",
-      "detail": "От платформ 1/2/3 через их вестибюль и оплаченный проход на Sixth Avenue, затем с нижнего вестибюля на остров L. У L два лифта между нижним вестибюлем и платформой.",
+      "detail": "От платформ 1/2/3 через их вестибюль и оплаченный проход на Sixth Avenue, затем с нижнего вестибюля на остров L. У L два лифта между нижним вестибюлем и платформой. MTA подтверждает действующие доступные пути к платформам 1/2/3, F/M и L. Игровой маршрут не копирует конкретные лифты. Отдельная пересадка L ↔ A/C/E на 8 Av в этот узел не входит.",
       "features": [
         "paid_passage",
         "elevator",
@@ -94,11 +118,25 @@
       ],
       "label": "MTA: EL609/610 и EL615–EL617",
       "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=601",
-      "title": "14 St / 6 Av · 1/2/3 ↔ L"
+      "title": "14 St / 6 Av · 1/2/3 ↔ L",
+      "references": [
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        },
+        {
+          "label": "MTA: реконструкция 14 St 6/7 Av",
+          "url": "https://www.mta.info/document/157731#page=21"
+        },
+        {
+          "label": "MTA Arts & Design: отделка открытых зон 14 St",
+          "url": "https://www.mta.info/document/156231#page=2"
+        }
+      ]
     },
     "142|R27": {
       "alignment": "documented_order",
-      "detail": "С платформы 1 по эскалатору в общий верхний оплаченный вестибюль (8,03 м). Далее внутри оплаты на нижний вестибюль Whitehall (эскалатор ES311, 22 ft = 6,71 м), затем к R/W. Паром находится за турникетом, на площади.",
+      "detail": "1 и R/W связаны внутри оплаты через пассажирские вестибюли. Указанные в инвентаре перепады относятся к отдельным эскалаторам, не к общей глубине станций. К парому выходят за турникеты; не считать пересадку на Whitehall безбарьерной по одному наличию лифта South Ferry.",
       "features": [
         "paid_passage",
         "escalator",
@@ -106,7 +144,17 @@
       ],
       "label": "MTA: ES371/372 и ES311/351",
       "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=635",
-      "title": "South Ferry / Whitehall · 1 ↔ R/W"
+      "title": "South Ferry / Whitehall · 1 ↔ R/W",
+      "references": [
+        {
+          "label": "MTA: действующий узел South Ferry / Whitehall",
+          "url": "https://www.mta.info/document/29001#page=19"
+        },
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        }
+      ]
     },
     "228|A36": {
       "alignment": "public_reference",
@@ -302,33 +350,63 @@
     },
     "639|M20": {
       "alignment": "public_reference",
-      "detail": "Оплаченная связь между группами платформ: Lafayette и Centre Street. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок.",
+      "detail": "Оплаченная связь между группами платформ: Lafayette и Centre Street. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок. Лифты с Lafayette Street относятся к 6. Они не означают безбарьерную пересадку на соседние части комплекса.",
       "features": [
         "paid_passage"
       ],
       "label": "NYC Planning FEIS: существующие линии Canal St",
       "source": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20",
-      "title": "Canal St · 6 ↔ J/Z"
+      "title": "Canal St · 6 ↔ J/Z",
+      "references": [
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        },
+        {
+          "label": "NYC Planning: существующие группы платформ",
+          "url": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20"
+        }
+      ]
     },
     "639|Q01": {
       "alignment": "public_reference",
-      "detail": "Оплаченная связь между группами платформ: Lafayette Street и отдельный участок под Canal Street к Manhattan Bridge. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок.",
+      "detail": "Оплаченная связь между группами платформ: Lafayette Street и отдельный участок под Canal Street к Manhattan Bridge. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок. Лифты с Lafayette Street относятся к 6. Они не означают безбарьерную пересадку на соседние части комплекса.",
       "features": [
         "paid_passage"
       ],
       "label": "NYC Planning FEIS: существующие линии Canal St",
       "source": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20",
-      "title": "Canal St · 6 ↔ N/Q"
+      "title": "Canal St · 6 ↔ N/Q",
+      "references": [
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        },
+        {
+          "label": "NYC Planning: существующие группы платформ",
+          "url": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20"
+        }
+      ]
     },
     "639|R23": {
       "alignment": "public_reference",
-      "detail": "Оплаченная связь между группами платформ: Lafayette Street и Broadway. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок.",
+      "detail": "Оплаченная связь между группами платформ: Lafayette Street и Broadway. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок. Лифты с Lafayette Street относятся к 6. Они не означают безбарьерную пересадку на соседние части комплекса.",
       "features": [
         "paid_passage"
       ],
       "label": "NYC Planning FEIS: существующие линии Canal St",
       "source": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20",
-      "title": "Canal St · 6 ↔ Broadway"
+      "title": "Canal St · 6 ↔ Broadway",
+      "references": [
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        },
+        {
+          "label": "NYC Planning: существующие группы платформ",
+          "url": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20"
+        }
+      ]
     },
     "640|M21": {
       "alignment": "documented_order",
@@ -356,7 +434,7 @@
     },
     "724|902": {
       "alignment": "public_reference",
-      "detail": "С платформы S в Times Square пройти по восточному коридору до Bryant Park, затем по связи Bryant Park / 5 Av к 7. Это не отдельный прямой коридор из S к 7 на Fifth Avenue.",
+      "detail": "Маршрут через Bryant Park к 5 Av. Проект не подтверждает независимый прямой ход S ↔ 7; в игру такой путь не добавлен.",
       "features": [
         "paid_passage",
         "intermediate_mezzanine",
@@ -364,11 +442,21 @@
       ],
       "label": "Архитектор коннектора; MTA: EL287X/EL294X/EL295X",
       "source": "https://ddp-ny.com/projects/42nd-street-connector/",
-      "title": "42 St Connector · Times Sq S ↔ 5 Av 7"
+      "title": "42 St Connector · Times Sq S ↔ 5 Av 7",
+      "references": [
+        {
+          "label": "MTA: существующий Times Shuttle Passageway, стр. 2",
+          "url": "https://www.mta.info/document/163616#page=2"
+        },
+        {
+          "label": "MTA: стадия реконструкции Bryant Park/5 Av",
+          "url": "https://capitaldashboard.mta.info/explorer?projectId=13479"
+        }
+      ]
     },
     "724|D16": {
       "alignment": "documented_order",
-      "detail": "Вестибюль Sixth Avenue → общественный переход к 7 → платформа Flushing. Документ подтверждает лестницы у IND; новые лифты в проекте 2025 года не считать автоматически открытыми.",
+      "detail": "Существующая платная связь между Sixth Avenue и платформой 7. Новая безбарьерная связь и лифты строятся; не считать их открытыми. Игровые ступени и площадки условны.",
       "features": [
         "paid_passage",
         "stairs",
@@ -376,7 +464,17 @@
       ],
       "label": "MTA C&D: существующие уровни и лестницы",
       "source": "https://www.mta.info/document/163616#page=2",
-      "title": "Bryant Park / 5 Av · 7 ↔ B/D/F/M"
+      "title": "Bryant Park / 5 Av · 7 ↔ B/D/F/M",
+      "references": [
+        {
+          "label": "MTA: существующий Times Shuttle Passageway, стр. 2",
+          "url": "https://www.mta.info/document/163616#page=2"
+        },
+        {
+          "label": "MTA: стадия реконструкции Bryant Park/5 Av",
+          "url": "https://capitaldashboard.mta.info/explorer?projectId=13479"
+        }
+      ]
     },
     "725|902": {
       "alignment": "documented_order",
@@ -392,7 +490,7 @@
     },
     "725|A27": {
       "alignment": "documented_order",
-      "detail": "От глубокого острова 7 подняться к пересадочным уровням Times Square и выйти на западный оплаченный проход в сторону Eighth Avenue. Схема показывает существующий западный коридор; новые проёмы на ней проектные.",
+      "detail": "От глубокого острова 7 подняться к пересадочным уровням Times Square и выйти на западный оплаченный проход в сторону Eighth Avenue. Схема показывает существующий западный коридор; новые проёмы на ней проектные. MTA описывает западный проход без ступеней, но его пандусы не отвечают требованиям ADA.",
       "features": [
         "paid_passage",
         "escalator",
@@ -400,7 +498,17 @@
       ],
       "label": "NYC / NYCT: существующий проход, рис. 7; MTA ES216–218",
       "source": "https://www.nyc.gov/assets/manhattancb4/downloads/pdf/no-7-subway-secaucus-extension-april2013.pdf#page=33",
-      "title": "Times Sq · 7 ↔ Port Authority A/C/E"
+      "title": "Times Sq · 7 ↔ Port Authority A/C/E",
+      "references": [
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        },
+        {
+          "label": "NYC/NYCT: западный проход, рис. 7",
+          "url": "https://www.nyc.gov/assets/manhattancb4/downloads/pdf/no-7-subway-secaucus-extension-april2013.pdf#page=33"
+        }
+      ]
     },
     "725|R16": {
       "alignment": "documented_order",
@@ -417,26 +525,50 @@
     },
     "902|A27": {
       "alignment": "public_reference",
-      "detail": "Шаттл S → зона Times Square → западный оплаченный коридор к Eighth Avenue. Это пересадка между платформами, а не вход в автобусный терминал.",
+      "detail": "Шаттл S → зона Times Square → западный оплаченный коридор к Eighth Avenue. Это пересадка между платформами, а не вход в автобусный терминал. MTA описывает западный проход без ступеней, но его пандусы не отвечают требованиям ADA.",
       "features": [
         "paid_passage",
         "intermediate_mezzanine"
       ],
       "label": "NYC / NYCT: западный коридор; MTA: пересадка S",
       "source": "https://www.nyc.gov/assets/manhattancb4/downloads/pdf/no-7-subway-secaucus-extension-april2013.pdf#page=33",
-      "title": "Times Sq · S ↔ Port Authority A/C/E"
+      "title": "Times Sq · S ↔ Port Authority A/C/E",
+      "references": [
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        },
+        {
+          "label": "NYC/NYCT: западный проход, рис. 7",
+          "url": "https://www.nyc.gov/assets/manhattancb4/downloads/pdf/no-7-subway-secaucus-extension-april2013.pdf#page=33"
+        }
+      ]
     },
     "902|D16": {
       "alignment": "documented_order",
-      "detail": "У восточного конца платформы шаттла в Times Square начинается отдельный оплаченный проход на восток к Sixth Avenue. У Bryant Park есть лестницы к платформам; отделка включает полосы керамической плитки. Проход не следует считать круглосуточным или полностью безбарьерным без отдельной проверки.",
+      "detail": "Восточный пассажирский проход от Times Sq S к Bryant Park уже существует. Новые лифты к B/D/F/M и 5 Av описаны в проекте и не считаются открытыми. Игра показывает связь между станциями, а не размеры прохода и не его расписание.",
       "features": [
         "paid_passage",
         "stairs",
         "tiled_bands"
       ],
-      "label": "di Domenico + Partners: построенный проход и фотографии",
-      "source": "https://ddp-ny.com/projects/42nd-street-connector/",
-      "title": "42 St Connector · S ↔ Bryant Park B/D/F/M"
+      "label": "MTA: существующий Times Shuttle Passageway, стр. 2",
+      "source": "https://www.mta.info/document/163616#page=2",
+      "title": "42 St Connector · S ↔ Bryant Park B/D/F/M",
+      "references": [
+        {
+          "label": "MTA: существующий Times Shuttle Passageway, стр. 2",
+          "url": "https://www.mta.info/document/163616#page=2"
+        },
+        {
+          "label": "MTA: стадия реконструкции Bryant Park/5 Av",
+          "url": "https://capitaldashboard.mta.info/explorer?projectId=13479"
+        },
+        {
+          "label": "Архитектор: фотографии готового 42 St Connector",
+          "url": "https://ddp-ny.com/projects/42nd-street-connector/"
+        }
+      ]
     },
     "902|R16": {
       "alignment": "public_reference",
@@ -462,18 +594,28 @@
     },
     "A27|R16": {
       "alignment": "public_reference",
-      "detail": "От A/C/E идти по существующему оплачиваемому коридору на восток через нижний уровень Times Square, затем к Broadway. Не подменять его рампами и лифтами автобусного терминала.",
+      "detail": "От A/C/E идти по существующему оплачиваемому коридору на восток через нижний уровень Times Square, затем к Broadway. Не подменять его рампами и лифтами автобусного терминала. MTA описывает западный проход без ступеней, но его пандусы не отвечают требованиям ADA.",
       "features": [
         "paid_passage",
         "intermediate_mezzanine"
       ],
       "label": "NYC / NYCT: существующий проход, рис. 7",
       "source": "https://www.nyc.gov/assets/manhattancb4/downloads/pdf/no-7-subway-secaucus-extension-april2013.pdf#page=33",
-      "title": "Times Sq · Port Authority A/C/E ↔ N/Q/R/W"
+      "title": "Times Sq · Port Authority A/C/E ↔ N/Q/R/W",
+      "references": [
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        },
+        {
+          "label": "NYC/NYCT: западный проход, рис. 7",
+          "url": "https://www.nyc.gov/assets/manhattancb4/downloads/pdf/no-7-subway-secaucus-extension-april2013.pdf#page=33"
+        }
+      ]
     },
     "A31|L01": {
       "alignment": "documented_order",
-      "detail": "Под общим вестибюлем находятся два острова A/C/E; ниже располагается остров конечной L. Есть отдельные лифты к обоим островам A/C/E и к L. Это не тот же комплекс, что 14 St/6 Av.",
+      "detail": "Под общим вестибюлем находятся два острова A/C/E; ниже располагается остров конечной L. Есть отдельные лифты к обоим островам A/C/E и к L. Это не тот же комплекс, что 14 St/6 Av. Комплекс 8 Av отдельно от комплекса 6 Av и 7 Av. В игровом графе нет платного коридора между ними.",
       "features": [
         "paid_passage",
         "elevator",
@@ -481,7 +623,13 @@
       ],
       "label": "MTA: EL221–EL224; этажи — NYC Planning",
       "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=618",
-      "title": "14 St / 8 Av · A/C/E ↔ L"
+      "title": "14 St / 8 Av · A/C/E ↔ L",
+      "references": [
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        }
+      ]
     },
     "A32|D20": {
       "alignment": "documented_order",
@@ -554,7 +702,7 @@
     },
     "D19|L02": {
       "alignment": "documented_order",
-      "detail": "От платформ F/M через вестибюли соответствующих направлений Sixth Avenue к нижнему вестибюлю L и на платформу. Общественные лифты к F/M и L документированы отдельно.",
+      "detail": "От платформ F/M через вестибюли соответствующих направлений Sixth Avenue к нижнему вестибюлю L и на платформу. Общественные лифты к F/M и L документированы отдельно. MTA подтверждает действующие доступные пути к платформам 1/2/3, F/M и L. Игровой маршрут не копирует конкретные лифты. Отдельная пересадка L ↔ A/C/E на 8 Av в этот узел не входит.",
       "features": [
         "paid_passage",
         "elevator",
@@ -562,7 +710,21 @@
       ],
       "label": "MTA: EL609–EL614",
       "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=601",
-      "title": "14 St / 6 Av · F/M ↔ L"
+      "title": "14 St / 6 Av · F/M ↔ L",
+      "references": [
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        },
+        {
+          "label": "MTA: реконструкция 14 St 6/7 Av",
+          "url": "https://www.mta.info/document/157731#page=21"
+        },
+        {
+          "label": "MTA Arts & Design: отделка открытых зон 14 St",
+          "url": "https://www.mta.info/document/156231#page=2"
+        }
+      ]
     },
     "E01|R25": {
       "alignment": "public_reference",
@@ -577,13 +739,23 @@
     },
     "F15|M18": {
       "alignment": "public_reference",
-      "detail": "Оплаченная пересадка F и Nassau. Действующие эскалаторы у Delancey/Essex ведут с улицы на F или в вестибюль, а не подтверждают эскалатор между платформами. Новые лифты из градостроительных чертежей не моделировать как открытые.",
+      "detail": "Оплаченная пересадка F и Nassau. Действующие эскалаторы у Delancey/Essex ведут с улицы на F или в вестибюль, а не подтверждают эскалатор между платформами. Новые лифты из градостроительных чертежей не моделировать как открытые. Городские материалы показывают проект нового выхода и лифта на Delancey; действующая связь F ↔ J/M/Z сохраняется без обещания безбарьерности.",
       "features": [
         "paid_passage"
       ],
       "label": "MTA: ES327/328, только уличные связи",
       "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=625",
-      "title": "Delancey / Essex · F ↔ J/M/Z"
+      "title": "Delancey / Essex · F ↔ J/M/Z",
+      "references": [
+        {
+          "label": "NYC: будущие вход и лифт Delancey/Essex",
+          "url": "https://www.nyc.gov/assets/manhattancb3/downloads/resources/committees/land-use/120-Essex-Street-UAP-Presentation.pdf#page=8"
+        },
+        {
+          "label": "Реестр публичных комплексов MTA",
+          "url": "https://data.ny.gov/d/4ta5-wz5s"
+        }
+      ]
     },
     "L03|R20": {
       "alignment": "documented_order",
@@ -600,33 +772,448 @@
     },
     "M20|Q01": {
       "alignment": "public_reference",
-      "detail": "Оплаченная связь между группами платформ: Centre Street и обособленный уровень под Canal Street. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок.",
+      "detail": "Оплаченная связь между группами платформ: Centre Street и обособленный уровень под Canal Street. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок. Лифты с Lafayette Street относятся к 6. Они не означают безбарьерную пересадку на соседние части комплекса.",
       "features": [
         "paid_passage"
       ],
       "label": "NYC Planning FEIS: существующие линии Canal St",
       "source": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20",
-      "title": "Canal St · J/Z ↔ N/Q"
+      "title": "Canal St · J/Z ↔ N/Q",
+      "references": [
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        },
+        {
+          "label": "NYC Planning: существующие группы платформ",
+          "url": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20"
+        }
+      ]
     },
     "M20|R23": {
       "alignment": "public_reference",
-      "detail": "Оплаченная связь между группами платформ: Centre Street и Broadway. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок.",
+      "detail": "Оплаченная связь между группами платформ: Centre Street и Broadway. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок. Лифты с Lafayette Street относятся к 6. Они не означают безбарьерную пересадку на соседние части комплекса.",
       "features": [
         "paid_passage"
       ],
       "label": "NYC Planning FEIS: существующие линии Canal St",
       "source": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20",
-      "title": "Canal St · J/Z ↔ Broadway"
+      "title": "Canal St · J/Z ↔ Broadway",
+      "references": [
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        },
+        {
+          "label": "NYC Planning: существующие группы платформ",
+          "url": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20"
+        }
+      ]
     },
     "Q01|R23": {
       "alignment": "public_reference",
-      "detail": "Оплаченная связь между группами платформ: поперечный уровень Manhattan Bridge и продольный уровень Broadway. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок.",
+      "detail": "Оплаченная связь между группами платформ: поперечный уровень Manhattan Bridge и продольный уровень Broadway. Первичный источник подтверждает связь и расположение групп, но не конкретные марши, габариты и уровни переходных площадок. Лифты с Lafayette Street относятся к 6. Они не означают безбарьерную пересадку на соседние части комплекса.",
       "features": [
         "paid_passage"
       ],
       "label": "NYC Planning FEIS: существующие линии Canal St",
       "source": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20",
-      "title": "Canal St · N/Q ↔ R/W"
+      "title": "Canal St · N/Q ↔ R/W",
+      "references": [
+        {
+          "label": "MTA: доступные публичные станции и пересадки",
+          "url": "https://www.mta.info/accessibility/stations"
+        },
+        {
+          "label": "NYC Planning: существующие группы платформ",
+          "url": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/appende-feis.pdf#page=20"
+        }
+      ]
+    }
+  },
+  "platform_signage_source": "https://data.ny.gov/d/39hk-dx4f",
+  "platform_signage": {
+    "112": {
+      "name": "168 St-Washington Hts",
+      "routes": [
+        "1"
+      ]
+    },
+    "125": {
+      "name": "59 St-Columbus Circle",
+      "routes": [
+        "1"
+      ]
+    },
+    "127": {
+      "name": "Times Sq-42 St",
+      "routes": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    "132": {
+      "name": "14 St",
+      "routes": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    "142": {
+      "name": "South Ferry",
+      "routes": [
+        "1"
+      ]
+    },
+    "228": {
+      "name": "Park Place",
+      "routes": [
+        "2",
+        "3"
+      ]
+    },
+    "229": {
+      "name": "Fulton St",
+      "routes": [
+        "2",
+        "3"
+      ]
+    },
+    "418": {
+      "name": "Fulton St",
+      "routes": [
+        "4",
+        "5"
+      ]
+    },
+    "629": {
+      "name": "59 St",
+      "routes": [
+        "4",
+        "5",
+        "6"
+      ]
+    },
+    "630": {
+      "name": "51 St",
+      "routes": [
+        "6"
+      ]
+    },
+    "631": {
+      "name": "Grand Central-42 St",
+      "routes": [
+        "4",
+        "5",
+        "6"
+      ]
+    },
+    "635": {
+      "name": "14 St-Union Sq",
+      "routes": [
+        "4",
+        "5",
+        "6"
+      ]
+    },
+    "637": {
+      "name": "Bleecker St",
+      "routes": [
+        "6"
+      ]
+    },
+    "639": {
+      "name": "Canal St",
+      "routes": [
+        "6"
+      ]
+    },
+    "640": {
+      "name": "Brooklyn Bridge-City Hall",
+      "routes": [
+        "4",
+        "5",
+        "6"
+      ]
+    },
+    "723": {
+      "name": "Grand Central-42 St",
+      "routes": [
+        "7"
+      ]
+    },
+    "724": {
+      "name": "5 Av",
+      "routes": [
+        "7"
+      ]
+    },
+    "725": {
+      "name": "Times Sq-42 St",
+      "routes": [
+        "7"
+      ]
+    },
+    "901": {
+      "name": "Grand Central-42 St",
+      "routes": [
+        "S"
+      ]
+    },
+    "902": {
+      "name": "Times Sq-42 St",
+      "routes": [
+        "S"
+      ]
+    },
+    "A09": {
+      "name": "168 St",
+      "routes": [
+        "A",
+        "C"
+      ]
+    },
+    "A12": {
+      "name": "145 St",
+      "routes": [
+        "A",
+        "C"
+      ]
+    },
+    "A24": {
+      "name": "59 St-Columbus Circle",
+      "routes": [
+        "A",
+        "C",
+        "B",
+        "D"
+      ]
+    },
+    "A27": {
+      "name": "42 St-Port Authority Bus Terminal",
+      "routes": [
+        "A",
+        "C",
+        "E"
+      ]
+    },
+    "A31": {
+      "name": "14 St",
+      "routes": [
+        "A",
+        "C",
+        "E"
+      ]
+    },
+    "A32": {
+      "name": "W 4 St-Wash Sq",
+      "routes": [
+        "A",
+        "C",
+        "E"
+      ]
+    },
+    "A36": {
+      "name": "Chambers St",
+      "routes": [
+        "A",
+        "C"
+      ]
+    },
+    "A38": {
+      "name": "Fulton St",
+      "routes": [
+        "A",
+        "C"
+      ]
+    },
+    "B08": {
+      "name": "Lexington Av/63 St",
+      "routes": [
+        "M",
+        "Q"
+      ]
+    },
+    "D13": {
+      "name": "145 St",
+      "routes": [
+        "B",
+        "D"
+      ]
+    },
+    "D16": {
+      "name": "42 St-Bryant Pk",
+      "routes": [
+        "B",
+        "D",
+        "F",
+        "M"
+      ]
+    },
+    "D17": {
+      "name": "34 St-Herald Sq",
+      "routes": [
+        "B",
+        "D",
+        "F",
+        "M"
+      ]
+    },
+    "D19": {
+      "name": "14 St",
+      "routes": [
+        "F",
+        "M"
+      ]
+    },
+    "D20": {
+      "name": "W 4 St-Wash Sq",
+      "routes": [
+        "B",
+        "D",
+        "F",
+        "M"
+      ]
+    },
+    "D21": {
+      "name": "Broadway-Lafayette St",
+      "routes": [
+        "B",
+        "D",
+        "F",
+        "M"
+      ]
+    },
+    "E01": {
+      "name": "World Trade Center",
+      "routes": [
+        "E"
+      ]
+    },
+    "F11": {
+      "name": "Lexington Av/53 St",
+      "routes": [
+        "E",
+        "F"
+      ]
+    },
+    "F15": {
+      "name": "Delancey St-Essex St",
+      "routes": [
+        "F"
+      ]
+    },
+    "L01": {
+      "name": "8 Av",
+      "routes": [
+        "L"
+      ]
+    },
+    "L02": {
+      "name": "6 Av",
+      "routes": [
+        "L"
+      ]
+    },
+    "L03": {
+      "name": "14 St-Union Sq",
+      "routes": [
+        "L"
+      ]
+    },
+    "M18": {
+      "name": "Delancey St-Essex St",
+      "routes": [
+        "M",
+        "J",
+        "Z"
+      ]
+    },
+    "M20": {
+      "name": "Canal St",
+      "routes": [
+        "J",
+        "Z"
+      ]
+    },
+    "M21": {
+      "name": "Chambers St",
+      "routes": [
+        "J",
+        "Z"
+      ]
+    },
+    "M22": {
+      "name": "Fulton St",
+      "routes": [
+        "J",
+        "Z"
+      ]
+    },
+    "Q01": {
+      "name": "Canal St",
+      "routes": [
+        "N",
+        "Q"
+      ]
+    },
+    "R11": {
+      "name": "Lexington Av/59 St",
+      "routes": [
+        "N",
+        "R",
+        "W"
+      ]
+    },
+    "R16": {
+      "name": "Times Sq-42 St",
+      "routes": [
+        "N",
+        "Q",
+        "R",
+        "W"
+      ]
+    },
+    "R17": {
+      "name": "34 St-Herald Sq",
+      "routes": [
+        "N",
+        "Q",
+        "R",
+        "W"
+      ]
+    },
+    "R20": {
+      "name": "14 St-Union Sq",
+      "routes": [
+        "N",
+        "Q",
+        "R",
+        "W"
+      ]
+    },
+    "R23": {
+      "name": "Canal St",
+      "routes": [
+        "R",
+        "W"
+      ]
+    },
+    "R25": {
+      "name": "Cortlandt St",
+      "routes": [
+        "R",
+        "W"
+      ]
+    },
+    "R27": {
+      "name": "Whitehall St-South Ferry",
+      "routes": [
+        "R",
+        "W"
+      ]
     }
   }
 }

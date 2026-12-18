@@ -8,6 +8,7 @@ const TEXT := Color("#eef4fa")
 const MUTED := Color("#a9b9c9")
 const ACCENT := Color("#299886")
 const LINE_CATALOG := "res://data/manhattan_line_descriptions.json"
+const JUNCTION_CATALOG := "res://data/nyc_public_junctions.json"
 const REFERENCE_INK := Color("#15171a")
 const REFERENCE_EDGE := Color("#3e4247")
 const REFERENCE_MUTED := Color("#bfc4ca")
@@ -55,6 +56,9 @@ var _current_line_station: Label
 var _line_badges: HFlowContainer
 var _line_scroll: ScrollContainer
 var _line_body: VBoxContainer
+var _citywide := false
+var _junctions: Array = []
+var _junction_source := ""
 var _line_cards: Dictionary = {}
 var _line_aliases: Dictionary = {}
 var _line_route := ""
@@ -62,7 +66,8 @@ var _line_choices: Array[String] = []
 var _last_line_station := -2
 var _line_context_dirty := true
 
-func setup(stops: Array, on_select: Callable, on_overview: Callable, on_return: Callable) -> void:
+func setup(stops: Array, on_select: Callable, on_overview: Callable, on_return: Callable, citywide := false) -> void:
+	_citywide = citywide
 	_on_select = on_select
 	_on_overview = on_overview
 	_on_return = on_return
@@ -285,6 +290,11 @@ func _load_line_catalog() -> void:
 	if parsed is Dictionary:
 		_line_cards = parsed.get("lines", {})
 		_line_aliases = parsed.get("aliases", {})
+	if FileAccess.file_exists(JUNCTION_CATALOG):
+		var public_junctions: Variant = JSON.parse_string(FileAccess.get_file_as_string(JUNCTION_CATALOG))
+		if public_junctions is Dictionary:
+			_junctions = public_junctions.get("junctions", [])
+			_junction_source = str(public_junctions.get("source", ""))
 
 func _build_line_page(content: VBoxContainer) -> void:
 	_line_page = VBoxContainer.new()
@@ -454,14 +464,19 @@ func _render_line_details(station: Station) -> void:
 ")
 	if not variants.is_empty():
 		_add_reference_section("ВАРИАНТЫ", variants)
-	var game: Dictionary = card.get("game", {})
-	var game_scope := str(game.get("scope_ru", game.get("scope", "")))
-	var differences := _joined_lines(game.get("differences_ru", game.get("differences", [])), "
+	if _citywide:
+		_add_reference_section("В CITY BELOW",
+			"Станции ниже доступны в 3D. Пути и переходы схематические. Расписание игровое.")
+		_add_public_junctions()
+	else:
+		var game: Dictionary = card.get("game", {})
+		var game_scope := str(game.get("scope_ru", game.get("scope", "")))
+		var differences := _joined_lines(game.get("differences_ru", game.get("differences", [])), "
 ")
-	if not differences.is_empty():
-		game_scope = (game_scope + "
+		if not differences.is_empty():
+			game_scope = (game_scope + "
 " if not game_scope.is_empty() else "") + differences
-	_add_reference_section("В CITY BELOW", game_scope)
+		_add_reference_section("В CITY BELOW", game_scope)
 	var official := str(card.get("official_url", ""))
 	if official.begins_with("https://www.mta.info/") or official.begins_with("https://new.mta.info/"):
 		var link := LinkButton.new()
@@ -478,7 +493,8 @@ func _render_line_details(station: Station) -> void:
 	for on_route in _stations:
 		if _line_route in on_route.routes:
 			stations_on_line += 1
-	_line_body.add_child(_reference_text("ОСТАНОВКИ В ИГРЕ · МАНХЭТТЕН (%d)" % stations_on_line, 11, REFERENCE_MUTED))
+	var stop_heading := "ОСТАНОВКИ В ИГРЕ (%d)" if _citywide else "ОСТАНОВКИ В ИГРЕ · МАНХЭТТЕН (%d)"
+	_line_body.add_child(_reference_text(stop_heading % stations_on_line, 11, REFERENCE_MUTED))
 	_line_body.add_child(_reference_text("Перечень, не порядок движения", 11, REFERENCE_MUTED))
 	for i in _stations.size():
 		var stop := _stations[i]
@@ -494,6 +510,22 @@ func _render_line_details(station: Station) -> void:
 		var name := _reference_text(("◆  " if here else "") + stop.name, 12, Color.WHITE if here else REFERENCE_MUTED)
 		row.add_child(_margin(name, 5))
 		_line_body.add_child(row)
+
+func _add_public_junctions() -> void:
+	var descriptions := PackedStringArray()
+	for entry: Dictionary in _junctions:
+		if _line_route in entry.get("routes", []):
+			descriptions.append("%s. %s" % [entry.name, entry.summary_ru])
+	if descriptions.is_empty():
+		return
+	_add_reference_section("КАК РАСХОДЯТСЯ ЛИНИИ", "\n".join(descriptions))
+	if _junction_source.begins_with("https://future.mta.info/"):
+		var link := LinkButton.new()
+		link.text = "Отчёт MTA о развилках ↗"
+		link.uri = _junction_source
+		link.add_theme_color_override("font_color", Color("#a9d7e3"))
+		link.add_theme_font_size_override("font_size", 12)
+		_line_body.add_child(link)
 
 func _add_reference_section(heading: String, details: String) -> void:
 	if details.strip_edges().is_empty():

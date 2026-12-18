@@ -256,6 +256,13 @@ func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callabl
     set_meta("detailed_cars", _detailed.size())
 
 
+func reset_after_time_warp() -> void:
+    _poses.clear()
+    _door_cars.clear()
+    for state: Dictionary in _detailed.values():
+        state.node.reset_motion()
+
+
 func clear() -> void:
     for batch in _batches:
         batch.multimesh.visible_instance_count = 0

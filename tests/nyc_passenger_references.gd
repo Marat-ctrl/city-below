@@ -86,22 +86,25 @@ func verify_transfer_signs(evidence: RefCounted) -> void:
     root.add_child(passage)
     passage.build(Vector3.ZERO,Vector3(0,0,-80),"Yankee Stadium","schematic",
         Vector3.ZERO,Vector3.ZERO,layout,"414","D11")
-    var labels: Array[Label3D] = []
+    var toward_b_d: Array[String] = []
+    var toward_4: Array[String] = []
+    var titles := 0
     for child in passage.get_children():
-        if child is Label3D:
-            labels.append(child)
-    var trains_to_b_d := false
-    var trains_back_to_4 := false
-    var caveat_visible := false
-    for label in labels:
-        if label.position.z > -5.0 and label.text == "↑  B / D trains":
-            trains_to_b_d = true
-        if label.position.z < -75.0 and label.text == "↑  4 trains":
-            trains_back_to_4 = true
-        if label.text == "Schematic passage":
-            caveat_visible = true
-    check(trains_to_b_d and trains_back_to_4, "opposite passage portals point to the correct train groups")
-    check(caveat_visible, "a sourced link still marks its game passage schematic")
+        if not child is Label3D: continue
+        var label := child as Label3D
+        if label.get_meta("wayfinding",false) and "Yankee Stadium" in label.text:
+            titles += 1
+        var route := String(label.get_meta("route_code",""))
+        if route.is_empty(): continue
+        if label.position.z > -5.0 and label.basis.z.z > .8:
+            toward_b_d.append(route)
+        if label.position.z < -75.0 and label.basis.z.z < -.8:
+            toward_4.append(route)
+    check(toward_b_d == ["B","D"] and toward_4 == ["4"],
+        "opposite passage portals point to the correct train groups")
+    check(titles == 4, "both sides of both signs name the station")
+    check(passage.get_meta("layout","") == "Schematic passage",
+        "a sourced link still marks its game passage schematic")
     passage.free()
 
 func check(ok: bool, label: String) -> void:

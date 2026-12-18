@@ -67,6 +67,10 @@ var selector := MapSelector.new()
 var borough_map := BoroughMap.new()
 var controls_reference := ControlsReference.new()
 var arrivals := Arrivals.new()
+var _wait_message := ""
+var _wait_message_until := 0
+var _wait_shown := ""
+var _wait_available := false
 var city_heights: Dictionary = {}
 var transfer_layouts: Dictionary = {}
 var body := CharacterBody3D.new()
@@ -123,6 +127,7 @@ func _ready() -> void:
     arrivals.name = "NextTrainBoard"
     add_child(arrivals)
     arrivals.setup(_arrival_rows,_arrival_title,_arrival_hidden)
+    arrivals.wait_requested.connect(wait_for_train)
     _load_network.call_deferred()
 
 func _arrival_rows() -> Array:
@@ -136,6 +141,61 @@ func _arrival_title() -> String:
 
 func _arrival_hidden() -> bool:
     return controls_blocked() or controls_reference.opened or street_active or fullscreen_passage() or passenger.is_aboard()
+
+
+func _can_wait_for_train() -> bool:
+    return network_built and current_index >= 0 and not _arrival_hidden() \
+        and PassengerRide.is_on_platform(body.global_position,_boarding_platform())
+
+
+func _update_train_wait_button() -> void:
+    var can_wait := _can_wait_for_train()
+    var message := _wait_message if Time.get_ticks_msec() < _wait_message_until else ""
+    if _wait_available == can_wait and _wait_shown == message: return
+    _wait_available = can_wait
+    _wait_shown = message
+    arrivals.set_wait_state(can_wait,message)
+
+
+func wait_for_train() -> Dictionary:
+    if not _can_wait_for_train(): return {}
+    var platform := _boarding_platform()
+    var has_door := _same_deck_door.bind(platform,body.global_position)
+    var stop := String(stops[current_index].id)
+    var arrival := traffic.skip_to_boardable_arrival(stop,has_door)
+    if arrival.is_empty():
+        _wait_message = "На этой платформе нет посадки"
+    elif bool(arrival.get("at_station",false)):
+        _wait_message = "Поезд %s уже у платформы" % arrival.route
+    else:
+        _wait_message = "Поезд %s через %d с" % [arrival.route,ceili(float(arrival.seconds)-.0001)]
+    _wait_message_until = Time.get_ticks_msec()+3800
+    var advanced := float(arrival.get("advanced_seconds",0.0))
+    if advanced > 0.0:
+        if outer_traffic != null: outer_traffic.advance(advanced)
+        map_train_timer = 0.0
+        _refresh_train_maps()
+        train_draw.reset_after_time_warp()
+        _render_station_trains(0.0)
+        _update_transfer_hint()
+    _update_train_wait_button()
+    arrivals.refresh()
+    return arrival
+
+func _same_deck_door(poses: Array[Transform3D], platform: Dictionary, feet: Vector3) -> bool:
+    var frame: Transform3D = platform.frame
+    var inverse := frame.affine_inverse()
+    var deck := signf((inverse*feet).x)
+    var island: bool = platform.form == "island"
+    for pose in poses:
+        var side := PassengerRide.platform_side(pose,platform)
+        if side == 0: continue
+        if island: return true
+        for z: float in PassengerRide.DOOR_Z:
+            var landing := PassengerRide.doorway_landing(pose,side,z,platform)
+            if landing.is_finite() and signf((inverse*landing).x) == deck: return true
+    return false
+
 
 func fullscreen_passage() -> bool:
     return is_instance_valid(active_passage) or is_instance_valid(exit_preview)
@@ -187,7 +247,7 @@ func _load_network() -> void:
     else:
         outer_traffic = MapServiceFeed.make_service(MapServiceFeed.read_city())
     add_child(selector)
-    selector.setup(stops, select_station, show_overview, return_to_line_one)
+    selector.setup(stops, select_station, show_overview, return_to_line_one, citywide_mode)
     _build_transfer_controls()
     add_child(borough_map)
     borough_map.setup(lines,stops,position_on_map)
@@ -202,6 +262,7 @@ func _load_network() -> void:
         select_station(_first_station())
         show_overview()
     network_built = true
+    _update_train_wait_button()
     network_ready.emit()
 
 func _process(delta: float) -> void:
@@ -209,6 +270,7 @@ func _process(delta: float) -> void:
     traffic.advance(delta)
     if passenger.is_aboard(): _follow_passenger()
     if outer_traffic != null: outer_traffic.advance(delta)
+    _update_train_wait_button()
     map_train_timer += delta
     if map_train_timer >= .17:
         map_train_timer = fmod(map_train_timer,.17)
@@ -675,6 +737,7 @@ func _map_open_changed(opened: bool) -> void:
         borough_map.remember_mouse_mode(previous)
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     selector.map_open = opened
+    _update_train_wait_button()
 
 func show_overview() -> void:
     selector.close_station_panel()
@@ -687,6 +750,7 @@ func select_station(index: int) -> void:
     if index < 0 or index >= stops.size(): return
     if passenger.is_aboard(): _end_passenger_ride()
     passenger_notice_until = 0
+    _wait_message_until = 0
     _show_station(index,true)
 
 
@@ -724,6 +788,7 @@ func _show_station(index: int, place_observer: bool) -> void:
     selector.set_current_station(index)
     transfer_hud.show()
     _update_transfer_hint()
+    _update_train_wait_button()
     arrivals.refresh()
     var outside: bool = station["environment"] != "tunnel"
     _scene_lighting(outside)
@@ -1182,7 +1247,13 @@ func start_transfer(target: int) -> bool:
     active_passage = Passage.new()
     active_passage.name = "ActivePaidPassage"
     add_child(active_passage)
-    var recipe := evidence.pair(String(stops[current_index]["id"]),String(stops[target]["id"]))
+    var from_stop: Dictionary = stops[current_index]
+    var to_stop: Dictionary = stops[target]
+    var recipe := evidence.pair(String(from_stop.id),String(to_stop.id)).duplicate()
+    recipe["platform_names"] = {String(from_stop.id):String(from_stop.name),String(to_stop.id):String(to_stop.name)}
+    var route_labels: Dictionary = recipe.get("platform_routes",{}).duplicate()
+    route_labels.merge({String(from_stop.id):" / ".join(from_stop.routes),String(to_stop.id):" / ".join(to_stop.routes)})
+    recipe["platform_routes"] = route_labels
     var features: Array = recipe.get("features",[])
     var material_variant := "tile_bands" if "tiled_bands" in features else "schematic"
     var title := String(recipe.get("title","%s / %s" % [stops[current_index]["name"],stops[target]["name"]]))
@@ -1300,6 +1371,10 @@ func _unhandled_input(event: InputEvent) -> void:
             get_viewport().set_input_as_handled()
         elif event.physical_keycode == KEY_E:
             _transfer_key()
+            get_viewport().set_input_as_handled()
+        elif (event.physical_keycode == KEY_J or (event.physical_keycode == KEY_NONE and event.keycode == KEY_J)) \
+                and not (event.ctrl_pressed or event.meta_pressed or event.alt_pressed or event.shift_pressed):
+            wait_for_train()
             get_viewport().set_input_as_handled()
     if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
         Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

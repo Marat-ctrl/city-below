@@ -91,12 +91,15 @@ static func _over_platform(local: Vector3, platform: Dictionary, margin: float) 
     return width >= float(platform.edge)+margin and width <= float(platform.outer)-margin
 
 
-func boarding_point(cars: Array, platform: Dictionary, feet: Vector3) -> Dictionary:
-    if platform.is_empty(): return {}
+static func is_on_platform(feet: Vector3, platform: Dictionary) -> bool:
+    if platform.is_empty(): return false
     var frame: Transform3D = platform.frame
     var local := frame.affine_inverse()*feet
-    if absf(local.y-PLATFORM_Y) > .32 or not _over_platform(local,platform,-.06):
-        return {}
+    return absf(local.y-PLATFORM_Y) <= .32 and _over_platform(local,platform,-.06)
+
+
+func boarding_point(cars: Array, platform: Dictionary, feet: Vector3) -> Dictionary:
+    if not is_on_platform(feet,platform): return {}
     var nearest: Dictionary = {}
     var best := 1.58 * 1.58
     for car: Dictionary in cars:

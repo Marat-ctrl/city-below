@@ -3,6 +3,12 @@ extends Node3D
 ## Finish references, not plans: https://commons.wikimedia.org/wiki/File:Dey_Street_Concourse_(27618340356).jpg
 ## https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=12
 
+const StationSigns := preload("res://scripts/manhattan/station_kit.gd")
+const GUIDE_FAR := 48.0
+const GUIDE_WIDTH := 2.46
+const GUIDE_HEIGHT := .43
+const DARK_GLYPHS := ["N","Q","R","W","G","L"]
+
 const HALF_WIDTH := 1.46
 const HEIGHT := 2.75
 const LANDING := 1.25
@@ -37,7 +43,9 @@ const FINISH := {
     "floor": Color("#858178"), "tile": Color("#c9c7be"),
     "soffit": Color("#b1b3ae"), "steel": Color("#a09f98"), "trim": Color("#272c2f"),
     "lamp": Color("#fff5e8"), "step": Color("#5e5e58"), "step_edge": Color("#cba64a"),
-    "escalator": Color("#5c686b")
+    "escalator": Color("#5c686b"), "wayfinding": Color("#1b2326"),
+    "portal": Color("#636c68"), "portal_edge": Color("#c4c7b9"),
+    "threshold": Color("#a49d83")
 }
 const FINISH_SHADER := """
 shader_type spatial;
@@ -118,6 +126,7 @@ var _points := PackedVector3Array()
 var _world_origin := Vector3.ZERO
 var _tiles: Shader
 var _heading := "Transfer"
+var _guide_count := 0
 var _tile_bands := false
 var _profile: Array[Vector3] = []
 var _flight_material := ""
@@ -136,6 +145,8 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
     _world_origin = global_position
     _tile_bands = kind == "tile_bands"
     _fixture_index = 0
+    _guide_count = 0
+    set_meta("decorative_portals",0)
     _wall_travel = Vector2.ZERO
     _heading = title.strip_edges() if not title.strip_edges().is_empty() else "Transfer"
     var first_anchor := a - _world_origin
@@ -185,20 +196,29 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
             travelled += spans[i]
         if i + 1 < route.size() - 1:
             _corner(route[i], route[i + 1], route[i + 2])
-    var caveat := display_kind if _profile.is_empty() else "Documented levels / schematic layout"
+    var station_names: Dictionary = recipe.get("platform_names",{})
     var end_routes: Dictionary = recipe.get("platform_routes",{})
-    var from_routes := String(end_routes.get(from_id,""))
-    var to_routes := String(end_routes.get(to_id,""))
-    _wayfinding(first, route[1], caveat, to_routes, from_routes)
-    _wayfinding(last, route[-2], caveat, from_routes, to_routes)
-    _recess(first, route[1])
-    if kind in ["street", "outside", "out_of_system", "street_transfer"]:
-        # The street can see into the isolated shell, but only through its real opening.
+    var from_routes := _route_codes(String(end_routes.get(from_id,"")))
+    var to_routes := _route_codes(String(end_routes.get(to_id,"")))
+    var is_public_exit := kind in ["street","outside","out_of_system","street_transfer"]
+    var first_name := String(station_names.get(from_id,"To platforms" if is_public_exit else "Platforms"))
+    var last_name := String(station_names.get(to_id,_heading))
+    if is_public_exit:
+        var name := String(recipe.get("street_name","")).strip_edges()
+        last_name = "Exit" if name.is_empty() else "Exit   " + name
+    _wayfinding(first,route[1],last_name,first_name,to_routes,from_routes)
+    _wayfinding(last,route[-2],first_name,last_name,from_routes,to_routes)
+    _portal_frame(first,route[1])
+    _recess(first,route[1])
+    if is_public_exit:
+        # Keep the street approach open even though the rest of the staged shell is isolated.
         _portal_origin = last + _world_origin
         _portal_out = _flat_heading(route[-2],last)
     else:
         _portal_out = Vector3.ZERO
-        _recess(last, route[-2])
+        _portal_frame(last,route[-2])
+        _recess(last,route[-2])
+    set_meta("route_note","Documented levels / schematic layout" if not _profile.is_empty() else display_kind)
     _finish_meshes()
 
 
@@ -574,34 +594,95 @@ func _lamp(at: Vector3, along: Vector3, length: float) -> void:
     add_child(pool)
 
 
-func _wayfinding(from: Vector3, toward: Vector3, caveat: String,
-        onward_routes: String, local_routes: String) -> void:
-    var forward := _flat_heading(from, toward)
-    var center := from + forward * .64 + Vector3.UP * 2.34
-    var y := atan2(-forward.x, -forward.z)
+func _portal_frame(anchor: Vector3, interior: Vector3) -> void:
+    var direction := _flat_heading(anchor,interior)
+    if direction.is_zero_approx(): return
+    var right := Vector3.UP.cross(direction)
+    var at := anchor - direction*.19
+    for side: int in [-1,1]:
+        var jamb := at + right*(side*(HALF_WIDTH-.049))
+        _box("portal",jamb + Vector3.UP*1.325,Vector3(.108,2.65,.152),direction)
+        _box("portal_edge",jamb - right*(side*.059) + Vector3.UP*1.326,
+            Vector3(.016,2.642,.094),direction)
+    _box("portal",at + Vector3.UP*2.661,Vector3(HALF_WIDTH*2.0,.158,.15),direction)
+    _box("portal_edge",at + Vector3.UP*2.591,Vector3(HALF_WIDTH*2.0-.17,.020,.132),direction)
+    _box("threshold",anchor + direction*.068 + Vector3.UP*.004,
+        Vector3(HALF_WIDTH*2.0-.23,.009,.202),direction)
+    set_meta("decorative_portals",int(get_meta("decorative_portals",0))+1)
+
+
+func _route_codes(value: String) -> Array[String]:
+    var routes: Array[String] = []
+    for token in value.replace("/"," ").replace(","," ").split(" ",false):
+        var code := token.strip_edges().to_upper()
+        if code in ["GS","FS","H"]: code = "S"
+        if code in StationSigns.ROUTE_COLORS and code not in routes:
+            routes.append(code)
+            if routes.size() == 8: break
+    return routes
+
+
+func _wayfinding(from: Vector3, toward: Vector3, onward: String, reverse: String,
+        onward_routes: Array[String], reverse_routes: Array[String]) -> void:
+    var forward := _flat_heading(from,toward)
+    if forward.is_zero_approx(): return
+    var run := Vector2(toward.x-from.x,toward.z-from.z).length()
+    var sign_at := minf(2.84,run*.72)
+    var center := from.lerp(toward,sign_at/run) + Vector3.UP*2.324
     var side := Vector3.UP.cross(forward)
-    _box("trim", center, Vector3(2.53, .38, .070), forward)
-    for x in [-.99, .99]:
-        _box("trim", center + side * x + Vector3.UP * .267, Vector3(.036, .31, .038), forward)
-    var next := _heading if onward_routes.is_empty() else onward_routes + " trains"
-    var platforms := "Platforms" if local_routes.is_empty() else local_routes + " platforms"
-    _text("↑  " + next, center - forward * .040 + Vector3.UP * .064, y,
-        minf(.171, 4.48 / maxi(12, next.length())))
-    _text(caveat, center - forward * .040 - Vector3.UP * .094, y, .094)
-    _text(platforms, center + forward * .040, y + PI, .15)
+    _box("wayfinding",center,Vector3(GUIDE_WIDTH,GUIDE_HEIGHT,.070),forward)
+    _box("portal_edge",center+Vector3.UP*(GUIDE_HEIGHT*.5-.011),
+        Vector3(GUIDE_WIDTH,.021,.075),forward)
+    for x in [-.99,.99]:
+        _box("portal",center+side*x+Vector3.UP*.311,Vector3(.036,.202,.038),forward)
+    _guide_face(center-forward*.046,-forward,"↑   " + onward,onward_routes)
+    _guide_face(center+forward*.046,forward,"↑   " + reverse,reverse_routes)
 
 
-func _text(copy: String, at: Vector3, yaw: float, height: float) -> void:
+func _guide_face(center: Vector3, normal: Vector3, name: String, routes: Array[String]) -> void:
+    var direction := Basis.looking_at(-normal,Vector3.UP)
+    var title_height := .070 if not routes.is_empty() else .0
+    var title := _text("PassageGuide",name,center+Vector3.UP*title_height,direction,.157,GUIDE_WIDTH-.17)
+    title.set_meta("wayfinding",true)
+    if routes.is_empty(): return
+    for i in routes.size():
+        var route := routes[i]
+        var position := center+direction.x*((float(i)-(routes.size()-1)*.5)*.254)+Vector3.DOWN*.100
+        var express := route in ["6X","7X","FX"]
+        var slices := 4 if express else 16
+        var ring: Array[Vector3] = [position]
+        var uv: Array[Vector2] = [Vector2.ZERO]
+        for j in slices + 1:
+            var turn := TAU*j/float(slices)
+            ring.append(position + (direction.x*cos(turn)+Vector3.UP*sin(turn))*.095)
+            uv.append(Vector2.ONE)
+        _polygon("route:" + str(StationSigns.ROUTE_COLORS[route]),ring,uv,normal,false)
+        var code := route.left(1) if express else "SI" if route == "SI" else route
+        var label := _text("PassageRoute",code,position+normal*.006,direction,.127,.146,
+            Color("#161c1a") if route in DARK_GLYPHS else Color("#fffcf6"))
+        label.set_meta("route_code",route)
+
+
+func _text(prefix: String, copy: String, at: Vector3, basis: Basis, height: float,
+        width: float, color := Color("#faf5eb")) -> Label3D:
     var label := Label3D.new()
+    label.name = "%s%02d" % [prefix,_guide_count]
+    _guide_count += 1
     label.text = copy
-    label.position = at
-    label.rotation.y = yaw
+    label.transform = Transform3D(basis,at)
+    var font := ThemeDB.get_fallback_font()
+    label.font = font
     label.font_size = 60
-    label.pixel_size = height / 60.0
-    label.modulate = Color("#faf5eb")
+    var pixels := font.get_string_size(copy,HORIZONTAL_ALIGNMENT_LEFT,-1.0,label.font_size).x
+    label.pixel_size = minf(height/label.font_size,width/maxf(pixels,1.0))
+    label.modulate = color
     label.outline_size = 0
     label.double_sided = false
+    label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    label.visibility_range_end = GUIDE_FAR
+    label.visibility_range_end_margin = 4.0
     add_child(label)
+    return label
 
 
 func _box(key: String, at: Vector3, size: Vector3, forward: Vector3) -> void:
@@ -689,7 +770,8 @@ func _material(key: String) -> Material:
         _tiles.code = FINISH_SHADER
     var material := ShaderMaterial.new()
     material.shader = _tiles
-    var color: Color = FINISH.get(key,Color("#a76b3d"))
+    var is_route := key.begins_with("route:")
+    var color: Color = Color(key.trim_prefix("route:")) if is_route else FINISH.get(key,Color("#a76b3d"))
     if key == "tile":
         material.set_shader_parameter("wall_finish",true)
         material.set_shader_parameter("tiled_bands",_tile_bands)
@@ -705,5 +787,5 @@ func _material(key: String) -> Material:
         material.set_shader_parameter("portal_size",Vector2(HALF_WIDTH,HEIGHT))
     var module := Vector2(.42, .42) if key == "floor" else Vector2(.244, .244) if key == "tile" else Vector2.ZERO
     material.set_shader_parameter("module", module)
-    material.set_shader_parameter("emission_strength",1.12 if key == "lamp" else .044)
+    material.set_shader_parameter("emission_strength",1.12 if key == "lamp" or is_route else .044)
     return material
