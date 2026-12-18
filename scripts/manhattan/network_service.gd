@@ -57,6 +57,7 @@ class Corridor:
     var track_rights := PackedVector3Array()
     var track_widths := PackedFloat32Array()
     var hidden_spans: Array[Vector2] = []
+    var turnout: Dictionary = {}
 
 
 class Run:
@@ -89,7 +90,8 @@ var _paced_runs: Array[Run] = []
 func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
         align_at: Callable = Callable(), spacing_at: Callable = Callable(),
         lead_at: Callable = Callable(), allows_span: Callable = Callable(),
-        correct_path: Callable = Callable(), guide_right: Callable = Callable()) -> void:
+        correct_path: Callable = Callable(), guide_right: Callable = Callable(),
+        terminal_turnout: Callable = Callable()) -> void:
     _runs.clear()
     _runs_by_id.clear()
     _spacing_enabled = false
@@ -135,6 +137,7 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
             var trim: Dictionary = line.get("trim_bad_tail",{})
             if trim.has(index) and not calls.is_empty():
                 _trim_tail(corridor,float(calls[-1].distance)+HALF_CONSIST+2.0,allows_span)
+            if terminal_turnout.is_valid(): _bind_turnout(corridor,terminal_turnout.call(route))
             _add_runs(corridor,calls)
     sampler.free()
 
@@ -255,12 +258,13 @@ func _reserve_departures(grid: Dictionary, planned: Dictionary) -> void:
         var segment := _segment(run,now)
         var leg := run.legs[segment]
         if leg.kind != Leg.OFFSTAGE and leg.kind != Leg.TURNBACK: continue
+        if leg.kind==Leg.TURNBACK and _has_terminal_road(run.corridor,String(leg.station_id)): continue
         var remaining := run.start_times[segment+1]-now
         if leg.kind == Leg.TURNBACK: remaining -= TERMINAL_CLOSED_HOLD
         if remaining <= 0.0 or remaining > SPACING_STEP+.000001: continue
         var next := run.legs[(segment+1)%run.legs.size()]
         var head := {"run":run,"distance":next.distance,"direction":next.direction,
-            "track_side":float(next.direction)}
+            "track_side":_physical_side(run.corridor,int(next.direction))}
         if not _has_rail(head): continue
         var departure := _spacing_sample(head)
         var center: Vector3 = departure.pose.origin
@@ -300,16 +304,36 @@ func _merge_speed(sample: Dictionary, peer: Dictionary) -> float:
     return CRUISE
 
 
+func _berth_clearance(head: Dictionary) -> float:
+    var run: Run = head.run
+    var turnout := run.corridor.turnout
+    if turnout.is_empty(): return INF
+    var advance := int(turnout.departure)
+    var front := (float(head.distance)-float(turnout.gate))*advance
+    var back := front-2.0*HALF_BODY_CENTRES*int(head.direction)*advance
+    return minf(front,back)-(HALF_CONSIST-HALF_BODY_CENTRES)
+
+
+func _berth_key(run: Run) -> String:
+    return "%s:%s" % [run.corridor.route,run.corridor.turnout.station_id]
+
+
 func _prepare_spacing() -> void:
     _refresh_heads()
     var live: Array[Dictionary] = []
     var grid := {}
+    var occupied_berths := {}
     for head: Dictionary in _head_rows:
         var run: Run = head.run
         if run.corridor.traffic_source == "overview_only" or not head.rail_visible or not _has_rail(head):
             continue
         var sample := _spacing_sample(head)
         live.append(sample)
+        var clearance := _berth_clearance(head)
+        if clearance<=0.0:
+            var key := _berth_key(run)
+            if not occupied_berths.has(key) or clearance<float(occupied_berths[key].clearance):
+                occupied_berths[key] = {"run":run,"clearance":clearance}
         var cell := _spacing_cell(sample.pose.origin)
         if not grid.has(cell): grid[cell] = []
         grid[cell].append(sample)
@@ -322,6 +346,13 @@ func _prepare_spacing() -> void:
         var forward := -base.basis.z
         var cell := _spacing_cell(base.origin)
         var allowed := CRUISE
+        if not run.corridor.turnout.is_empty() and int(head.direction)!=int(run.corridor.turnout.departure):
+            var owner: Dictionary = occupied_berths.get(_berth_key(run),{})
+            if not owner.is_empty() and owner.run!=run:
+                # Protect the one used berth and the existing crossover until the departing tail clears.
+                var stopping_room := maxf(0.0,_berth_clearance(head)-SPACING_BUFFER)
+                allowed = minf(allowed,sqrt(2.0*SPACING_BRAKE*stopping_room))
+                if stopping_room<2.0: allowed = minf(allowed,stopping_room*.60)
         var nominal := maxf(float(head.nominal_speed),.75)
         var scan := ceili(SPACING_RANGE/SPACING_CELL)
         for x in range(-scan,scan+1):
@@ -361,20 +392,32 @@ func _prepare_spacing() -> void:
 func _seed_spacing() -> void:
     # Separate any initially overlapping consists before the scene is visible.
     var accepted := {}
+    var occupied_berths := {}
     for run in _runs:
         if run.corridor.traffic_source == "overview_only": continue
         for attempt in 38:
             var phase := _phase(run)
             var segment := _segment(run,phase)
             var leg := run.legs[segment]
-            if leg.kind == Leg.OFFSTAGE or leg.kind == Leg.TURNBACK: break
+            if leg.kind == Leg.OFFSTAGE: break
             var distance := float(leg.distance)
             var direction := int(leg.direction)
+            var side := _physical_side(run.corridor,direction)
+            var elapsed := phase-run.start_times[segment]
             if leg.kind == Leg.RUNNING:
-                distance += direction*_running_motion(leg,phase-run.start_times[segment]).x
-            var head := {"run":run,"distance":distance,"direction":direction,"track_side":float(direction)}
+                distance += direction*_running_motion(leg,elapsed).x
+            elif leg.kind == Leg.TURNBACK:
+                if not _has_terminal_road(run.corridor,String(leg.station_id)): break
+                side = float(direction)
+                if elapsed>=.5*float(leg.duration): direction *= -1
+                distance += direction*HALF_BODY_CENTRES
+            var head := {"run":run,"distance":distance,"direction":direction,"track_side":side}
             if not _has_rail(head): break
-            head.pose = _pose(run.corridor,distance,direction,direction)
+            var in_berth := _berth_clearance(head)<=0.0
+            if in_berth and occupied_berths.has(_berth_key(run)):
+                run.shift -= 5.4
+                continue
+            head.pose = _pose(run.corridor,distance,direction,side)
             var sample := _spacing_sample(head)
             var pose: Transform3D = sample.pose
             var cell := _spacing_cell(pose.origin)
@@ -397,6 +440,7 @@ func _seed_spacing() -> void:
             if not conflict:
                 if not accepted.has(cell): accepted[cell] = []
                 accepted[cell].append(sample)
+                if in_berth: occupied_berths[_berth_key(run)] = true
                 break
             run.shift -= 5.4
     _stale = true
@@ -439,6 +483,7 @@ func ride_state(train_id: String, car_index: int = 0) -> Dictionary:
         "direction":direction,"heading":heading,"station_id":station,"last_station_id":previous,
         "next_station_id":following,"phase":phase_tag,"physical":physical,
         "visible":physical and bool(head.get("rail_visible",false)),"dwell":dwell,"turnaround":turnback,
+        "physical_turnback":_has_terminal_road(run.corridor,station),
         "boards":physical and dwell and not exit_only,"exit_only":exit_only,
         "departs_in":run.start_times[segment+1]-phase if dwell else 0.0,
         "speed":float(head.get("speed",0.0)),"call_kind":call_kind,
@@ -708,6 +753,37 @@ func _mark_distances(corridor: Corridor, allows_span: Callable) -> void:
         corridor.track_widths[i] = Rails.width_at(_spacing_at,corridor.points[i],corridor.family,corridor.route,corridor.variant)
 
 
+func _bind_turnout(corridor: Corridor, authored: Dictionary) -> void:
+    if authored.is_empty() or authored.station_id not in corridor.terminuses: return
+    var first := _exact_vertex(corridor.points,authored.begin)
+    var last := _exact_vertex(corridor.points,authored.end)
+    if first<0 or last<0 or first==last: return
+    var departure := 1 if last>first else -1
+    var start_side := signf(corridor.track_rights[first].dot(authored.right)*-departure)
+    var near: Vector3 = authored.begin+authored.right*start_side*float(authored.half_width)
+    var far: Vector3 = authored.end-authored.right*start_side*float(authored.half_width)
+    if near.distance_to(_track_point(corridor,corridor.metres[first],-departure))>.038: return
+    if far.distance_to(_track_point(corridor,corridor.metres[last],departure))>.038: return
+    corridor.turnout = authored.duplicate()
+    corridor.turnout.merge({"first":first,"last":last,"departure":departure,"start_side":start_side,
+        "gate":corridor.metres[last]+departure*12.0})
+
+
+static func _exact_vertex(points: PackedVector3Array, at: Vector3) -> int:
+    for i in points.size():
+        if points[i].distance_squared_to(at)<.000030: return i
+    return -1
+
+
+static func _physical_side(corridor: Corridor, direction: int) -> float:
+    if not corridor.turnout.is_empty() and direction==corridor.turnout.departure: return 2.0*direction
+    return float(direction)
+
+
+static func _has_terminal_road(corridor: Corridor, station: String) -> bool:
+    return not corridor.turnout.is_empty() and String(corridor.turnout.station_id)==station
+
+
 func _trim_tail(corridor: Corridor, until: float, allows_span: Callable) -> void:
     if until >= corridor.metres[-1]: return
     var last := _sample_center(corridor,until)
@@ -890,8 +966,8 @@ func _add_direction(corridor: Corridor, legs: Array[Dictionary], calls: Array[Di
     if not String(arrival.station_id).is_empty():
         var role := "terminal_arrival" if arrival.is_service_end else "crop_arrival"
         _add_hold(legs,to,String(arrival.station_id),journey,END_DWELL,role)
-    # No track switches are modeled. The map follows the logical turnback; the 3D
-    # train is shown only while parked on an existing arrival or departure track.
+    # Unsupported terminals keep the logical turnback hidden between the two roads.
+    # A verified turnout allows the train to reverse on one berth and leave on real rails.
     var playable: bool = arrival.has_turnback
     legs.append({"kind":Leg.TURNBACK if playable else Leg.OFFSTAGE,
         "distance":float(arrival.center),"direction":direction,"station_id":String(arrival.station_id),
@@ -935,7 +1011,7 @@ func _refresh_heads() -> void:
         var elapsed := phase-run.start_times[segment]
         var distance := float(leg.distance)
         var direction := int(leg.direction)
-        var side := float(direction)
+        var side := _physical_side(run.corridor,direction)
         var velocity := 0.0
         var nominal_speed := 0.0
         var is_turnback: bool = leg.kind == Leg.TURNBACK
@@ -950,10 +1026,12 @@ func _refresh_heads() -> void:
             velocity = nominal_speed*run.pace
         elif is_turnback:
             var duration := float(leg.duration)
-            var departure_hold := duration-TERMINAL_CLOSED_HOLD
-            rail_visible = elapsed <= TERMINAL_CLOSED_HOLD or elapsed >= departure_hold
+            side = float(direction)
+            if not _has_terminal_road(run.corridor,String(leg.station_id)):
+                var departure_hold := duration-TERMINAL_CLOSED_HOLD
+                rail_visible = elapsed<=TERMINAL_CLOSED_HOLD or elapsed>=departure_hold
+                side *= 1.0-2.0*smoothstep(TERMINAL_CLOSED_HOLD,departure_hold,elapsed)
             station_priority = rail_visible
-            side *= 1.0-2.0*smoothstep(TERMINAL_CLOSED_HOLD,departure_hold,elapsed)
             if elapsed >= .5*duration: direction *= -1
             distance += direction*HALF_BODY_CENTRES
         var head := {"run":run,"distance":distance,"speed":velocity,"nominal_speed":nominal_speed,
@@ -995,6 +1073,14 @@ func _track_point(corridor: Corridor, distance: float, side: float) -> Vector3:
     var mix := clampf(travel,0.0,1.0)
     var right := corridor.track_rights[i-1].lerp(corridor.track_rights[i],mix).normalized()
     var width := lerpf(corridor.track_widths[i-1],corridor.track_widths[i],mix)
+    if absf(side)>1.5 and not corridor.turnout.is_empty():
+        var turnout := corridor.turnout
+        var position := float(i-1)+mix
+        var progress := (position-float(turnout.first))/float(turnout.last-turnout.first)
+        if progress<=0.0: return centre-right*width*signf(side)
+        if progress>=1.0: return centre+right*width*signf(side)
+        var divergence := float(turnout.start_side)*float(turnout.half_width)*(1.0-2.0*smoothstep(0.0,1.0,progress))
+        return centre+(turnout.right as Vector3)*divergence
     return centre+right*width*side
 
 

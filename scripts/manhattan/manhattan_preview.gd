@@ -310,7 +310,9 @@ func _load_network() -> void:
         flatbush.attach_stations(placements,by_id)
     _put_widenings_in_cells()
     _index_transfers()
-    traffic.build(lines if citywide_mode else MapServiceFeed.game_lines(lines),stops,project,_rail_level,_platform_axis,_local_spacing,_platform_lead,_allows_track_span,_line_one_path,_line_one_right)
+    var terminal_turnout := Callable(_authored_link,"terminal_crossover") if is_instance_valid(_authored_link) else Callable()
+    traffic.build(lines if citywide_mode else MapServiceFeed.game_lines(lines),stops,project,
+        _rail_level,_platform_axis,_local_spacing,_platform_lead,_allows_track_span,_line_one_path,_line_one_right,terminal_turnout)
     if citywide_mode:
         traffic.enable_spacing()
         borough_map.set_outer_services([],[])
@@ -366,6 +368,8 @@ func _process(delta: float) -> void:
         return
     var track_view := current_index >= 0 and not borough_map.opened and not fullscreen_passage() and not street_active
     if not track_view:
+        if street_active and _newkirk_street_view():
+            track_mesh.stream_view(camera.global_position,2)
         if last_fleet_view: train_draw.clear()
         last_fleet_view = false
         return
@@ -419,7 +423,8 @@ func _follow_passenger() -> void:
     var state := traffic.ride_state(passenger.train_id,passenger.car_index)
     if citywide_mode:
         if not state.get("has_pose",false): return
-        if state.get("physical",false) and state.get("dwell",false) and String(state.next_station_id).is_empty():
+        if (state.get("physical",false) and state.get("dwell",false)
+                and String(state.next_station_id).is_empty() and not state.get("physical_turnback",false)):
             _held_train_row = traffic.ride_row(passenger.train_id).duplicate()
             _held_train_row["boards"] = false
             _held_train_row["departs_in"] = INF
@@ -1476,6 +1481,7 @@ func _prepare_street_paving() -> void:
     street_data_ready = true
 
 
+const Newkirk := preload("res://scripts/manhattan/newkirk_headhouse.gd")
 const StreetBuilder := preload("res://scripts/manhattan/street_builder.gd")
 var _last_street_scan := Vector3.INF
 var _street_choices: Array[Dictionary] = []
@@ -1495,12 +1501,19 @@ func _sync_street_links() -> void:
         var link: Node3D = _street_links[index]
         var at_chambers: bool = current_index>=0 and String(stops[current_index].id)=="137" \
             and link.get_meta("official_id","") in StationKit.ChambersMezzanine.WEST_STAIRS
+        var at_newkirk: bool = current_index>=0 and String(stops[current_index].id)==Newkirk.STOP \
+            and link is Newkirk.Door
         var enabled: bool = street_active or fly_camera.current \
-            or ((index == current_index or at_chambers) and not is_instance_valid(active_passage))
+            or ((index == current_index or at_chambers or at_newkirk) and not is_instance_valid(active_passage))
         link.visible = enabled
         link.process_mode = Node.PROCESS_MODE_INHERIT if enabled else Node.PROCESS_MODE_DISABLED
         if link is ContinuousEntrance:
             link.set_interior_visible(enabled and not street_active and not fly_camera.current)
+    var house := get_node_or_null("NewkirkPlazaHeadhouse") as Newkirk
+    if house != null:
+        house.visible = _street_links.values().any(func(link: Node3D) -> bool: return link.get_parent()==house and link.visible)
+        house.process_mode = Node.PROCESS_MODE_INHERIT if house.visible else Node.PROCESS_MODE_DISABLED
+    if street_active and not fly_camera.current: track_mesh.visible = _newkirk_street_view()
     for index: int in transfer_portals:
         var portal: Node3D = transfer_portals[index]
         var shared := not _has_separate_transfer(index) and _street_links.has(index) and not _street_links[index] is AuthoredStreetLink
@@ -1515,12 +1528,16 @@ func _sync_street_links() -> void:
 
 
 func _use_street_link(index: int) -> void:
-    if index>=0 and String(stops[index].id)=="137":
-        for official: String in StationKit.ChambersMezzanine.WEST_STAIRS:
-            if not _street_links.values().any(func(link: Node3D) -> bool:
-                    return link.get_meta("official_id","")==official):
-                if not _load_nearby_mouth(index,official):
-                    _street_failed[official] = true
+    var paired: Array = []
+    if index>=0:
+        match String(stops[index].id):
+            "137": paired = StationKit.ChambersMezzanine.WEST_STAIRS
+            Newkirk.STOP: paired = Newkirk.STREET_DOORS
+    for official: String in paired:
+        if not _street_links.values().any(func(link: Node3D) -> bool:
+                return link.get_meta("official_id","")==official):
+            if not _load_nearby_mouth(index,official):
+                _street_failed[official] = true
     street_entrance_index = index
     street_entrance = _street_links.get(index)
     _sync_street_links()
@@ -1625,9 +1642,9 @@ func _stream_sidewalk(at: Vector3) -> void:
         var link := _street_links[index]
         var point: Vector3 = link.street_position()
         var distance := Vector2(at.x-point.x,at.z-point.z).length()
-        if distance > 95 and not link is AuthoredStreetLink and index != current_index:
+        if distance > 95 and (not link is AuthoredStreetLink or link is Newkirk.Door) and index != current_index:
             _street_links.erase(index)
-            remove_child(link)
+            link.get_parent().remove_child(link)
             link.queue_free()
             changed = true
         else:
@@ -1660,6 +1677,10 @@ func _stream_sidewalk(at: Vector3) -> void:
             _street_failed[pin] = true
         _last_street_scan = Vector3.INF
     if changed:
+        var house := get_node_or_null("NewkirkPlazaHeadhouse") as Newkirk
+        if house != null and not _street_links.values().any(func(link: Node3D) -> bool: return link.get_parent()==house):
+            remove_child(house)
+            house.queue_free()
         _sync_street_links()
         _publish_street_entrances()
 
@@ -1728,6 +1749,8 @@ func _publish_street_entrances() -> void:
         var hole: Array = entry.street_hole()
         if entry.visible and not hole.is_empty(): holes.append(hole)
         ids.append(String(entry.get_meta("official_id","")))
+    var house := get_node_or_null("NewkirkPlazaHeadhouse") as Newkirk
+    if house != null and house.visible: holes.append_array(house.terrain_cuts())
     var eye := fly_camera.global_position if fly_camera.current else body.global_position
     holes.sort_custom(func(a: Array,b: Array) -> bool: return eye.distance_squared_to(a[0]) < eye.distance_squared_to(b[0]))
     terrain.set_street_holes(holes)
@@ -1737,14 +1760,21 @@ func _publish_street_entrances() -> void:
     borough_map.set_walkable_entrance_ids(ids)
 
 
+func _newkirk_street_view() -> bool:
+    var house := get_node_or_null("NewkirkPlazaHeadhouse") as Newkirk
+    return house != null and house.visible and house.global_position.distance_squared_to(body.global_position)<4225.0
+
+
 func _enable_city_street() -> void:
     _inside_street_entrance = false
     street_active = true
     _sync_street_links()
     street_foot_y = body.global_position.y-.026
     street_jump_speed = 0.0
-    track_mesh.hide()
-    members.visible = current_index>=0 and AuthoredLineOne.supports(String(stops[current_index].id))
+    track_mesh.visible = _newkirk_street_view()
+    if track_mesh.visible: track_mesh.stream_view(body.global_position,3)
+    members.visible = current_index>=0 and (AuthoredLineOne.supports(String(stops[current_index].id))
+        or (String(stops[current_index].id)==Newkirk.STOP and track_mesh.visible))
     body.collision_mask = 0
     body.velocity = Vector3.ZERO
     terrain.show_walkable(body.global_position)
@@ -1774,7 +1804,9 @@ func _enter_city_entrance(index: int) -> void:
     body.collision_mask = 1
     body.velocity = Vector3.ZERO
     street_jump_speed = 0.0
-    _scene_lighting(false,true)
+    var outdoors: bool = street_entrance is Newkirk.Door
+    _scene_lighting(outdoors,not outdoors)
+    if outdoors: world_environment.background_color = Color("#67828e")
     passage_fill.global_position = body.global_position+Vector3.UP*2.35
 
 
@@ -1793,6 +1825,15 @@ func _walk_city_entrance(a: Vector3, b: Vector3) -> bool:
                 _sync_street_links()
                 break
     if not is_instance_valid(street_entrance) or current_index != street_entrance_index: return false
+    if street_entrance is Newkirk.Door:
+        for key: int in _street_links:
+            var door: Node3D = _street_links[key]
+            if door is Newkirk.Door and door.visible and door.exited_to_street(a,b):
+                _activate_mouth(key)
+                street_entrance = door
+                _enable_city_street()
+                return true
+        return false
     if (_inside_street_entrance or street_entrance is AuthoredStreetLink) and street_entrance.exited_to_street(a,b):
         _enable_city_street()
         return true
@@ -1929,6 +1970,9 @@ func _walk_surface(delta: float, wish: Vector2, jumping: bool, sprinting := fals
             if entry.visible and entry.entered_from_street(at,at+movement):
                 _enter_city_entrance(_activate_mouth(index))
                 return
+    var house := get_node_or_null("NewkirkPlazaHeadhouse") as Newkirk
+    if citywide_mode and house != null and house.visible and house.blocks_street(Vector3(target.x,at.y,target.y)):
+        return
     var ground: float = _city_street_height(at,target) if citywide_mode else terrain.ground_at(target.x,target.y)
     if arrival_deck and is_instance_valid(arrival_marker):
         var marker := arrival_marker.global_position
@@ -2019,6 +2063,9 @@ func _build_station_model(index: int, parent: Node3D) -> Node3D:
     if citywide_mode:
         finish["city_walk"] = true
         finish["connector_open"] = neighbors.has(index) or not StreetBuilder.options(self,index).is_empty()
+        if id==Newkirk.STOP:
+            finish["connector_open"] = false
+            finish["newkirk_headhouse"] = true
         if StationKit.WestFourth.supports(id):
             finish["west_fourth_mezzanine"] = true
         if CityScope.is_archer_deck(id):

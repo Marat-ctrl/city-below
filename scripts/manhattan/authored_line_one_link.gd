@@ -119,16 +119,43 @@ func splice(route: String, original: PackedVector3Array) -> PackedVector3Array:
 func spacing(point: Vector3, family: String) -> float:
     if family != FAMILY: return NAN
     var hit := _near(point)
-    if not hit.is_finite(): return NAN
-    return lerpf(layout.offset[int(hit.x)-1],layout.offset[int(hit.x)],hit.y)
+    if hit.is_finite():
+        return lerpf(layout.offset[int(hit.x)-1],layout.offset[int(hit.x)],hit.y)
+    return Alignment.HALF_SF if is_finite(_south_arc(point)) else NAN
 
 
 func right_at(point: Vector3, fallback: Vector3) -> Vector3:
     var hit := _near(point)
-    if not hit.is_finite(): return fallback
-    var i := int(hit.x)
-    var right := layout.normals[i-1].lerp(layout.normals[i],hit.y).normalized()
+    var right: Vector3
+    if hit.is_finite():
+        var i := int(hit.x)
+        right = layout.normals[i-1].lerp(layout.normals[i],hit.y).normalized()
+    else:
+        var chain := _south_arc(point)
+        if not is_finite(chain): return fallback
+        right = (layout.sf_point(chain,1.0)-layout.sf_point(chain,0.0)).normalized()
     return right if right.dot(fallback)>0.0 else -right
+
+
+func _south_arc(point: Vector3) -> float:
+    if layout==null: return NAN
+    var local := layout.south.affine_inverse()*point
+    var chain := -local.z
+    if chain>44.0:
+        chain=44.0+224.0*atan2(chain-44.0,224.0-local.x)
+    elif chain< -32.0:
+        chain=-32.0+455.0*atan2(chain+32.0,455.0-local.x)
+    if chain< -91.04 or chain>Alignment.SF_END+.025: return NAN
+    return chain if layout.sf_point(chain,0.0).distance_squared_to(point)<.0081 else NAN
+
+
+func terminal_crossover(route: String) -> Dictionary:
+    if route!="1" or layout==null: return {}
+    var first := layout.center[layout.diamond_begin]
+    var last := layout.center[layout.diamond_end]
+    # Match Railway._crossing's drawn diagonals without changing the authored mesh.
+    return {"station_id":"142","begin":first,"end":last,"right":(last-first).normalized().cross(Vector3.UP),
+        "half_width":Alignment.HALF_RECT}
 
 
 func replaces(a: Vector3,b: Vector3,family: String) -> bool:

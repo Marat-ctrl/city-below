@@ -5,6 +5,7 @@ const PublicExit := preload("res://scripts/manhattan/public_exit.gd")
 const ContinuousEntrance := preload("res://scripts/manhattan/continuous_entrance.gd")
 const AuthoredStreetLink := preload("res://scripts/manhattan/authored_street_link.gd")
 const AuthoredLineOne := preload("res://scripts/manhattan/authored_line_one.gd")
+const Newkirk := preload("res://scripts/manhattan/newkirk_headhouse.gd")
 const StationKit := preload("res://scripts/manhattan/station_kit.gd")
 const MouthBounds := preload("res://scripts/manhattan/street_mouth_bounds.gd")
 const Passage := preload("res://scripts/manhattan/transfer_kit.gd")
@@ -102,6 +103,8 @@ static func build(city: Node, index: int, official_id: String = "", held_mouth: 
             AuthoredLineOne.STREET_OUT[id],1.02 if id=="139" else .93)
         city._street_links[index] = link
         return true
+    if id==Newkirk.STOP:
+        return _newkirk_mouth(city,index,official_id,candidates,frame,old,held_mouth)
     var local := landing(city,index)
     if not local.is_finite() or local.x < 12.0: return false
     var rails := RailIndex.new(city.track_mesh)
@@ -165,6 +168,40 @@ static func build(city: Node, index: int, official_id: String = "", held_mouth: 
             return true
     return false
 
+
+
+static func _newkirk_mouth(city: Node,index: int,official_id: String,entries: Array[Dictionary],
+        frame: Transform3D,old: Node3D,held: Node3D) -> bool:
+    var id := Newkirk.STREET_DOORS[0] if official_id.is_empty() else official_id
+    if id not in Newkirk.STREET_DOORS: return false
+    var house := city.get_node_or_null("NewkirkPlazaHeadhouse") as Newkirk
+    var source := {}
+    var sills: Array[Vector3] = []
+    for official: String in Newkirk.STREET_DOORS:
+        var matches := entries.filter(func(entry: Dictionary) -> bool: return entry.id==official)
+        if matches.size()!=1 or not matches[0].entry_allowed or not matches[0].exit_allowed: return false
+        var row: Dictionary = matches[0]
+        var point: Vector3 = row.point
+        point.y = city.terrain.ground_at(point.x,point.z)
+        if not point.is_finite(): return false
+        sills.append(frame.affine_inverse()*point)
+        if official==id: source = row
+    if house==null:
+        house = Newkirk.new()
+        house.name = "NewkirkPlazaHeadhouse"
+        city.add_child(house)
+        house.build(frame,sills,StationKit.PLATFORM_Y)
+    var link := house.door(source)
+    if _shares_mouth(city,link,old,held):
+        link.free()
+        if not city._street_links.values().any(func(other: Node3D) -> bool: return other.get_parent()==house):
+            house.free()
+        return false
+    if is_instance_valid(old):
+        old.get_parent().remove_child(old)
+        old.queue_free()
+    city._street_links[index] = link
+    return true
 
 static func _shares_mouth(city: Node, entrance: Node3D, replaced: Node3D, held: Node3D) -> bool:
     if held!=null and MouthBounds.between(entrance,held): return true

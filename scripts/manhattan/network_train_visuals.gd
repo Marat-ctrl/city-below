@@ -59,11 +59,17 @@ uniform sampler2D erm_atlas : filter_linear_mipmap;
 uniform sampler2D badges : source_color, filter_linear_mipmap, repeat_disable;
 varying flat float route_slot;
 varying flat float cab_end;
+varying flat int steel_finish;
+varying float body_height;
 
 void vertex() {
     route_slot = INSTANCE_CUSTOM.x;
     cab_end = INSTANCE_CUSTOM.y;
     vec2 px = UV * 2048.0;
+    body_height = VERTEX.y;
+    steel_finish = 0;
+    if (px.x < 1024.0 && px.y > 256.0 && px.y < 768.0) steel_finish = 1;
+    if (px.x >= 1280.0 && px.x < 1408.0 && px.y < 256.0) steel_finish = 2;
     if (px.x > 1024.0 && px.x < 1280.0 && px.y > 688.0 && px.y < 800.0) {
         float number = INSTANCE_CUSTOM.z;
         UV += vec2(floor(number / 5.0) * 256.0, -mod(number, 5.0) * 112.0) / 2048.0;
@@ -103,9 +109,38 @@ void fragment() {
         glow = circle.rgb * circle.a * (0.48 + 0.24*abs(cab_end));
         erm = vec3(0.0,0.62,0.0);
     }
+    float metallic = erm.b * 0.78;
+    float rough = max(0.26, erm.g);
+    float occlusion = 1.0;
+    // The distance meshes use the same steel and roof finish as the
+    // detailed cars, with average wear instead of two extra texture reads.
+    if (!(face_card || original_bullet || side) && steel_finish == 1) {
+        float skirt = 1.0 - smoothstep(0.98, 1.64, body_height);
+        float crown = smoothstep(2.84, 3.17, body_height);
+        float dust = 0.15 + 0.095*skirt + 0.17*crown;
+        paint *= vec3(1.028, 1.012, 0.997) * (1.07 - dust);
+        metallic = 0.91 - 0.29*dust;
+        rough = 0.208 + 0.19*dust;
+        occlusion = 1.0 - 0.47 * (skirt + crown);
+    } else if (!(face_card || original_bullet || side) && steel_finish == 2) {
+        float roof = smoothstep(3.12, 3.24, body_height);
+        float grime = 0.215 + 0.255*roof;
+        paint *= 1.08 - grime;
+        rough = 0.17 + 0.31*grime;
+        metallic = 0.84 - 0.18*grime;
+        occlusion = 1.0 - 0.44*roof;
+    }
+    if (metallic > 0.35) {
+        vec3 reflected = mat3(INV_VIEW_MATRIX) * reflect(-VIEW,NORMAL);
+        float overhead = smoothstep(-0.49,0.64,reflected.y);
+        vec3 neutral = mix(vec3(0.11,0.13,0.14),vec3(0.35,0.38,0.39),overhead);
+        RADIANCE = vec4(neutral,0.75);
+    }
     ALBEDO = paint * mix(0.17, 1.0, lamp);
-    METALLIC = erm.b * 0.78;
-    ROUGHNESS = max(0.26, erm.g);
+    METALLIC = metallic;
+    ROUGHNESS = rough;
+    AO = occlusion;
+    AO_LIGHT_AFFECT = 0.92;
     EMISSION = glow;
 }
 """

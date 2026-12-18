@@ -47,3 +47,23 @@ These are finishes for the current City Below station shells. They do not model 
 
 - [Gryffindor's plate photograph](https://commons.wikimedia.org/wiki/File:18th_Street_IRT_002.JPG), the [West Side Line station archive](https://nycsubway.org/wiki/IRT_West_Side_Line#18th_Street), and [Kevin Walsh's June 2026 photos](https://walshk.substack.com/p/18th-old-and-new) distinguish the original “18” and “18th Street” tablets from the plainer later tiling toward the south end. The boundary between finishes is approximate in the game.
 - [NYC Transit’s July 2026 REVIVE release](https://ebs.publicnow.com/view/9A3AD6770C2109D410BA8CF234C036981F88DDAF) reports repainting, tile replacement and refinished benches. The game uses light beige steel, newer plain tiling in the south extension and a fresh wood finish without changing physical furniture, platforms, tracks or exits.
+
+## 23 St at Seventh Avenue · 1
+
+- [Gryffindor's photograph of the original wall tablet](https://commons.wikimedia.org/wiki/File:23rd_Street_IRT_Broadway%E2%80%93Seventh_Avenue_1467.JPG) shows rust-red tesserae, ivory serif letters with a raised “RD,” an olive frame, and the crossed pattern in the frieze above. The game draws the lettering and pattern rather than importing a photograph.
+- [The West Side Line archive](https://nycsubway.org/wiki/IRT_West_Side_Line#23rd_Street) distinguishes the original Dual Contracts tilework from the plain white platform extensions. The change in tilework is modeled; the seam locations and repeated markers are approximate.
+
+## 28 St at Seventh Avenue · 1
+
+- [National Park Service listing 05000235, §7 pp. 1–2](https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/05000235.pdf#page=4) records the blue/brown 18-inch frieze, hexagonal “28” plaques spaced roughly 15 feet apart, and eight-foot name tablets set roughly 45 feet apart. The game uses those nominal dimensions and a grayer tiled north extension; its seam is approximate.
+- [Kidfly182's platform photo](https://commons.wikimedia.org/wiki/File:28th_Street_Station_IRT_Broadway_Seventh.jpg) and [GeneralPunger's northbound photo](https://commons.wikimedia.org/wiki/File:IRT_Broadway-Seventh_28th_Street_Northbound_Platform.jpg) show the dark blue-gray steel and column number plates. The public track, landing, platform collision, and lighting budget are unchanged; no reference images are included in the game.
+
+## 34 St–Penn Station at Seventh Avenue · 1/2/3
+
+- [NYC City Planning's West Chelsea environmental statement](https://www.nyc.gov/assets/planning/download/pdf/plans/west-chelsea/wc_chap17_transitpeds_feis.pdf#page=6) distinguishes the two local side platforms and single express island from the subway station on Eighth Avenue. The finish applies to the existing playable shell; it does not add the real express island or create a fare-paid transfer to the other subway station.
+- [AZacharyZ's 2025 southbound platform photograph](https://commons.wikimedia.org/wiki/File:34St7AvSubwayMosaic.jpg) shows the tall rust-red “PENNSYLVANIA” lettered band, framed in muted green tile. [TFSyndicate's uptown photograph](https://commons.wikimedia.org/wiki/File:34penn_platform.jpg) shows slate-painted steel, column ID plates and the two-tone floor grid. The [West Side Line archive](https://www.nycsubway.org/wiki/IRT_West_Side_Line#34th_Street-Penn_Station) records the small “P” markers. The new materials and lettering were built in game; no photograph or Elizabeth Grajales artwork is included.
+
+## Times Sq–42 St at Seventh Avenue · 1/2/3
+
+- [National Park Service listing 04001016, Section 7](https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/04001016.pdf#page=6) describes the two island platforms, five-foot wall divisions and the cross-shaped “T” at every third panel. [The photographed T tablet](https://commons.wikimedia.org/wiki/File:%27T%27_mosaic,_New_York_City_Subway.jpg) shows the blue, ochre and green tile. The game places simplified plaques across the tracks rather than using mosaics from the Broadway N/Q/R/W or Flushing 7 platforms.
+- [Adam Moss's platform photograph](https://commons.wikimedia.org/wiki/File:42nd_Street-Times_Square_Station_-_50475262033.jpg) shows green structural steel, column identity plates and painted stripes on the wall across the tracks. The game uses those visible finishes, without moving tracks, modeling artwork, changing stairs, or adding lights.

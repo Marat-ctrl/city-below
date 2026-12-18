@@ -1,11 +1,14 @@
 extends Node3D
 ## Public station templates. Real names/services, illustrative architecture.
 
+const Newkirk := preload("res://scripts/manhattan/newkirk_headhouse.gd")
 const ChambersMezzanine := preload("res://scripts/manhattan/chambers_mezzanine.gd")
 const LineOneArt := preload("res://scripts/manhattan/line_one_station_art.gd")
 const VarickArt := preload("res://scripts/manhattan/varick_station_art.gd")
 const GreenwichArt := preload("res://scripts/manhattan/greenwich_station_art.gd")
 const ChelseaArt := preload("res://scripts/manhattan/chelsea_station_art.gd")
+const PennArt := preload("res://scripts/manhattan/penn_approach_station_art.gd")
+const MidtownArt := preload("res://scripts/manhattan/midtown_station_art.gd")
 const WestFourth := preload("res://scripts/manhattan/west_fourth_mezzanine.gd")
 const City := preload("res://scripts/manhattan/city_scope.gd")
 
@@ -139,6 +142,7 @@ var _routes: Array[String] = []
 var _style := "irt"
 var _setting := "subway"
 var _form := "side"
+var _newkirk_headhouse := false
 var _open_four_tracks := false
 var _subway_four_tracks := false
 var _raised_passage := false
@@ -199,6 +203,7 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     _style = _choose_style(station, profile, id)
     _setting = _deck_setting(station, profile)
     _form = str(profile.get("form", "side"))
+    _newkirk_headhouse = bool(profile.get("newkirk_headhouse",false))
     var culver := bool(profile.get("culver_tracks",false))
     _open_four_tracks = bool(profile.get("brighton_tracks",false)) or (culver and _style=="elevated")
     _subway_four_tracks = bool(profile.get("fourth_tracks",false)) or (culver and _style!="elevated")
@@ -298,6 +303,14 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
         set_meta("station_art","fourteenth_trackside_faience")
     elif id == ChelseaArt.EIGHTEENTH:
         set_meta("station_art","eighteenth_two_tile_eras")
+    elif id == PennArt.TWENTY_THIRD:
+        set_meta("station_art","twenty_third_olive_and_terracotta")
+    elif id == PennArt.TWENTY_EIGHTH:
+        set_meta("station_art","twenty_eighth_hexagonal_faience")
+    elif id == MidtownArt.PENN:
+        set_meta("station_art","penn_faience_and_floor_grid")
+    elif id == MidtownArt.TIMES:
+        set_meta("station_art","times_square_green_steel_and_faience")
     elif has_meta("station_art"):
         remove_meta("station_art")
 
@@ -789,6 +802,15 @@ func _choose_palette(station: Dictionary, profile: Dictionary, id: String) -> vo
     elif id == ChelseaArt.EIGHTEENTH:
         _girder = ChelseaArt.EIGHTEENTH_STEEL
         _stone = Color("#918c80")
+    elif id == PennArt.TWENTY_EIGHTH:
+        _girder = PennArt.TWENTY_EIGHTH_STEEL
+        _stone = Color("#85827e")
+    elif id == MidtownArt.PENN:
+        _girder = MidtownArt.PENN_STEEL
+        _stone = Color("#a49b88")
+    elif id == MidtownArt.TIMES:
+        _girder = MidtownArt.TIMES_STEEL
+        _finish = Color("#deddd0")
 
 
 # The same openings are cut in the finish, structural slab and collision.
@@ -892,6 +914,7 @@ func _platform(side: int) -> void:
     var inside := _edge_x * side
     _deck("structure", Vector3(x, PLATFORM_Y - .25, 0), Vector3(width, .5, _length), _stone.darkened(.30), true)
     var surface := "franklin_terrazzo" if _stop_id == VarickArt.FRANKLIN else "floor"
+    if _stop_id == MidtownArt.PENN: surface = MidtownArt.PENN_FLOOR
     _deck(surface, Vector3(x, PLATFORM_Y - .015, 0), Vector3(width - .032, .032, _length - .018), _stone.lightened(.06))
     _box("tactile", Vector3(inside + side * .287, PLATFORM_Y + .006, 0),
         Vector3(.564, .017, _length - .018), Color("#d5af38"))
@@ -908,6 +931,7 @@ func _platform(side: int) -> void:
     for j in range(-floori(_length / 11.0), floori(_length / 11.0) + 1):
         var z := j * 5.5
         if _west_fourth_lower and WestFourth.stair_clear(z): continue
+        if _newkirk_headhouse and _newkirk_stair_span(z,1.3): continue
         if _style == "elevated" and absf(z) > 30.5:
             continue
         _detail_box("metal", Vector3(lamp_x, lamp_y + .054, z), Vector3(.271, .071, lamp_len + .082), Color("#929b9b"))
@@ -922,6 +946,7 @@ func _platform(side: int) -> void:
             if _west_fourth_lower and WestFourth.stair_clear(z): continue
             if _connector_open and side > 0 and absf(z - passage_z(_stop_id)) < 2.4:
                 continue
+            if _newkirk_headhouse and _newkirk_stair_span(z,.45): continue
             if _style == "elevated" and absf(z) > 29.7:
                 continue
             var cy := (lamp_y + PLATFORM_Y) * .5
@@ -930,6 +955,8 @@ func _platform(side: int) -> void:
             _box("column", Vector3(px, cy, z), Vector3(.30, h, .263), _girder, true)
             GreenwichArt.column_face(self,_stop_id,side,px,cy,z,j)
             ChelseaArt.column_plate(self,_stop_id,side,px,cy,z,j)
+            MidtownArt.column_sign(self,_stop_id,side,px,cy,z,j)
+            PennArt.column_number(self,_stop_id,side,px,cy,z,j)
             if _stop_id == "D43":
                 var base := cy + h*.5
                 var cap := _stillwell_shed_height(px) - .095
@@ -957,12 +984,13 @@ func _platform(side: int) -> void:
     if VarickArt.supports(_stop_id):
         VarickArt.canopy(self,_stop_id,side,EDGE_X,WALL_X,_length)
         return
-    if _stop_id == ChelseaArt.FOURTEENTH and _form == "dual":
+    if (_stop_id == ChelseaArt.FOURTEENTH and _form == "dual") or PennArt.supports(_stop_id):
         return
     var sign_x := outer - side * (.35 if _style == "elevated" else .135)
     var identity_y := 2.57 if _style != "vault" else 2.91
+    var sign_z := -6.80 if _newkirk_headhouse else 5.25
     var stopping: Array = ["2","3","4"] if _form=="mixed" else _routes
-    _sign(Vector3(sign_x, identity_y, 5.25), -side, _name, stopping, _style in ["irt", "bmt", "ind"])
+    _sign(Vector3(sign_x, identity_y, sign_z), -side, _name, stopping, _style in ["irt", "bmt", "ind"])
     for z in [-_length * .35, _length * .35]:
         _sign(Vector3(sign_x, identity_y, z), -side, _name, [], _style in ["irt", "bmt", "ind"])
 
@@ -1026,6 +1054,8 @@ func _outer_tracks(count: int) -> void:
             WestFourth.track_wall(self,side,outer,_length)
         elif _stop_id == ChelseaArt.FOURTEENTH:
             ChelseaArt.fourteenth_wall(self,side,outer,_length)
+        elif _stop_id == MidtownArt.TIMES:
+            MidtownArt.times_track_wall(self,side,outer,_length)
         _box("structure",Vector3(side*(WALL_X-.24),PLATFORM_Y+.007,0),Vector3(.48,.014,_length-.03),Color("#cba841"))
         var arched := _style in ["modern", "vault"]
         _box("structure", Vector3(side * (WALL_X + 1.45), 4.09, 0),
@@ -1129,6 +1159,12 @@ func _wall_segment(side: int, a: float, b: float, y: float, span: float) -> void
         return
     if _stop_id == ChelseaArt.EIGHTEENTH:
         ChelseaArt.eighteenth_facing(self,side,x,y,span,a,b,PLATFORM_Y,_length)
+        return
+    if PennArt.supports(_stop_id):
+        PennArt.wall(self,_stop_id,side,x,y,span,a,b,PLATFORM_Y,_length)
+        return
+    if _stop_id == MidtownArt.PENN:
+        MidtownArt.penn_wall(self,side,x,y,span,a,b,PLATFORM_Y)
         return
     if _style == "vault":
         _box("tile", Vector3(x - side * .047, (PLATFORM_Y + band) / 2.0, z),
@@ -1254,6 +1290,10 @@ func _roof() -> void:
             if _form != "island": _box("column", Vector3(0, 1.781, z), Vector3(.226, 4.081, .287), _girder, true)
 
 
+func _newkirk_stair_span(z: float,padding: float) -> bool:
+    return z>Newkirk.STAIR_TOP-padding and z<Newkirk.STAIR_BOTTOM+padding
+
+
 func _elevated() -> void:
     var has_outer_tracks := _open_four_tracks and _form=="dual"
     _track_floor(_wall_x+2.94 if has_outer_tracks else _edge_x+.11,_length,Color("#4f5049"))
@@ -1262,9 +1302,15 @@ func _elevated() -> void:
         var px := float(side) * (_edge_x + outer) * .5
         _end_guards(side)
         if _stop_id != "D43":
-            _box("structure", Vector3(px, 4.13, 0), Vector3(_wall_x - _edge_x + .54, .146, 62), _girder)
-            for x_offset in [-1.284, 0, 1.284]:
-                _box("metal", Vector3(px + x_offset, 4.198, 0), Vector3(.043, .054, 62.1), _girder.lightened(.16))
+            var canopy := [Vector2(-31.0,31.0)]
+            if _newkirk_headhouse:
+                canopy = [Vector2(-31.0,Newkirk.STAIR_TOP-2.5),Vector2(Newkirk.STAIR_BOTTOM+1.25,31.0)]
+            for span: Vector2 in canopy:
+                var z := (span.x+span.y)*.5
+                var length := span.y-span.x
+                _box("structure",Vector3(px,4.13,z),Vector3(_wall_x-_edge_x+.54,.146,length),_girder)
+                for x_offset: float in [-1.284,0,1.284]:
+                    _box("metal",Vector3(px+x_offset,4.198,z),Vector3(.043,.054,length+.10),_girder.lightened(.16))
         _box("structure", Vector3(side * (_edge_x + .24), .566, 0), Vector3(.24, .394, _length), _girder)
         if _setting == "viaduct":
             _box("metal", Vector3(side * (_edge_x + .51), -.445, 0),
@@ -1284,8 +1330,17 @@ func _elevated() -> void:
                 _box("metal", Vector3(side * (retaining_edge - .05), PLATFORM_Y + .325, z),
                     Vector3(.031, .056, length), _girder.lightened(.11))
             elif _setting == "cut":
-                _box("brick", Vector3(side * retaining_edge, PLATFORM_Y - .20, z),
-                    Vector3(.172, 2.92, length), _finish.darkened(.10))
+                var top := Newkirk.PLAZA_GRADE-.17 if _newkirk_headhouse else PLATFORM_Y+1.26
+                var foot := PLATFORM_Y-1.66
+                _box("brick",Vector3(side*retaining_edge,(top+foot)*.5,z),
+                    Vector3(.272 if _newkirk_headhouse else .172,top-foot,length),_finish.darkened(.10))
+                if _newkirk_headhouse:
+                    for elevation: float in [3.13,5.29,Newkirk.PLAZA_GRADE-.24]:
+                        _box("structure",Vector3(side*retaining_edge,elevation,z),
+                            Vector3(.323,.212,length),_finish.darkened(.14))
+                    for bay in range(ceili(span.x/8),floori(span.y/8)+1):
+                        _box("structure",Vector3(side*(retaining_edge-.11),(top+foot)*.5,bay*8.0),
+                            Vector3(.28,top-foot,.29),_finish.darkened(.08))
             else:
                 _box("structure", Vector3(side * retaining_edge, PLATFORM_Y - .20, z),
                     Vector3(.142, .51, length), _finish.darkened(.22))
@@ -1473,7 +1528,8 @@ func _add_public_fixtures() -> void:
     for side: int in [-1, 1]:
         var x := side * (_wall_x - (.43 if _form == "dual" else .195))
         var face := Basis(Vector3.UP, -side * PI * .5)
-        for z in [-5.90, 8.28]:
+        var notice_positions := [-8.67,11.40] if _stop_id == PennArt.TWENTY_EIGHTH else [-5.90,8.28]
+        for z: float in notice_positions:
             var y := PLATFORM_Y + 1.69
             var center := Vector3(x, y, z)
             var no_wall := _style == "elevated" or _form == "dual"
@@ -1534,6 +1590,8 @@ func _wall_services(side: int) -> void:
     var right := _length*.5 - .52
     var x := side * (_wall_x - .122)
     var y := 3.338 if _style in ["vault","modern"] else 3.365
+    if PennArt.supports(_stop_id): y = 3.918
+    if _stop_id == MidtownArt.PENN: y = 3.932
     var spans: Array[Vector2] = [Vector2(left,right)]
     if _connector_open and side > 0:
         spans = [Vector2(left,passage_z(_stop_id) - PASSAGE_WIDTH*.6),Vector2(passage_z(_stop_id) + PASSAGE_WIDTH*.6,right)]
@@ -1737,16 +1795,17 @@ func _commit_batches() -> void:
 static func _base_mesh(kind: String) -> PrimitiveMesh:
     if _bases.has(kind):
         return _bases[kind] as PrimitiveMesh
-    var shape_is_round := kind in ["badge","chambers_pipe"]
+    var shape_is_round := kind in ["badge","chambers_pipe",PennArt.HEX]
     var mesh: PrimitiveMesh = CylinderMesh.new() if shape_is_round else BoxMesh.new()
     if mesh is CylinderMesh:
-        mesh.radial_segments = 12 if kind == "chambers_pipe" else 20
-        mesh.rings = 1
+        mesh.radial_segments = 6 if kind == PennArt.HEX else 12 if kind == "chambers_pipe" else 20
+        mesh.rings = 0 if kind == PennArt.HEX else 1
         mesh.top_radius = .5
         mesh.bottom_radius = .5
         mesh.height = 1.0
     var station_finish := LineOneArt.surface_material(kind)
     if station_finish == null: station_finish = VarickArt.surface_material(kind)
+    if station_finish == null: station_finish = MidtownArt.surface_material(kind)
     if station_finish != null:
         mesh.material = station_finish
     elif kind == "tactile":
