@@ -53,12 +53,15 @@ func run() -> void:
     check(surface.outer_routes.size() == 3 and surface.outer_stations.size() == 30, "official optional layer auto-loads 3 routes / 30 stops")
     check(map._outer_toggle.visible, "main toolbar exposes optional map")
     check(surface.train_markers.trains.size() == 1 and mini.chart.trains.size() == 1, "outer trains excluded by default")
-    check(surface.entrances.size() == 868, "official entrances still indexed")
+    check(surface.entrances.size() == official.entries.size(), "official entrances still indexed")
     map._outer_toggle.button_pressed = true
     await process_frame
     check(map.outer_services_visible and surface._scale() < manhattan_scale, "optional map fits added geographic extent")
     check(surface.train_markers.trains.size() == 4 and mini.chart.trains.size() == 1, "outer trains appear in wide map only")
-    check(mini.chart.ink.routes.size() == 25, "minimap never receives outer shapes")
+    var minimap_routes := {}
+    for ribbon in mini.chart.ink.ribbons:
+        minimap_routes[ribbon.route] = true
+    check(minimap_routes.size() == 25 and not minimap_routes.has("H"), "minimap never receives map-only outer shapes")
     var rockaway_at := Vector2.ZERO
     for stop in surface.outer_stations:
         if stop.id == "H15":
@@ -75,7 +78,7 @@ func run() -> void:
     check(not map.outer_services_visible and surface._scale() == manhattan_scale and surface.map_center == manhattan_center, "toggle restores Manhattan fit")
     check(surface.train_markers.trains.size() == 1, "outer train markers switch off immediately")
     map._entrance_list_toggle.pressed.emit()
-    check(map._entrance_list.item_count == 868, "outer toggle does not rewrite entrance records")
+    check(map._entrance_list.item_count == official.entries.size(), "outer toggle does not rewrite entrance records")
     map.set_outer_services([],[])
     check(not map._outer_toggle.visible and surface.outer_stations.is_empty(), "absent optional data leaves base map intact")
     print("%d checks, %d failures." % [checks, failures])

@@ -6,6 +6,11 @@ const FAN := preload("res://assets/audio/line_1/fan.ogg")
 const ROLL := preload("res://assets/audio/line_1/roll.ogg")
 const OPEN := preload("res://assets/audio/line_1/open.ogg")
 const CLOSE := preload("res://assets/audio/line_1/close.ogg")
+const STEPS := [
+    preload("res://assets/audio/line_1/step0.ogg"),
+    preload("res://assets/audio/line_1/step1.ogg"),
+    preload("res://assets/audio/line_1/step2.ogg"),
+]
 const SETTINGS := "user://city_below_audio.cfg"
 
 var settings_file := SETTINGS
@@ -19,6 +24,9 @@ var _street: AudioStreamPlayer
 var _fan: AudioStreamPlayer
 var _roll: AudioStreamPlayer
 var _door: AudioStreamPlayer
+var _foot: AudioStreamPlayer
+var _stride := 0.0
+var _step_index := 0
 var _poll := 0.0
 var _save_in := 0.0
 var _near := 0.0
@@ -42,9 +50,26 @@ func setup(world: Node3D, map: CanvasLayer) -> void:
     _fan = _voice(FAN,true)
     _roll = _voice(ROLL,true)
     _door = _voice(OPEN,false)
+    _foot = _voice(STEPS[0],false)
     _control.adjusted.connect(_set_volume)
     _control.toggle_requested.connect(_toggle_mute)
     _apply()
+
+func foot_travel(before: Vector3, after: Vector3, grounded: bool, running: bool) -> void:
+    var change := after-before
+    var travel := Vector2(change.x,change.z).length()
+    if not grounded or not is_finite(travel) or travel > .5:
+        _stride = 0.0
+        return
+    _stride += travel
+    var spacing := .90 if running else .68
+    if _stride < spacing: return
+    _stride -= spacing
+    _foot.stream = STEPS[_step_index%STEPS.size()]
+    _step_index += 1
+    _foot.volume_linear = .24 if running else .18
+    _foot.pitch_scale = randf_range(.94,1.06) * (1.07 if running else 1.0)
+    _foot.play()
 
 func settings_path() -> String:
     return settings_file

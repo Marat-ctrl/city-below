@@ -7,9 +7,11 @@ const BODY_HALF_WIDTH := 1.35
 const BODY_HALF_LENGTH := 7.49
 const DOOR_HALF_WIDTH := .634
 const DOOR_PITCH := 4.8006
+const DOOR_BAYS: Array[float] = [-DOOR_PITCH, 0.0, DOOR_PITCH]
 const FLOOR_LEVEL := 1.11125
 const ROOF_LEVEL := 3.42
 const WALKER_HEIGHT := 1.77
+const SALOON_LIGHT_LAYER := 1 << 1
 
 static var _shadow_mesh: PlaneMesh
 
@@ -18,6 +20,8 @@ var body: MeshInstance3D
 var _sign_meshes: Array[MeshInstance3D] = []
 var leaves: Array[Node3D] = []
 var wheels: Array[Node3D] = []
+var _saloon_lights: Array[OmniLight3D] = []
+var _saloon_lit := false
 var opening := 0.0
 var door_side := 0
 var _model_side := 1
@@ -40,6 +44,8 @@ func configure(source: Node3D, skin: ShaderMaterial, glass: ShaderMaterial) -> v
         part.set_surface_override_material(0, skin)
         if part == body or "_Interior" in part.name:
             _sign_meshes.append(part)
+        if part == body or "_Interior" in part.name or "Door" in part.name or "Fixtures" in part.name:
+            part.layers |= SALOON_LIGHT_LAYER
         if part.mesh.get_surface_count() > 1:
             part.set_surface_override_material(1, glass)
         part.lod_bias = 8.0
@@ -60,6 +66,29 @@ func _make_contact_shadow() -> void:
     shadow.position.y = -.222
     shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     add_child(shadow)
+
+
+func set_saloon_lit(lit: bool) -> void:
+    if lit == _saloon_lit:
+        return
+    _saloon_lit = lit
+    if lit and _saloon_lights.is_empty():
+        # Match the player R62A's fluorescent fill without casting shadows
+        # or lighting the station outside the car's dedicated layer.
+        for i in range(-2,3):
+            var lamp := OmniLight3D.new()
+            lamp.position = Vector3(0,2.86,i*2.88)
+            lamp.light_color = Color("#f0f4d0")
+            lamp.light_energy = .66
+            lamp.omni_range = 3.47
+            lamp.light_size = .024
+            lamp.light_specular = .018
+            lamp.light_cull_mask = SALOON_LIGHT_LAYER
+            lamp.shadow_enabled = false
+            add_child(lamp)
+            _saloon_lights.append(lamp)
+    for lamp in _saloon_lights:
+        lamp.visible = lit
 
 
 func show_car(plate: int, reversed: bool, route_badge: int, lamp: float) -> void:
@@ -101,7 +130,14 @@ func position_car(pose: Transform3D, lamp: float, side: int, open: bool, delta: 
         leaves[i].position.z = -slide if i % 2 == 0 else slide
 
 
-static func hull_blocks_step(from: Vector3, to: Vector3, radius: float, platform_side: int) -> bool:
+static func distance_to_surface(point: Vector3, pose: Transform3D) -> float:
+    var local := pose.affine_inverse() * point
+    var bounds := Vector3(BODY_HALF_WIDTH, ROOF_LEVEL * .5, BODY_HALF_LENGTH)
+    return ((local - Vector3.UP * bounds.y).abs() - bounds).max(Vector3.ZERO).length()
+
+
+static func hull_blocks_step(from: Vector3, to: Vector3, radius: float, platform_side: int,
+        door_slots: Array[float] = DOOR_BAYS) -> bool:
     var start := Vector2(from.x, from.z)
     var motion := Vector2(to.x-from.x, to.z-from.z)
     if motion.length_squared() < .00000001:
@@ -135,7 +171,7 @@ static func hull_blocks_step(from: Vector3, to: Vector3, radius: float, platform
         return false
     var at := start + motion * first
     if face == 0 and platform_side != 0 and at.x*platform_side > 0.0 and absf(foot-FLOOR_LEVEL) < .34:
-        var bay := roundf(at.y/DOOR_PITCH)
-        if absf(bay) <= 1.0 and absf(at.y-bay*DOOR_PITCH) <= DOOR_HALF_WIDTH-radius:
-            return false
+        for centre in door_slots:
+            if absf(at.y-centre) <= DOOR_HALF_WIDTH-radius:
+                return false
     return true

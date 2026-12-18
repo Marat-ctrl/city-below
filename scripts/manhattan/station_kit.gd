@@ -118,6 +118,7 @@ var _setting := "subway"
 var _form := "side"
 var _track_offset := 1.905
 var _continuous_band := true
+var _connector_open := true
 var _column_free := false
 var _length := 167.0
 var _tint := Color("#587366")
@@ -163,6 +164,7 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     _form = str(profile.get("form", "side"))
     _track_offset = float(profile.get("through_offset",1.905))
     _continuous_band = bool(profile.get("continuous_band",true))
+    _connector_open = bool(profile.get("connector_open",true))
     _column_free = bool(profile.get("column_free",false))
     if _form == "island" and _track_offset < 3.4:
         _form = "side"
@@ -193,8 +195,10 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
                 _liner(side)
         if _form == "dual":
             _outer_tracks(int(profile.get("tracks",4)))
-        else:
+        elif _connector_open:
             _concourse()
+        else:
+            _landing = Vector3.INF
     _add_platform_markers()
     _add_public_fixtures()
     _commit_batches()
@@ -481,7 +485,7 @@ func _platform(side: int) -> void:
     if _style != "vault":
         for j in range(-floori(_length / 12.2), floori(_length / 12.2) + 1):
             var z := 6.096 * j + 2.45
-            if side > 0 and absf(z - PASSAGE_Z) < 2.4:
+            if _connector_open and side > 0 and absf(z - PASSAGE_Z) < 2.4:
                 continue
             if _style == "elevated" and absf(z) > 29.7:
                 continue
@@ -499,7 +503,7 @@ func _platform(side: int) -> void:
                 for lip in [-1, 1]:
                     _detail_box("structure", Vector3(px, cy, z + lip * .130), Vector3(.346, h, .039), _girder)
     for z in [-_length * .29, _length * .254, _length * .23, _length * .067, _length * .18, _length * .34]:
-        if side > 0 and absf(z - PASSAGE_Z) < 3.4:
+        if _connector_open and side > 0 and absf(z - PASSAGE_Z) < 3.4:
             continue
         if z < 0 and z > -_length * .24:
             _litter(outer - side * .59, z)
@@ -660,7 +664,7 @@ func _wall_segment(side: int, a: float, b: float, y: float, span: float) -> void
 func _liner(side: int) -> void:
     var top := 4.67 if _style == "modern" else 4.25 if _style == "vault" else 4.12
     var depth := _length * .5
-    if side < 0:
+    if side < 0 or not _connector_open:
         _wall_segment(side, -depth, depth, top * .5, top)
         return
     var front := PASSAGE_Z - PASSAGE_WIDTH * .5
@@ -733,7 +737,7 @@ func _elevated() -> void:
             _box("metal", Vector3(side * (EDGE_X + .51), -.445, 0),
                 Vector3(.26, .68, _length), _girder.darkened(.21))
         var breaks: Array[Vector2] = [Vector2(-_length * .5, _length * .5)]
-        if side > 0:
+        if _connector_open and side > 0:
             breaks = [Vector2(-_length * .5, PASSAGE_Z - PASSAGE_WIDTH * .5),
                 Vector2(PASSAGE_Z + PASSAGE_WIDTH * .5, _length * .5)]
         for span in breaks:
@@ -973,7 +977,7 @@ func _wall_services(side: int) -> void:
     var x := side * (WALL_X - .122)
     var y := 3.338 if _style in ["vault","modern"] else 3.365
     var spans: Array[Vector2] = [Vector2(left,right)]
-    if side > 0:
+    if _connector_open and side > 0:
         spans = [Vector2(left,PASSAGE_Z - PASSAGE_WIDTH*.6),Vector2(PASSAGE_Z + PASSAGE_WIDTH*.6,right)]
     for span in spans:
         var z := (span.x+span.y)*.5

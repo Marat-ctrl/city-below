@@ -31,13 +31,25 @@ func run() -> void:
     map.open_overview()
     expect(map.focus_station("B"),"station search focuses the requested point")
     expect(map.opened and map._surface.select_stop().id=="B","map shows selected station")
-    expect(map._surface.entrances.size()==1,"source entry loaded")
-    var entry: Variant = map._surface.entrances[0]
-    expect(map._entry_model_label(entry).contains("без прохода"),"unbuilt source point is labeled")
+    expect(map._entrances.size() == 2, "both source points remain loaded as evidence")
+    expect(map._surface.entrances.is_empty() and map._entrance_list.item_count == 0,
+        "an unmodeled source point is absent from both map and entrance list")
     map.set_walkable_entrance_ids(["entry"])
-    expect(map._entry_model_label(entry)=="Есть проход","built descent is distinguished from a source pin")
-    map._map_entrance_picked(entry)
-    map._use_entrance(entry)
+    expect(map._surface.entrances.size() == 1 and map._entrance_list.item_count == 1,
+        "only the walkable entrance appears")
+    if map._surface.entrances.is_empty():
+        quit(failures)
+        return
+    var entry: Variant = map._surface.entrances[0]
+    expect(entry.row.id == "entry" and map._surface.nearest_entrances() == [entry],
+        "the station evidence card lists only the playable entrance")
+    for i in 3: await process_frame
+    expect(map._surface.visible_entrances().size() == 1, "only one entrance is painted at map zoom")
+    var unbuilt := Map.MapSurface.geo_to_map(Vector2(40.709, -74.013))
+    click_map(map._surface, unbuilt)
+    expect(map._surface.selected_entrance == null, "unmodeled source point cannot be clicked")
+    click_map(map._surface, entry.point)
+    expect(map._surface.selected_entrance == entry, "mouse click selects the playable entrance")
     expect(travel_calls==0 and map.opened,"click and activation never call old world movement")
     expect(not map._entrance_travel_button.is_visible_in_tree(),"main map has no travel button")
     expect(map._minimap.chart.goal.is_equal_approx(entry.point),"selected entrance remains a waypoint")
@@ -58,11 +70,29 @@ func run() -> void:
     root.size = Vector2i(960,540)
     await process_frame
     expect(chart.project(chart.map_center).is_equal_approx(chart.size*.5),"minimap remains centered on resize")
+    map.set_walkable_entrance_ids([])
+    expect(not chart.goal.is_finite() and map._surface.selected_entrance == null,
+        "a deleted playable entrance no longer remains a waypoint")
+    expect(map._entrances.size() == 2, "playable filter never deletes source records")
     print("City wayfinding and heading: ",checks," checks, ",failures," failures.")
     map.queue_free()
     selector.queue_free()
     await process_frame
     quit(failures)
+
+func click_map(surface: Control, point: Vector2) -> void:
+    var at: Vector2 = surface.get_global_transform() * surface.project(point)
+    var motion := InputEventMouseMotion.new()
+    motion.position = at
+    motion.global_position = at
+    root.push_input(motion, true)
+    for pressed: bool in [true, false]:
+        var event := InputEventMouseButton.new()
+        event.button_index = MOUSE_BUTTON_LEFT
+        event.position = at
+        event.global_position = at
+        event.pressed = pressed
+        root.push_input(event, true)
 
 func stops() -> Array:
     return [{"id":"A","name":"South Ferry","routes":["1"],"lat":HERE.x,"lon":HERE.y,"complex":"A"},
@@ -74,4 +104,7 @@ func add_map(map: CanvasLayer) -> void:
         stops(),func(): return HERE)
     map.set_wayfinding_only(true)
     map.set_entrance_travel(func(_entry): travel_calls+=1; return true)
-    map.set_evidence([{"id":"entry","lat":40.708,"lon":-74.013,"stop_id":"B","complex":"B","name":"Rector exit","kind":"Stair"}],{})
+    map.set_evidence([
+        {"id":"entry","lat":40.7085,"lon":-74.013,"stop_id":"B","complex":"B","name":"Rector exit","kind":"Stair"},
+        {"id":"unbuilt","lat":40.709,"lon":-74.013,"stop_id":"B","complex":"B","name":"Unmodeled exit","kind":"Stair"},
+    ],{})

@@ -8,6 +8,7 @@ const METRES_LAT := 111047.0
 const METRES_LON := 111320.0 * cos(deg_to_rad(CAPE_LAT))
 const CAR_PITCH := 15.6464
 const CAR_COUNT := 4
+const HALF_TRUCK_SPAN := 5.35
 const ACCELERATION := .92
 const CRUISE := 15.6
 const STATION_DWELL := 19.0
@@ -22,6 +23,12 @@ const HALF_CONSIST := .5 * CAR_PITCH * CAR_COUNT
 enum Leg { RUNNING, DWELL, TURNBACK, OFFSTAGE }
 const HEADWAY := 390.0
 const WAIT_LEAD_SECONDS := 30.0
+const SPACING_STEP := .20
+const SPACING_CELL := 96.0
+const SPACING_RANGE := 176.0
+const SPACING_BUFFER := 5.0
+const SPACING_BRAKE := .64
+const SAME_TRACK_RADIUS := 2.05
 const ANCHOR_RADIUS := 75.0
 const OVERVIEW_TERMINAL_RADIUS := 120.0
 # These are service endpoints in the Manhattan feed, not surveyed turnback geometry.
@@ -41,6 +48,8 @@ class Corridor:
     var traffic_source: String
     var points := PackedVector3Array()
     var metres := PackedFloat64Array()
+    var track_rights := PackedVector3Array()
+    var track_widths := PackedFloat32Array()
     var hidden_spans: Array[Vector2] = []
 
 
@@ -49,6 +58,8 @@ class Run:
     var corridor: Corridor
     var shift: float
     var cycle: float
+    var pace := 1.0
+    var delay := 0.0
     var start_times := PackedFloat64Array()
     var legs: Array[Dictionary] = []
 
@@ -63,6 +74,9 @@ var _clock := 0.0
 var _head_rows: Array[Dictionary] = []
 var _spotted: Dictionary[String,Dictionary] = {}
 var _stale := true
+var _spacing_enabled := false
+var _spacing_until := 0.0
+var _paced_runs: Array[Run] = []
 
 
 func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
@@ -70,6 +84,9 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
         lead_at: Callable = Callable(), allows_span: Callable = Callable()) -> void:
     _runs.clear()
     _runs_by_id.clear()
+    _spacing_enabled = false
+    _spacing_until = 0.0
+    _paced_runs.clear()
     _stop_names.clear()
     _calls_by_station.clear()
     _calls_by_run.clear()
@@ -107,10 +124,193 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
     sampler.free()
 
 
+func enable_spacing(seed := true) -> void:
+    if _spacing_enabled: return
+    if seed: _seed_spacing()
+    _spacing_enabled = true
+    _spacing_until = 0.0
+
+
 func advance(delta: float) -> void:
-    if is_finite(delta) and delta > 0.0:
+    if not is_finite(delta) or delta <= 0.0: return
+    if not _spacing_enabled:
         _clock += delta
         _stale = true
+        return
+    var remaining := delta
+    while remaining > .0000001:
+        if _spacing_until <= .0000001:
+            _prepare_spacing()
+            _spacing_until = SPACING_STEP
+        var step := minf(remaining,_spacing_until)
+        for run in _paced_runs:
+            run.delay += (1.0-run.pace)*step
+        _clock += step
+        remaining -= step
+        _spacing_until -= step
+        _stale = true
+
+
+func _spacing_cell(point: Vector3) -> Vector2i:
+    return Vector2i(floori(point.x/SPACING_CELL),floori(point.z/SPACING_CELL))
+
+
+func _spacing_sample(head: Dictionary) -> Dictionary:
+    var run: Run = head.run
+    var centre := float(head.distance)-int(head.direction)*HALF_BODY_CENTRES
+    var pose := _pose(run.corridor,centre,head.direction,head.track_side)
+    return {"head":head,"centre":centre,"pose":pose}
+
+
+func _sharing_track(sample: Dictionary, other: Dictionary, along: float) -> bool:
+    var head: Dictionary = sample.head
+    var lead: Dictionary = other.head
+    var run: Run = head.run
+    var peer: Run = lead.run
+    if head.direction == lead.direction and run.corridor == peer.corridor:
+        return true
+    var base: Transform3D = sample.pose
+    var target: Transform3D = other.pose
+    if base.basis.z.dot(target.basis.z) < .83 or absf(base.origin.y-target.origin.y) > 4.5: return false
+    if absf((target.origin-base.origin).dot(base.basis.x)) > 38.0: return false
+    var on_route := _pose(run.corridor,float(sample.centre)+int(head.direction)*along,
+        head.direction,head.track_side)
+    return absf((target.origin-on_route.origin).dot(on_route.basis.x)) < SAME_TRACK_RADIUS         and absf(target.origin.y-on_route.origin.y) < 2.6
+
+
+func _crossing(sample: Dictionary, other: Dictionary) -> Vector2:
+    var base: Transform3D = sample.pose
+    var peer: Transform3D = other.pose
+    var f := Vector2(-base.basis.z.x,-base.basis.z.z).normalized()
+    var g := Vector2(-peer.basis.z.x,-peer.basis.z.z).normalized()
+    var angle := f.cross(g)
+    if absf(angle) < .24: return Vector2.INF
+    var offset := Vector2(peer.origin.x-base.origin.x,peer.origin.z-base.origin.z)
+    var from_a := offset.cross(g)/angle
+    var from_b := offset.cross(f)/angle
+    if minf(from_a,from_b) < -HALF_CONSIST-2.0 or maxf(from_a,from_b)>SPACING_RANGE:
+        return Vector2.INF
+    var a: Dictionary = sample.head
+    var b: Dictionary = other.head
+    var run_a: Run = a.run
+    var run_b: Run = b.run
+    var facing_a := _track_point(run_a.corridor,float(sample.centre)+from_a*int(a.direction),a.track_side)
+    var facing_b := _track_point(run_b.corridor,float(other.centre)+from_b*int(b.direction),b.track_side)
+    if absf(facing_a.y-facing_b.y)>3.4: return Vector2.INF
+    if Vector2(facing_a.x-facing_b.x,facing_a.z-facing_b.z).length() > 3.1: return Vector2.INF
+    return Vector2(from_a,from_b)
+
+
+func _crossing_speed(sample: Dictionary, other: Dictionary) -> float:
+    var point := _crossing(sample,other)
+    var bounds := HALF_CONSIST+1.65
+    if not point.is_finite() or point.x <= bounds or point.y < -bounds: return CRUISE
+    if point.y > bounds:
+        var lead: Dictionary = other.head
+        if lead.dwell or lead.turnaround: return CRUISE
+        var here := point.x-bounds
+        var there := point.y-bounds
+        var own_eta := here/maxf(float(sample.head.nominal_speed),4.0)
+        var their_eta := there/maxf(float(lead.nominal_speed),4.0)
+        var their_release := their_eta+(2.0*bounds+SPACING_BUFFER)/maxf(float(lead.nominal_speed),4.0)
+        if own_eta > their_release+.25: return CRUISE
+        if their_eta > own_eta+.65: return CRUISE
+        if absf(own_eta-their_eta) <= .65 and String(sample.head.run.id)<String(lead.run.id): return CRUISE
+    return sqrt(2.0*SPACING_BRAKE*maxf(0.0,point.x-bounds-SPACING_BUFFER))
+
+
+func _prepare_spacing() -> void:
+    _refresh_heads()
+    var live: Array[Dictionary] = []
+    var grid := {}
+    for head: Dictionary in _head_rows:
+        var run: Run = head.run
+        if run.corridor.traffic_source == "overview_only" or not head.rail_visible or not _has_rail(head):
+            continue
+        var sample := _spacing_sample(head)
+        live.append(sample)
+        var cell := _spacing_cell(sample.pose.origin)
+        if not grid.has(cell): grid[cell] = []
+        grid[cell].append(sample)
+    var planned := {}
+    for sample: Dictionary in live:
+        var head: Dictionary = sample.head
+        if head.dwell or head.turnaround: continue
+        var run: Run = head.run
+        var base: Transform3D = sample.pose
+        var forward := -base.basis.z
+        var cell := _spacing_cell(base.origin)
+        var allowed := CRUISE
+        var nominal := maxf(float(head.nominal_speed),.75)
+        for x in range(-2,3):
+            for z in range(-2,3):
+                var bin := cell+Vector2i(x,z)
+                if not grid.has(bin): continue
+                for other: Dictionary in grid[bin]:
+                    if other.head.run == run: continue
+                    var peer: Transform3D = other.pose
+                    var ahead := (peer.origin-base.origin).dot(forward)
+                    if ahead <= 0.0 or ahead > SPACING_RANGE: continue
+                    var peer_run: Run = other.head.run
+                    if run.corridor == peer_run.corridor and head.direction == other.head.direction:
+                        ahead = (float(other.centre)-float(sample.centre))*int(head.direction)
+                        if ahead <= 0.0 or ahead > SPACING_RANGE: continue
+                    if not _sharing_track(sample,other,ahead):
+                        allowed = minf(allowed,_crossing_speed(sample,other))
+                        continue
+                    var gap := ahead-2.0*HALF_CONSIST
+                    var leader_speed := maxf(0.0,float(other.head.speed)*forward.dot(-peer.basis.z))
+                    var safe_speed := leader_speed+sqrt(2.0*SPACING_BRAKE*maxf(0.0,gap-SPACING_BUFFER))
+                    if gap < SPACING_BUFFER+2.0:
+                        safe_speed = minf(safe_speed,maxf(0.0,leader_speed*.86+(gap-SPACING_BUFFER)*.55))
+                    allowed = minf(allowed,safe_speed)
+        planned[run.id] = clampf(allowed/nominal,0.0,1.0)
+    _paced_runs.clear()
+    for run in _runs:
+        var desired := float(planned.get(run.id,1.0))
+        run.pace = minf(desired,run.pace+.20)
+        if run.pace < .99999: _paced_runs.append(run)
+    _stale = true
+
+
+func _seed_spacing() -> void:
+    # Separate any initially overlapping consists before the scene is visible.
+    var accepted := {}
+    for run in _runs:
+        if run.corridor.traffic_source == "overview_only": continue
+        for attempt in 38:
+            var phase := _phase(run)
+            var segment := _segment(run,phase)
+            var leg := run.legs[segment]
+            if leg.kind == Leg.OFFSTAGE or leg.kind == Leg.TURNBACK: break
+            var distance := float(leg.distance)
+            var direction := int(leg.direction)
+            if leg.kind == Leg.RUNNING:
+                distance += direction*_running_motion(leg,phase-run.start_times[segment]).x
+            var head := {"run":run,"distance":distance,"direction":direction,"track_side":float(direction)}
+            if not _has_rail(head): break
+            var sample := _spacing_sample(head)
+            var pose: Transform3D = sample.pose
+            var cell := _spacing_cell(pose.origin)
+            var conflict := false
+            for x in range(-1,2):
+                for z in range(-1,2):
+                    for other: Dictionary in accepted.get(cell+Vector2i(x,z),[]):
+                        var delta: Vector3 = other.pose.origin-pose.origin
+                        var along := delta.dot(-pose.basis.z)
+                        if absf(along)<2.0*HALF_CONSIST+SPACING_BUFFER and _sharing_track(sample,other,along):
+                            conflict = true
+                        elif delta.length_squared()<pow(2.0*HALF_CONSIST+3.0,2):
+                            var crossing := _crossing(sample,other)
+                            if crossing.is_finite() and maxf(absf(crossing.x),absf(crossing.y))<HALF_CONSIST+2.0:
+                                conflict = true
+                if conflict: break
+            if not conflict:
+                if not accepted.has(cell): accepted[cell] = []
+                accepted[cell].append(sample)
+                break
+            run.shift -= 5.4
+    _stale = true
 
 
 func pose_at(id: String, offset_m: float) -> Transform3D:
@@ -152,7 +352,8 @@ func ride_state(train_id: String, car_index: int = 0) -> Dictionary:
         "visible":physical and bool(head.get("rail_visible",false)),"dwell":dwell,"turnaround":turnback,
         "boards":physical and dwell and not exit_only,"exit_only":exit_only,
         "departs_in":run.start_times[segment+1]-phase if dwell else 0.0,
-        "speed":float(head.get("speed",0.0)),"call_kind":call_kind}
+        "speed":float(head.get("speed",0.0)),"call_kind":call_kind,
+        "signal_hold":leg.kind == Leg.RUNNING and run.pace < .999}
 
 
 func ride_candidates(station_id: String) -> Array[Dictionary]:
@@ -213,10 +414,12 @@ func sample_near(world_position: Vector3, radius: float = 420.0, height_range: f
         var corridor: Corridor = head.run.corridor
         if corridor.traffic_source == "overview_only": continue
         if not routes.is_empty() and corridor.route not in routes: continue
+        if not head.rail_visible or not _has_rail(head): continue
         var pose: Transform3D = head.pose
         var delta := pose.origin-world_position
-        if absf(delta.y)>height_range or delta.length_squared()>radius_squared: continue
-        if not head.rail_visible or not _has_rail(head): continue
+        if absf(delta.y)>height_range or delta.length_squared()>radius_squared:
+            if delta.length_squared()>pow(radius+CAR_PITCH*(CAR_COUNT-1),2): continue
+            if not _car_is_near(head,world_position,radius_squared,height_range): continue
         neighbors.append(head)
     var preferred := {}
     for train_id in prefer_trains:
@@ -235,6 +438,17 @@ func sample_near(world_position: Vector3, radius: float = 420.0, height_range: f
     rows.sort_custom(func (a: Dictionary,b: Dictionary) -> bool:
         return world_position.distance_squared_to(a.position)<world_position.distance_squared_to(b.position))
     return rows
+
+
+func _car_is_near(head: Dictionary, eye: Vector3, radius_squared: float, height_range: float) -> bool:
+    var run: Run = head.run
+    var direction := int(head.direction)
+    for i in range(1,CAR_COUNT):
+        var point := _track_point(run.corridor,float(head.distance)-direction*CAR_PITCH*i,head.track_side)
+        var separation := point-eye
+        if absf(separation.y)<=height_range and separation.length_squared()<=radius_squared:
+            return true
+    return false
 
 
 func next_arrivals(station_id: String, limit: int = 8, routes: Array = [], direction: int = 0,
@@ -395,6 +609,9 @@ func _aligned_points(source: PackedVector3Array, family: String, align_at: Calla
 
 func _mark_distances(corridor: Corridor, allows_span: Callable) -> void:
     corridor.metres.resize(corridor.points.size())
+    corridor.hidden_spans.clear()
+    var linked := PackedByteArray()
+    linked.resize(corridor.points.size()+1)
     for i in range(1,corridor.points.size()):
         var a := corridor.points[i-1]
         var b := corridor.points[i]
@@ -402,7 +619,16 @@ func _mark_distances(corridor: Corridor, allows_span: Callable) -> void:
         var finish := start+a.distance_to(b)
         if allows_span.is_valid() and not allows_span.call(a,b,corridor.family):
             corridor.hidden_spans.append(Vector2(start,finish))
+        else:
+            linked[i] = 1
         corridor.metres[i] = finish
+    corridor.track_rights = Rails.rail_frames(corridor.points,linked,corridor.metres)
+    corridor.track_widths.resize(corridor.points.size())
+    for i in corridor.points.size():
+        var width := Rails.TRACK_OFFSET
+        if _spacing_at.is_valid():
+            width = maxf(width,float(_spacing_at.call(corridor.points[i],corridor.family)))
+        corridor.track_widths[i] = width
 
 
 func _trim_tail(corridor: Corridor, until: float, allows_span: Callable) -> void:
@@ -570,7 +796,7 @@ func _add_motion(legs: Array[Dictionary], from: float, to: float, direction: int
 
 
 func _phase(run: Run) -> float:
-    return fposmod(_clock+run.shift,run.cycle)
+    return fposmod(_clock+run.shift-run.delay,run.cycle)
 
 
 func _segment(run: Run, phase: float) -> int:
@@ -591,6 +817,7 @@ func _refresh_heads() -> void:
         var direction := int(leg.direction)
         var side := float(direction)
         var velocity := 0.0
+        var nominal_speed := 0.0
         var is_turnback: bool = leg.kind == Leg.TURNBACK
         var is_dwell: bool = leg.kind == Leg.DWELL
         var rail_visible := true
@@ -599,7 +826,8 @@ func _refresh_heads() -> void:
             station_priority = segment > 0 and elapsed < DEPARTURE_PRIORITY and run.legs[segment-1].kind == Leg.DWELL
             var motion := _running_motion(leg,elapsed)
             distance += direction*motion.x
-            velocity = motion.y
+            nominal_speed = motion.y
+            velocity = nominal_speed*run.pace
         elif is_turnback:
             var duration := float(leg.duration)
             var departure_hold := duration-TERMINAL_CLOSED_HOLD
@@ -608,11 +836,13 @@ func _refresh_heads() -> void:
             side *= 1.0-2.0*smoothstep(TERMINAL_CLOSED_HOLD,departure_hold,elapsed)
             if elapsed >= .5*duration: direction *= -1
             distance += direction*HALF_BODY_CENTRES
-        var head := {"run":run,"distance":distance,"speed":velocity,"station_id":String(leg.station_id),
+        var head := {"run":run,"distance":distance,"speed":velocity,"nominal_speed":nominal_speed,
+            "station_id":String(leg.station_id),
             "segment":segment,"direction":direction,"track_side":side,"turnaround":is_turnback,"dwell":is_dwell,
             "rail_visible":rail_visible,"station_priority":station_priority,
             "call_kind":String(leg.get("call_kind","")),
             "departs_in":float(leg.duration)-elapsed if is_dwell else 0.0,
+            "dwell_elapsed":elapsed if is_dwell else 0.0,
             "pose":_pose(run.corridor,distance,direction,side)}
         _head_rows.append(head)
         _spotted[run.id] = head
@@ -637,15 +867,26 @@ func _sample_center(corridor: Corridor, distance: float) -> Vector3:
     return corridor.points[index-1].lerp(corridor.points[index],(distance-start)/maxf(finish-start,.001))
 
 
+func _track_point(corridor: Corridor, distance: float, side: float) -> Vector3:
+    var i := clampi(corridor.metres.bsearch(distance),1,corridor.metres.size()-1)
+    var start := corridor.metres[i-1]
+    var travel := (distance-start)/maxf(corridor.metres[i]-start,.001)
+    var centre := corridor.points[i-1].lerp(corridor.points[i],travel)
+    var mix := clampf(travel,0.0,1.0)
+    var right := corridor.track_rights[i-1].lerp(corridor.track_rights[i],mix).normalized()
+    var width := lerpf(corridor.track_widths[i-1],corridor.track_widths[i],mix)
+    return centre+right*width*side
+
+
 func _pose(corridor: Corridor, distance: float, direction: int, side: float) -> Transform3D:
-    var center := _sample_center(corridor,distance)
-    var heading := (_sample_center(corridor,distance+1.8)-_sample_center(corridor,distance-1.8)).normalized()*direction
+    var centre := _track_point(corridor,distance,side)
+    var ahead := _track_point(corridor,distance+HALF_TRUCK_SPAN,side)
+    var behind := _track_point(corridor,distance-HALF_TRUCK_SPAN,side)
+    var heading := (ahead-behind).normalized()*direction
     if heading.length_squared()<.98: heading = Vector3.FORWARD
     var right := heading.cross(Vector3.UP).normalized()
     var up := right.cross(heading).normalized()
-    var offset := 1.905
-    if _spacing_at.is_valid(): offset = maxf(offset,float(_spacing_at.call(center,corridor.family)))
-    return Transform3D(Basis(right,up,-heading),center+right*offset*side*direction)
+    return Transform3D(Basis(right,up,-heading),centre)
 
 
 func _physical_car_pose(corridor: Corridor, front: float, direction: int, track_side: float,
@@ -697,8 +938,10 @@ func _payload(head: Dictionary, include_cars := true) -> Dictionary:
     return {"id":run.id,"route":run.corridor.route,"color":run.corridor.color,
         "path":run.corridor.index,"direction":direction,"position":pose.origin,
         "forward":-pose.basis.z,"basis":pose.basis,"speed":float(head.speed),
+        "signal_hold":not is_dwell and run.pace < .999,
         "station_id":station,"dwell":is_dwell,"turnaround":head.turnaround,
-        "call_kind":kind,"departs_in":float(head.departs_in),"exit_only":exit_only,
+        "call_kind":kind,"departs_in":float(head.departs_in),"dwell_elapsed":float(head.dwell_elapsed),
+        "exit_only":exit_only,
         "boards":is_dwell and not exit_only and run.corridor.traffic_source != "overview_only" and _has_rail(head),
         "track_side":side,"consist_center":centre,"traffic_source":run.corridor.traffic_source,
         "lat":CAPE_LAT-centre.z/METRES_LAT,"lon":CAPE_LON+centre.x/METRES_LON,

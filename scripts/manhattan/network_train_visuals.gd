@@ -3,7 +3,11 @@ extends Node3D
 const SOURCE := preload("res://assets/trains/r62a.glb")
 const DetailCar := preload("res://scripts/manhattan/network_detail_car.gd")
 const DETAIL_CARS := 10
-const DETAIL_METERS := 42.0
+const DETAIL_METERS := 48.0
+const CLOSE_HULL_METERS := 11.5
+const CLOSE_PLATFORM_METERS := 16.0
+const LIT_CARS := 3
+const SALOON_VIEW_METERS := 15.0
 const LOD_MESHES := [
     preload("res://assets/trains/network_r62a_near.res"),
     preload("res://assets/trains/network_r62a_middle.res"),
@@ -163,82 +167,39 @@ func blocks_walking_step(from: Vector3, to: Vector3, radius := .26, allow_open_d
         if pose.origin.distance_squared_to(from) > 101.0:
             continue
         var inverse := pose.affine_inverse()
-        var side := int(_open_sides.get(key, 0)) if allow_open_doors else 0
-        if DetailCar.hull_blocks_step(inverse * from, inverse * to, radius, side):
+        var doorway: Dictionary = _open_sides.get(key,{}) if allow_open_doors else {}
+        var slots: Array[float] = []
+        if not doorway.is_empty(): slots = doorway.slots
+        if DetailCar.hull_blocks_step(inverse * from,inverse * to,radius,int(doorway.get("side",0)),slots):
             return true
     return false
 
 
 func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callable(),
-        platform_center := Vector3.INF, platform_id := "", door_side: Callable = Callable(), delta := -1.0) -> void:
+        platform_center := Vector3.INF, platform_id := "", door_side: Callable = Callable(), delta := -1.0,
+        door_slots: Callable = Callable()) -> void:
     if _batches.is_empty():
         return
-    var candidates: Array[Dictionary] = []
-    var limit := DRAW_METERS + CAR_PITCH * MAX_CARS
-    for row: Dictionary in rows:
-        var position: Vector3 = row["position"]
-        if String(row.id) == _passenger_id or position.distance_squared_to(viewer) < limit * limit:
-            candidates.append(row)
-    candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-        if (String(a.id) == _passenger_id) != (String(b.id) == _passenger_id):
-            return String(a.id) == _passenger_id
-        var pa: Vector3 = a["position"]
-        var pb: Vector3 = b["position"]
-        var first := pa.distance_to(viewer) - (5.0 if String(a.id) in _visible_consists else 0.0)
-        var second := pb.distance_to(viewer) - (5.0 if String(b.id) in _visible_consists else 0.0)
-        return String(a.id) < String(b.id) if is_equal_approx(first, second) else first < second)
+    var pinned_key := _key(_passenger_id,_passenger_car)
+    var candidates := _nearby_consists(rows,viewer,sample_pose,pinned_key)
     var visible: Array[Dictionary] = []
     var visible_consists: Array[String] = []
-    var trains := 0
-    var pinned_key := _key(_passenger_id, _passenger_car)
     _poses.clear()
     _door_cars.clear()
     _open_sides.clear()
-    for row in candidates:
-        if trains == MAX_TRAINS:
+    for candidate in candidates:
+        if visible_consists.size() == MAX_TRAINS:
             break
-        var id := String(row.id)
-        var count := clampi(int(row.get("cars", 4)), 1, MAX_CARS)
-        var route_slot := _route_slot(String(row.route))
-        var any_car := false
-        var direction := int(row.get("direction", 1))
-        for i in count:
-            var travel_pose := _car_pose(row, i, sample_pose)
-            var distance := viewer.distance_to(travel_pose.origin)
-            var physical_index := count - 1 - i if direction < 0 else i
-            var key := _key(id, physical_index)
-            if distance > DRAW_METERS and key != pinned_key:
-                continue
-            var canonical_pose := travel_pose
-            if direction < 0:
-                canonical_pose.basis = canonical_pose.basis.rotated(canonical_pose.basis.y.normalized(), PI)
-            _poses[key] = canonical_pose
-            visible.append({"id": key, "train": row, "pose": canonical_pose, "travel_pose": travel_pose,
-                "physical_index": physical_index, "travel_index": i, "count": count,
-                "distance": distance, "route_slot": route_slot,
-                "lamp": 1.0 if i == 0 else -1.0 if i == count - 1 else 0.0})
-            any_car = true
-        if any_car:
-            trains += 1
-            visible_consists.append(id)
+        for car: Dictionary in candidate.cars:
+            var key := String(car.id)
+            _poses[key] = car.pose
+            car.detail_door = _platform_door(car,platform_center,platform_id,door_side,door_slots) \
+                if key == pinned_key or float(car.distance) < DETAIL_METERS + LOD_MARGIN else {}
+            visible.append(car)
+        visible_consists.append(candidate.id)
     _visible_consists = visible_consists
-    var preferred: Array[Dictionary] = []
-    for car in visible:
-        if car.id == pinned_key or float(car.distance) <= DETAIL_METERS + (LOD_MARGIN if _detailed.has(car.id) else 0.0):
-            preferred.append(car)
-    preferred.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-        if (a.id == pinned_key) != (b.id == pinned_key):
-            return a.id == pinned_key
-        var da := float(a.distance) - (3.0 if _detailed.has(a.id) else 0.0)
-        var db := float(b.distance) - (3.0 if _detailed.has(b.id) else 0.0)
-        return String(a.id) < String(b.id) if is_equal_approx(da, db) else da < db)
-    var detail_slots := {}
-    for i in mini(preferred.size(), DETAIL_CARS):
-        detail_slots[preferred[i].id] = true
-    if not _passenger_id.is_empty() and _detailed.has(pinned_key) and not _poses.has(pinned_key):
-        if detail_slots.size() == DETAIL_CARS:
-            detail_slots.erase(preferred[DETAIL_CARS - 1].id)
-        detail_slots[pinned_key] = true
+    var detail_slots := _detail_selection(visible,pinned_key)
+    var lit := _saloon_selection(visible,detail_slots,pinned_key)
     for key in _detailed.keys():
         if not detail_slots.has(key):
             _release_detail(key)
@@ -250,7 +211,7 @@ func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callabl
     for car in visible:
         var key := String(car.id)
         if detail_slots.has(key):
-            _update_detail(car, platform_center, platform_id, door_side, visual_delta)
+            _update_detail(car,visual_delta,lit.has(key))
             continue
         var pose: Transform3D = car.travel_pose
         if car.travel_index > 0 and car.travel_index == car.count - 1:
@@ -273,9 +234,112 @@ func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callabl
     for i in _batches.size():
         _batches[i].multimesh.custom_aabb = bounds[i]
         _batches[i].multimesh.visible_instance_count = used[i]
-    set_meta("visible_trains", trains)
+    set_meta("visible_trains", _visible_consists.size())
     set_meta("visible_cars", used[0] + used[1] + used[2] + _detailed.size())
     set_meta("detailed_cars", _detailed.size())
+
+
+func _nearby_consists(rows: Array, viewer: Vector3, sample_pose: Callable, pinned_key: String) -> Array[Dictionary]:
+    var candidates: Array[Dictionary] = []
+    var limit := DRAW_METERS + CAR_PITCH * MAX_CARS
+    for row: Dictionary in rows:
+        var id := String(row.id)
+        var head: Vector3 = row.position
+        if id != _passenger_id and head.distance_squared_to(viewer) >= limit * limit:
+            continue
+        var count := clampi(int(row.get("cars",4)),1,MAX_CARS)
+        var route_slot := _route_slot(String(row.route))
+        var direction := int(row.get("direction",1))
+        var nearest := INF
+        var cars: Array[Dictionary] = []
+        for i in count:
+            var travel_pose := _car_pose(row,i,sample_pose)
+            var distance := DetailCar.distance_to_surface(viewer,travel_pose)
+            var physical_index := count-1-i if direction < 0 else i
+            var key := _key(id,physical_index)
+            if distance > DRAW_METERS and key != pinned_key:
+                continue
+            var canonical_pose := travel_pose
+            if direction < 0:
+                canonical_pose.basis = canonical_pose.basis.rotated(canonical_pose.basis.y.normalized(),PI)
+            cars.append({"id":key,"train":row,"pose":canonical_pose,"travel_pose":travel_pose,
+                "physical_index":physical_index,"travel_index":i,"count":count,
+                "distance":distance,"route_slot":route_slot,
+                "lamp":1.0 if i == 0 else -1.0 if i == count - 1 else 0.0})
+            nearest = minf(nearest,distance)
+        if not cars.is_empty():
+            candidates.append({"id":id,"nearest":nearest,"cars":cars})
+    candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+        if (a.id == _passenger_id) != (b.id == _passenger_id):
+            return a.id == _passenger_id
+        var first := float(a.nearest)
+        var second := float(b.nearest)
+        if first > CLOSE_HULL_METERS and second > CLOSE_HULL_METERS:
+            if a.id in _visible_consists: first -= 5.0
+            if b.id in _visible_consists: second -= 5.0
+        return String(a.id) < String(b.id) if is_equal_approx(first,second) else first < second)
+    return candidates
+
+
+func _detail_selection(visible: Array[Dictionary], pinned_key: String) -> Dictionary:
+    var slots := {}
+    var preferred: Array[Dictionary] = []
+    if not _passenger_id.is_empty() and _detailed.has(pinned_key):
+        slots[pinned_key] = true
+    for car in visible:
+        var key := String(car.id)
+        var distance := float(car.distance)
+        if key == pinned_key or distance <= CLOSE_HULL_METERS \
+                or (distance <= CLOSE_PLATFORM_METERS and not car.detail_door.is_empty()):
+            slots[key] = true
+        elif distance <= DETAIL_METERS + (LOD_MARGIN if _detailed.has(key) else 0.0):
+            preferred.append(car)
+    preferred.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+        var first := float(a.distance) - (3.0 if _detailed.has(a.id) else 0.0)
+        var second := float(b.distance) - (3.0 if _detailed.has(b.id) else 0.0)
+        return String(a.id) < String(b.id) if is_equal_approx(first,second) else first < second)
+    # The normal budget applies outside arm's reach. No distant mesh can take
+    # a real car away from a player inspecting the hull or approaching a door.
+    for i in mini(preferred.size(),maxi(0,DETAIL_CARS - slots.size())):
+        slots[preferred[i].id] = true
+    return slots
+
+
+func _saloon_selection(visible: Array[Dictionary], detail_slots: Dictionary, pinned_key: String) -> Dictionary:
+    var lit := {}
+    if not _passenger_id.is_empty() and detail_slots.has(pinned_key):
+        lit[pinned_key] = true
+    var candidates: Array[Dictionary] = []
+    for car in visible:
+        if car.id != pinned_key and detail_slots.has(car.id) and float(car.distance) < SALOON_VIEW_METERS:
+            candidates.append(car)
+    candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
+        return String(a.id) < String(b.id) if is_equal_approx(a.distance,b.distance) else a.distance < b.distance)
+    for i in mini(candidates.size(),LIT_CARS-lit.size()):
+        lit[candidates[i].id] = true
+    return lit
+
+
+func _platform_door(car: Dictionary, platform_center: Vector3, platform_id: String,
+        door_side: Callable, door_slots: Callable) -> Dictionary:
+    var row: Dictionary = car.train
+    if platform_id.is_empty() or String(row.get("station_id","")) != platform_id \
+            or not bool(row.get("dwell",false)) or bool(row.get("turnaround",false)) \
+            or absf(float(row.get("speed",0.0))) >= .05 or float(row.get("departs_in",2.0)) <= .95:
+        return {}
+    var pose: Transform3D = car.pose
+    var side := 0
+    if door_side.is_valid():
+        side = clampi(int(door_side.call(row,pose)),-1,1)
+    elif platform_center.is_finite():
+        side = int(signf(pose.basis.x.dot(platform_center-pose.origin)))
+    if side == 0:
+        return {}
+    var slots: Array[float] = DetailCar.DOOR_BAYS
+    if door_slots.is_valid():
+        slots = []
+        slots.assign(door_slots.call(row,pose,side))
+    return {"side":side,"slots":slots} if not slots.is_empty() else {}
 
 
 func reset_after_time_warp() -> void:
@@ -302,15 +366,15 @@ func clear() -> void:
     set_meta("detailed_cars", 0)
 
 
-func _update_detail(car: Dictionary, platform_center: Vector3, platform_id: String,
-        door_side: Callable, delta: float) -> void:
+func _update_detail(car: Dictionary, delta: float, lit: bool) -> void:
     var key := String(car.id)
     var row: Dictionary = car.train
     var index := int(car.physical_index)
     var reversed := index % 5 == 4 or (index == int(car.count) - 1 and index > 0)
     var cab := index % 5 == 0 or reversed
-    var state: Dictionary = _detailed.get(key, {})
-    if state.is_empty():
+    var state: Dictionary = _detailed.get(key,{})
+    var promoted := state.is_empty()
+    if promoted:
         var node := _borrow_detail(cab)
         node.show_car(posmod(String(row.id).hash() + index, MAX_CARS), reversed,
             int(car.route_slot), float(car.lamp))
@@ -318,22 +382,19 @@ func _update_detail(car: Dictionary, platform_center: Vector3, platform_id: Stri
         _detailed[key] = state
     var detail: Node3D = state.node
     var pose: Transform3D = car.pose
-    var side := 0
-    var at_platform := not platform_id.is_empty() and String(row.get("station_id", "")) == platform_id \
-        and bool(row.get("dwell", false)) and not bool(row.get("turnaround", false)) \
-        and absf(float(row.get("speed", 0.0))) < .05
-    if at_platform and door_side.is_valid():
-        side = clampi(int(door_side.call(row, pose)), -1, 1)
-    elif at_platform and platform_center.is_finite():
-        side = int(signf(pose.basis.x.dot(platform_center - pose.origin)))
-    var can_open := at_platform and side != 0 and float(row.get("departs_in", 2.0)) > .95
-    detail.position_car(pose, float(car.lamp), side, can_open, delta)
-    if can_open and detail.opening >= .9:
-        if bool(row.get("boards", true)):
-            _open_sides[key] = side
-        _door_cars.append({"id": String(row.id), "route": String(row.route), "car_index": index,
-            "pose": pose, "side": side, "opening": detail.opening,
-            "boards": bool(row.get("boards", true)), "exit_only": bool(row.get("exit_only", false))})
+    var door: Dictionary = car.detail_door
+    var side := int(door.get("side",0))
+    var open_delta := delta
+    if promoted and side != 0:
+        open_delta = maxf(delta,clampf(float(row.get("dwell_elapsed",0.0)),0.0,DetailCar.DOOR_SECONDS))
+    detail.position_car(pose,float(car.lamp),side,side != 0,open_delta)
+    detail.set_saloon_lit(lit)
+    if side != 0 and detail.opening >= .9:
+        if bool(row.get("boards",true)):
+            _open_sides[key] = door
+        _door_cars.append({"id":String(row.id),"route":String(row.route),"car_index":index,
+            "pose":pose,"side":side,"slots":door.slots,"opening":detail.opening,
+            "boards":bool(row.get("boards",true)),"exit_only":bool(row.get("exit_only",false))})
 
 
 func _borrow_detail(cab: bool) -> Node3D:
@@ -353,6 +414,7 @@ func _release_detail(key: String) -> void:
     var state: Dictionary = _detailed[key]
     var node: Node3D = state.node
     node.visible = false
+    node.set_saloon_lit(false)
     _spares[bool(state.cab)].append(node)
     _detailed.erase(key)
 

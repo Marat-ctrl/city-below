@@ -12,9 +12,13 @@ const MESH_CELL := 124.0
 const OVERLAP_GRADE := .66
 const EXACT_LATERAL := .18
 const SAME_FAMILY_LATERAL := 1.42
+const LANE_LATERAL := .095
+const LANE_GRADE := .055
+const LANE_TANGENCY := .997
 const TIE_SPACING := .6096
 const DETAIL_RANGE := 165.0
 const RAIL_RANGE := 1920.0
+const RAIL_FRAME_REACH := 8.7
 
 const LINING_HEIGHT := 4.43
 const LINING_COVER := 5.0
@@ -49,6 +53,10 @@ class TrackSpan:
     var length_xy: float
     var distance: float
     var family: String
+    var spacing := Vector2(1.905,1.905)
+    var lane_parts: Variant = null
+    var lane_sources: Variant = null
+    var order := -1
 
     func _init(a: Vector3, b: Vector3, ra: Vector3, rb: Vector3, mile: float, trunk: String) -> void:
         begin = a
@@ -91,6 +99,11 @@ var _lead_at: Callable
 var _allows_span: Callable
 var _ground_at: Callable
 var _clears_station: Callable
+var _skip_station_mesh: Callable
+
+
+func replace_station_visuals(replaced: Callable) -> void:
+    _skip_station_mesh = replaced
 
 
 func configure_enclosures(ground_at: Callable, clear_at: Callable = Callable()) -> void:
@@ -130,12 +143,12 @@ func build(lines: Array, project: Callable, elevation: Callable = Callable(),
     set_meta("modeled_track_length_m",2.0*_track_length)
     set_meta("deduplicated_length_m",_raw_length-_track_length)
     set_meta("retained_segments",_span_count)
-    _merge_grid.clear()
     _make_materials()
     if not _streamed:
         for cell: Vector2i in _render_grid:
             _assemble(cell,_render_grid[cell])
         _render_grid.clear()
+        _merge_grid.clear()
 
 func stream_view(eye: Vector3, budget := 3) -> void:
     if not _streamed or not is_instance_valid(_generated): return
@@ -220,12 +233,7 @@ func _add_path(path: Array, route_id: String, project: Callable, elevation: Call
     has_link.resize(vertices.size()+1)
     for i in range(1,vertices.size()):
         has_link[i] = 1 if not _allows_span.is_valid() or _allows_span.call(vertices[i-1],vertices[i],family) else 0
-    var rights := PackedVector3Array()
-    for i in vertices.size():
-        var heading := vertices[i+has_link[i+1]]-vertices[i-has_link[i]]
-        heading.y = 0
-        rights.append(heading.normalized().cross(Vector3.UP) if heading.length_squared()>.001
-            else (rights[-1] if i>0 else Vector3.RIGHT))
+    var rights := rail_frames(vertices,has_link)
     var mileage := 0.
     for i in range(1,vertices.size()):
         var origin := vertices[i-1]
@@ -243,6 +251,42 @@ func _add_path(path: Array, route_id: String, project: Callable, elevation: Call
                 mileage+length*a,family)
             _deduplicate(span)
         mileage += length
+
+
+static func rail_frames(vertices: PackedVector3Array, linked: PackedByteArray,
+        chainage: PackedFloat64Array = PackedFloat64Array()) -> PackedVector3Array:
+    var count := vertices.size()
+    var marks := chainage
+    if marks.is_empty():
+        marks.resize(count)
+        for i in range(1,count):
+            marks[i] = marks[i-1]+vertices[i-1].distance_to(vertices[i])
+    var ends := PackedInt32Array()
+    ends.resize(count)
+    var end := count-1
+    for i in range(count-1,-1,-1):
+        if linked[i+1] == 0: end = i
+        ends[i] = end
+    var first := 0
+    var rights := PackedVector3Array()
+    for i in count:
+        if linked[i] == 0: first = i
+        var distance := marks[i]
+        var previous := _rail_frame_position(vertices,marks,maxf(marks[first],distance-RAIL_FRAME_REACH))
+        var next := _rail_frame_position(vertices,marks,minf(marks[ends[i]],distance+RAIL_FRAME_REACH))
+        var direction := Vector3(next.x-previous.x,0.0,next.z-previous.z)
+        if direction.length_squared()>.00001:
+            rights.append(direction.normalized().cross(Vector3.UP))
+        else:
+            rights.append(rights[-1] if i > 0 else Vector3.RIGHT)
+    return rights
+
+
+static func _rail_frame_position(points: PackedVector3Array, marks: PackedFloat64Array, distance: float) -> Vector3:
+    var index := clampi(marks.bsearch(distance),1,marks.size()-1)
+    var start := marks[index-1]
+    var travel := (distance-start)/maxf(marks[index]-start,.001)
+    return points[index-1].lerp(points[index],travel)
 
 
 func _sample_path(path: Array, route_id: String, project: Callable, elevation: Callable) -> PackedVector3Array:
@@ -289,9 +333,11 @@ func _cell(point: Vector2, width: float) -> Vector2i:
     return Vector2i(floori(point.x/width),floori(point.y/width))
 
 
-func _overlap(fresh: TrackSpan, existing: TrackSpan) -> Vector2:
-    var tolerance := SAME_FAMILY_LATERAL if fresh.family == existing.family else EXACT_LATERAL
-    if absf(fresh.heading.dot(existing.heading)) < .984:
+func _overlap(fresh: TrackSpan, existing: TrackSpan, lane := false) -> Vector2:
+    var tolerance := LANE_LATERAL if lane else \
+        SAME_FAMILY_LATERAL if fresh.family == existing.family else EXACT_LATERAL
+    var grade := LANE_GRADE if lane else OVERLAP_GRADE
+    if absf(fresh.heading.dot(existing.heading)) < (LANE_TANGENCY if lane else .984):
         return Vector2.ZERO
     var t0 := (existing.planar_begin-fresh.planar_begin).dot(fresh.heading)
     var t1 := (existing.planar_end-fresh.planar_begin).dot(fresh.heading)
@@ -308,7 +354,7 @@ func _overlap(fresh: TrackSpan, existing: TrackSpan) -> Vector2:
             return Vector2.ZERO
         var ours := lerpf(fresh.begin.y,fresh.end.y,at/fresh.length_xy)
         var theirs := lerpf(existing.begin.y,existing.end.y,u)
-        if absf(ours-theirs)>OVERLAP_GRADE:
+        if absf(ours-theirs)>grade:
             return Vector2.ZERO
     return Vector2(lo,hi)
 
@@ -350,7 +396,79 @@ func _retain(span: TrackSpan) -> void:
         _render_grid[render_cell] = []
     _render_grid[render_cell].append(span)
     _track_length += span.begin.distance_to(span.end)
+    span.order = _span_count
     _span_count += 1
+
+
+func measure_running_lanes() -> Vector2:
+    var incoming := 0.0
+    var retained := 0.0
+    for cell: Vector2i in _render_grid:
+        for span: TrackSpan in _render_grid[cell]:
+            _prepare_running_lanes(span)
+            for i in span.lane_sources.size():
+                var lane: TrackSpan = span.lane_sources[i]
+                var length := lane.begin.distance_to(lane.end)
+                incoming += length
+                for part in span.lane_parts[i]:
+                    retained += length*(part.y-part.x)
+    return Vector2(retained,incoming-retained)
+
+
+func _lane_sources(span: TrackSpan) -> Array[TrackSpan]:
+    if span.lane_sources != null: return span.lane_sources
+    var sources: Array[TrackSpan] = []
+    if _spacing_at.is_valid():
+        span.spacing = Vector2(maxf(TRACK_OFFSET,float(_spacing_at.call(span.begin,span.family))),
+            maxf(TRACK_OFFSET,float(_spacing_at.call(span.end,span.family))))
+    for hand: int in [-1,1]:
+        sources.append(TrackSpan.new(span.begin+span.right_begin*span.spacing.x*hand,
+            span.end+span.right_end*span.spacing.y*hand,
+            span.right_begin,span.right_end,span.distance,span.family))
+    span.lane_sources = sources
+    return sources
+
+
+func _prepare_running_lanes(span: TrackSpan) -> void:
+    if span.lane_parts != null: return
+    var source := _lane_sources(span)
+    var occupied: Array[Array] = [[],[]]
+    var bin := _cell(span.middle(),MERGE_CELL)
+    for x in range(-1,2):
+        for y in range(-1,2):
+            for other: TrackSpan in _merge_grid.get(bin+Vector2i(x,y),[]):
+                if other.order >= span.order: continue
+                if absf(span.heading.dot(other.heading)) < LANE_TANGENCY: continue
+                if minf(span.begin.y,span.end.y) > maxf(other.begin.y,other.end.y)+LANE_GRADE \
+                        or minf(other.begin.y,other.end.y) > maxf(span.begin.y,span.end.y)+LANE_GRADE:
+                    continue
+                for candidate in _lane_sources(other):
+                    for i in source.size():
+                        var hit := _overlap(source[i],candidate,true)
+                        if hit.y > hit.x: occupied[i].append(hit)
+    var lanes: Array[PackedVector2Array] = []
+    for i in source.size():
+        var size := source[i].length_xy
+        var parts := PackedVector2Array()
+        if size > .009:
+            occupied[i].sort_custom(func(a: Vector2,b: Vector2) -> bool: return a.x<b.x)
+            var cursor := 0.0
+            for hit: Vector2 in occupied[i]:
+                if hit.x > cursor+.009:
+                    parts.append(Vector2(cursor,hit.x)/size)
+                cursor = maxf(cursor,hit.y)
+                if cursor >= size-.009: break
+            if cursor < size-.009:
+                parts.append(Vector2(cursor/size,1.0))
+        lanes.append(parts)
+    span.lane_parts = lanes
+
+
+func _inside_lane_part(parts: PackedVector2Array, at: float) -> bool:
+    for piece in parts:
+        if at >= piece.x-.00001 and at < piece.y+.00001: return true
+    return false
+
 
 
 func _mat(albedo: String, dullness: float, metal := 0.) -> StandardMaterial3D:
@@ -391,27 +509,30 @@ func _assemble(cell: Vector2i, spans: Array) -> void:
     var lining := Extrusion.new()
     var ties: Array[Transform3D] = []
     for span: TrackSpan in spans:
+        if _skip_station_mesh.is_valid() and _skip_station_mesh.call(span.begin,span.end,span.family):
+            continue
+        _prepare_running_lanes(span)
         var axis := PackedVector3Array([span.begin-chunk.position,span.end-chunk.position])
         var rights := PackedVector3Array([span.right_begin,span.right_end])
-        var off_a := TRACK_OFFSET
-        var off_b := TRACK_OFFSET
-        if _spacing_at.is_valid():
-            off_a = maxf(TRACK_OFFSET,float(_spacing_at.call(span.begin,span.family)))
-            off_b = maxf(TRACK_OFFSET,float(_spacing_at.call(span.end,span.family)))
+        var off_a := span.spacing.x
+        var off_b := span.spacing.y
         var expanded := absf(off_a - TRACK_OFFSET) > .001 or absf(off_b - TRACK_OFFSET) > .001
-        for track: int in [-1,1]:
-            var road := PackedVector3Array([
-                axis[0]+rights[0]*off_a*track,
-                axis[1]+rights[1]*off_b*track,
-            ])
-            for side: int in [-1,1]:
-                var head := side*RAIL_OFFSET
-                near_rail.rail(road,rights,head,0,1)
-                far_rail.bar("running",road,rights,head,HEAD_WIDTH,-.077,0,0,1)
-            if expanded:
-                bed.sweep("ballast",road,rights,PackedVector2Array([
-                    Vector2(-1.39,-.52),Vector2(1.39,-.52),Vector2(1.31,-.245),Vector2(-1.31,-.245),
-                ]),0,1)
+        for hand: int in [-1,1]:
+            var lane_index := int(hand == 1)
+            var a := axis[0]+rights[0]*off_a*hand
+            var b := axis[1]+rights[1]*off_b*hand
+            for part: Vector2 in span.lane_parts[lane_index]:
+                var road := PackedVector3Array([a.lerp(b,part.x),a.lerp(b,part.y)])
+                var gauge := PackedVector3Array([rights[0].lerp(rights[1],part.x).normalized(),
+                    rights[0].lerp(rights[1],part.y).normalized()])
+                for side: int in [-1,1]:
+                    var head := side*RAIL_OFFSET
+                    near_rail.rail(road,gauge,head,0,1)
+                    far_rail.bar("running",road,gauge,head,HEAD_WIDTH,-.077,0,0,1)
+                if expanded:
+                    bed.sweep("ballast",road,gauge,PackedVector2Array([
+                        Vector2(-1.39,-.52),Vector2(1.39,-.52),Vector2(1.31,-.245),Vector2(-1.31,-.245),
+                    ]),0,1)
         if not expanded:
             bed.sweep("ballast",axis,rights,PackedVector2Array([
                 Vector2(-3.595,-.52),Vector2(3.595,-.52),Vector2(3.205,-.245),Vector2(-3.205,-.245),
@@ -425,8 +546,9 @@ func _assemble(cell: Vector2i, spans: Array) -> void:
             var right := rights[0].lerp(rights[1],t).normalized()
             var basis := Basis(right,Vector3.UP,right.cross(Vector3.UP))
             var at_tie := axis[0].lerp(axis[1],t)-Vector3.UP*.201
-            for track: int in [-1,1]:
-                ties.append(Transform3D(basis,at_tie+right*track*lerpf(off_a,off_b,t)))
+            for hand: int in [-1,1]:
+                if _inside_lane_part(span.lane_parts[int(hand == 1)],t):
+                    ties.append(Transform3D(basis,at_tie+right*hand*lerpf(off_a,off_b,t)))
             at += TIE_SPACING
     _mesh(chunk,"Rail profile",near_rail,0,DETAIL_RANGE)
     _mesh(chunk,"Railheads",far_rail,DETAIL_RANGE,2580.0 if _streamed else RAIL_RANGE)
@@ -461,6 +583,7 @@ func _line_tunnel(lining: Extrusion, axis: PackedVector3Array, rights: PackedVec
 
 
 func _mesh(chunk: Node3D, label: String, surfaces: Extrusion, near: float, far: float) -> void:
+    if surfaces.batches.is_empty(): return
     var mesh := ArrayMesh.new()
     for key: String in surfaces.batches:
         surfaces.batches[key].commit(mesh,_palette[key])

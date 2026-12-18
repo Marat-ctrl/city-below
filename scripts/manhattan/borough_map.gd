@@ -32,6 +32,7 @@ class ShoreRing:
 	var fill := LAND
 
 class RouteInk:
+	var id: String
 	var color: Color
 	var paths: Array[PackedVector2Array] = []
 
@@ -100,13 +101,124 @@ class TrainMarkers extends Control:
 				draw_rect(plate,Color("#17232c"))
 				draw_string(font, label_at + Vector2(3, 13) * ui_scale, train.route, HORIZONTAL_ALIGNMENT_LEFT, -1.0, label_font, TEXT)
 
-class MinimapInk extends Node2D:
-	# Map positions are kilometers; the view follows the player at a fixed scale.
-	const PIXELS_PER_KM := 310.0
+class RouteRibbon:
+	var route: String
+	var color: Color
+	var points := PackedVector2Array()
+	var pixels := PackedVector2Array()
 
-	var routes: Array[RouteInk] = []
+class RibbonSegment:
+	var route: String
+	var start: Vector2
+	var end: Vector2
+	var direction: Vector2
+
+class RouteKey:
+	var route: String
+	var color: Color
+	var point: Vector2
+
+class MinimapInk extends Node2D:
+	# All source distances are kilometers; ribbon width is measured in chart pixels.
+	const PIXELS_PER_KM := 310.0
+	const SAMPLE_STEP := .026
+	const BUNDLE_DISTANCE := .014
+	const SEGMENT_CELL := .032
+	const LANE_GAP := .009
+	const KEY_CELL := .21
+	const KEY_SPACING := .086
+	const LINE_WIDTH := 1.75
+
+	var ribbons: Array[RouteRibbon] = []
 	var stations: Array[StopDot] = []
 	var shorelines: Array[ShoreRing] = []
+	var key_cells: Dictionary[Vector2i, Array] = {}
+
+	func load_routes(routes: Array[RouteInk]) -> void:
+		ribbons.clear()
+		key_cells.clear()
+		var segment_cells: Dictionary[Vector2i, Array] = {}
+		for route in routes:
+			for path in route.paths:
+				var ribbon := RouteRibbon.new()
+				ribbon.route = route.id
+				ribbon.color = route.color
+				ribbon.points.append(path[0])
+				for i in range(1, path.size()):
+					var a := path[i - 1]
+					var b := path[i]
+					var length := a.distance_to(b)
+					if length < .00001: continue
+					var pieces := ceili(length / SAMPLE_STEP)
+					var direction := (b - a) / length
+					for j in range(pieces):
+						var segment := RibbonSegment.new()
+						segment.route = route.id
+						segment.start = ribbon.points[-1]
+						segment.end = a.lerp(b, float(j + 1) / pieces)
+						segment.direction = direction
+						var cell := Vector2i(((segment.start + segment.end) * (0.5 / SEGMENT_CELL)).floor())
+						if not segment_cells.has(cell): segment_cells[cell] = []
+						segment_cells[cell].append(segment)
+						ribbon.points.append(segment.end)
+				if ribbon.points.size() > 1: ribbons.append(ribbon)
+
+		for ribbon in ribbons:
+			var shifted := PackedVector2Array()
+			for i in ribbon.points.size():
+				var point := ribbon.points[i]
+				var tangent := ribbon.points[mini(i + 1, ribbon.points.size() - 1)] - ribbon.points[maxi(i - 1, 0)]
+				shifted.append(_bundle_point(point, tangent.normalized(), ribbon.route, segment_cells))
+			ribbon.points = shifted
+			for point in shifted:
+				ribbon.pixels.append(point * PIXELS_PER_KM)
+			_index_keys(ribbon)
+
+	func _bundle_point(point: Vector2, tangent: Vector2, route: String,
+			segment_cells: Dictionary[Vector2i, Array]) -> Vector2:
+		if tangent.is_zero_approx(): return point
+		if tangent.x - tangent.y < 0: tangent = -tangent
+		var normal := Vector2(-tangent.y, tangent.x)
+		var neighbors: Dictionary[String, Vector2] = {}
+		var cell := Vector2i((point / SEGMENT_CELL).floor())
+		for x in range(cell.x - 1, cell.x + 2):
+			for y in range(cell.y - 1, cell.y + 2):
+				for segment: RibbonSegment in segment_cells.get(Vector2i(x, y), []):
+					if segment.route == route or absf(segment.direction.dot(tangent)) < .94: continue
+					var along := clampf((point - segment.start).dot(segment.direction), 0.0, segment.start.distance_to(segment.end))
+					var offset := segment.start + segment.direction * along - point
+					var distance := offset.length()
+					if distance >= BUNDLE_DISTANCE: continue
+					var previous: Vector2 = neighbors.get(segment.route, Vector2.INF)
+					if distance < previous.x:
+						neighbors[segment.route] = Vector2(distance, offset.dot(normal))
+		var displacement := 0.0
+		var center_sum := 0.0
+		var center_weight := 1.0
+		for neighbor in neighbors:
+			var offset := neighbors[neighbor]
+			var weight := 1.0 - smoothstep(BUNDLE_DISTANCE * .55, BUNDLE_DISTANCE, offset.x)
+			center_sum += offset.y * weight
+			center_weight += weight
+			displacement += weight * (LANE_GAP * .5 if neighbor < route else -LANE_GAP * .5)
+		return point + normal * (center_sum / center_weight + displacement)
+
+	func _index_keys(ribbon: RouteRibbon) -> void:
+		var until_key := KEY_SPACING * .4
+		for i in range(1, ribbon.points.size()):
+			var a := ribbon.points[i - 1]
+			var b := ribbon.points[i]
+			var length := a.distance_to(b)
+			while until_key < length:
+				var key := RouteKey.new()
+				key.route = ribbon.route
+				key.color = ribbon.color
+				key.point = a.lerp(b, until_key / length)
+				var cell := Vector2i((key.point / KEY_CELL).floor())
+				if not key_cells.has(cell): key_cells[cell] = []
+				key_cells[cell].append(key)
+				until_key += KEY_SPACING
+			until_key -= length
 
 	func _draw() -> void:
 		for ring in shorelines:
@@ -116,21 +228,80 @@ class MinimapInk extends Node2D:
 			draw_colored_polygon(outline, ring.fill)
 			outline.append(outline[0])
 			draw_polyline(outline, SHORE, 1.1, true)
-		for route in routes:
-			for stroke in route.paths:
-				var scaled := PackedVector2Array()
-				scaled.resize(stroke.size())
-				for i in stroke.size():
-					scaled[i] = stroke[i] * PIXELS_PER_KM
-				draw_polyline(scaled, Color(route.color, 0.84), 1.9, true)
+		for ribbon in ribbons:
+			draw_polyline(ribbon.pixels, Color("#101a24"), LINE_WIDTH + 1.05, true)
+		for ribbon in ribbons:
+			draw_polyline(ribbon.pixels, ribbon.color, LINE_WIDTH, true)
 		for station in stations:
 			var at := station.point * PIXELS_PER_KM
 			draw_circle(at, 2.45, Color("#102031"), true, -1.0, true)
 			draw_circle(at, 1.4, Color("#d0dbe4"), true, -1.0, true)
 
+class MinimapRouteKeys extends Control:
+	var ink: MinimapInk
+	var project_point: Callable
+	var map_center := Vector2.ZERO
+	var ui_scale := 1.0
+
+	func visible_keys() -> Array[Dictionary]:
+		var center := size * .5
+		var radius := center.length() / (MinimapInk.PIXELS_PER_KM * ui_scale)
+		var first := Vector2i(((map_center - Vector2.ONE * radius) / MinimapInk.KEY_CELL).floor())
+		var last := Vector2i(((map_center + Vector2.ONE * radius) / MinimapInk.KEY_CELL).floor())
+		var viewport := Rect2(Vector2.ZERO, size).grow(-3.0 * ui_scale)
+		var occupied: Array[Rect2] = [Rect2(center - Vector2(16, 17) * ui_scale, Vector2(32, 34) * ui_scale)]
+		var candidates: Array[Dictionary] = []
+		var font := ThemeDB.get_fallback_font()
+		var font_size := roundi(11.0 * ui_scale)
+		for x in range(first.x, last.x + 1):
+			for y in range(first.y, last.y + 1):
+				for key: RouteKey in ink.key_cells.get(Vector2i(x, y), []):
+					var at: Vector2 = project_point.call(key.point)
+					if not viewport.has_point(at): continue
+					var label := "S" if key.route in ["GS", "FS", "H"] else ("SIR" if key.route == "SI" else key.route)
+					var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
+					var extent := Vector2(maxf(width + 6.0 * ui_scale, 14.0 * ui_scale), 14.0 * ui_scale)
+					var box := Rect2(at - extent * .5, extent)
+					if not viewport.encloses(box): continue
+					candidates.append({"route":key.route, "label":label, "color":key.color,
+						"box":box, "width":width, "distance":center.distance_squared_to(at)})
+		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			if a.distance == b.distance: return a.route < b.route
+			return a.distance < b.distance
+		)
+		var keys: Array[Dictionary] = []
+		var placed := {}
+		for candidate in candidates:
+			if placed.has(candidate.route): continue
+			var box: Rect2 = candidate.box
+			var blocked := false
+			for other in occupied:
+				if box.intersects(other):
+					blocked = true
+					break
+			if blocked: continue
+			placed[candidate.route] = true
+			occupied.append(box.grow(3.0 * ui_scale))
+			keys.append(candidate)
+		return keys
+
+	func _draw() -> void:
+		var font := ThemeDB.get_fallback_font()
+		var font_size := roundi(11.0 * ui_scale)
+		for key in visible_keys():
+			var box: Rect2 = key.box
+			var color: Color = key.color
+			var text_color := Color("#101820") if color.get_luminance() > .32 else Color.WHITE
+			draw_rect(box.grow(ui_scale), Color("#101a24"))
+			draw_rect(box, color)
+			var baseline := box.position + Vector2((box.size.x - key.width) * .5,
+				(box.size.y - font.get_height(font_size)) * .5 + font.get_ascent(font_size))
+			draw_string(font, baseline, key.label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, text_color)
+
 class MinimapChart extends Control:
 	var ink := MinimapInk.new()
 	var markers := TrainMarkers.new()
+	var route_keys := MinimapRouteKeys.new()
 	var map_center := Vector2.ZERO
 	var heading := 0.0
 	var goal := Vector2.INF
@@ -142,6 +313,11 @@ class MinimapChart extends Control:
 		clip_contents = true
 		mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(ink)
+		add_child(route_keys)
+		route_keys.ink = ink
+		route_keys.project_point = project
+		route_keys.mouse_filter = MOUSE_FILTER_IGNORE
+		route_keys.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		add_child(markers)
 		markers.mouse_filter = MOUSE_FILTER_IGNORE
 		markers.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -165,7 +341,8 @@ class MinimapChart extends Control:
 		)
 
 	func load_network(routes: Array[RouteInk], stations: Array[StopDot]) -> void:
-		ink.routes = routes
+		ink.load_routes(routes)
+		route_keys.queue_redraw()
 		ink.stations = stations
 		ink.queue_redraw()
 
@@ -193,6 +370,7 @@ class MinimapChart extends Control:
 	func resize_chart(factor: float) -> void:
 		ink.scale = Vector2.ONE * factor
 		markers.ui_scale = factor
+		route_keys.ui_scale = factor
 		player_dot.ui_scale = factor
 		goal_dot.ui_scale = factor * .78
 		player_dot.queue_redraw()
@@ -201,6 +379,8 @@ class MinimapChart extends Control:
 	func _reposition() -> void:
 		ink.position = project(Vector2.ZERO)
 		ink.rotation = heading
+		route_keys.map_center = map_center
+		route_keys.queue_redraw()
 		goal_dot.show_player = goal.is_finite() and goal.distance_squared_to(map_center) > .00015
 		if goal_dot.show_player:
 			var center := size*.5
@@ -312,6 +492,7 @@ class MapSurface extends Control:
 	var shorelines: Array[ShoreRing] = []
 	var selected_entrance: EntranceDot
 	var show_entrances := true
+	var entrance_title := "Входы MTA"
 	var _entrance_cells: Dictionary[Vector2i, Array] = {}
 	var _entrances_by_complex: Dictionary[String, Array] = {}
 	var _entrances_by_stop: Dictionary[String, Array] = {}
@@ -384,8 +565,9 @@ class MapSurface extends Control:
 		var inked: Array[RouteInk] = []
 		for line: Dictionary in lines:
 			var ink := RouteInk.new()
+			ink.id = str(line.get("id", ""))
 			ink.color = Color.from_string(str(line.get("color", "#ee352e")), Color("#ee352e"))
-			colors[str(line.get("id", ""))] = ink.color
+			colors[ink.id] = ink.color
 			var paths: Array = line.get("paths", [line.get("shape", line.get("points", []))])
 			for path in paths:
 				var stroke := PackedVector2Array()
@@ -800,7 +982,7 @@ class MapSurface extends Control:
 			draw_circle(at, extent, ENTRANCE if dot.accessible else Color(ENTRANCE, 0.78), true, -1.0, true)
 		var font := ThemeDB.get_fallback_font()
 		if show_entrances and not entrances.is_empty():
-			var help := "Входы MTA: открой список или приблизь карту" if _scale() < MIN_ENTRANCE_SCALE * ui_scale else "●  Входы MTA"
+			var help := entrance_title + (": открой список или приблизь карту" if _scale() < MIN_ENTRANCE_SCALE * ui_scale else "")
 			draw_string(font, Vector2(13.0, 22.0) * ui_scale, help, HORIZONTAL_ALIGNMENT_LEFT, -1.0, MapText.pixels(14, ui_scale), ENTRANCE)
 		draw_string(font, Vector2(size.x - 39.0 * ui_scale, 24.0 * ui_scale), "↑ N", HORIZONTAL_ALIGNMENT_LEFT, -1.0, MapText.pixels(15, ui_scale), STATION)
 		var km := 1.0 if _scale() >= 48.0 else 2.0
@@ -944,9 +1126,11 @@ func set_player_heading(read_heading: Callable) -> void:
 
 
 func set_wayfinding_only(enabled: bool) -> void:
+	if _wayfinding_only == enabled: return
 	_wayfinding_only = enabled
 	if is_instance_valid(_entrance_travel_button):
 		_entrance_travel_button.visible = not enabled
+		_load_evidence()
 
 
 func focus_station(id: String) -> bool:
@@ -973,14 +1157,16 @@ func focus_station(id: String) -> bool:
 
 
 func set_walkable_entrance_ids(ids: Array) -> void:
-	_walkable_entrance_ids.clear()
+	var walkable: Dictionary[String, bool] = {}
 	for id in ids:
-		_walkable_entrance_ids[String(id)] = true
-	if is_instance_valid(_entrance_list): _filter_entrance_list(true)
+		walkable[String(id)] = true
+	if _walkable_entrance_ids == walkable: return
+	_walkable_entrance_ids = walkable
+	if _wayfinding_only and is_instance_valid(_entrance_list): _load_evidence()
 
 
-func _entry_model_label(dot: EntranceDot) -> String:
-	return "Есть проход" if _walkable_entrance_ids.has(String(dot.row.get("id",""))) else "Точка MTA · без прохода"
+func _entrance_title() -> String:
+	return "Игровые входы" if _wayfinding_only else "Входы MTA"
 
 
 func set_street_archive(path: String) -> void:
@@ -1306,12 +1492,28 @@ func _add_route_badge(legend: HBoxContainer, words: String, description: String,
 	legend.add_child(badge)
 
 func _load_evidence() -> void:
-	_surface.load_entrances(_entrances)
+	var retained_id := str(_selected_entrance.row.get("id", "")) if _selected_entrance != null else ""
+	var displayed := _entrances
+	if _wayfinding_only:
+		displayed = _entrances.filter(func(row: Variant) -> bool:
+			return row is Dictionary and _walkable_entrance_ids.has(str(row.get("id", "")))
+		)
+	_surface.entrance_title = _entrance_title()
+	_surface.load_entrances(displayed)
 	_entrance_toggle.visible = not _surface.entrances.is_empty()
-	_entrance_list_toggle.visible = _entrance_toggle.visible
-	_entrance_list_toggle.text = "Входы MTA · %d" % _surface.entrances.size()
+	_entrance_toggle.tooltip_text = "Показать только входы, доступные пешком в игре" if _wayfinding_only else "Показать официальные точки входов при приближении карты"
+	_entrance_list_toggle.visible = _wayfinding_only or _entrance_toggle.visible
+	_entrance_list_toggle.text = "%s · %d" % [_entrance_title(), _surface.entrances.size()]
 	_selected_entrance = null
-	_filter_entrance_list()
+	if not retained_id.is_empty():
+		for dot: EntranceDot in _surface.entrances:
+			if str(dot.row.get("id", "")) == retained_id:
+				_selected_entrance = dot
+				_surface.selected_entrance = dot
+				break
+		if _selected_entrance == null and _wayfinding_only:
+			_minimap.chart.set_goal(Vector2.INF)
+	_filter_entrance_list(true)
 	_update_evidence_card()
 
 func _toggle_entrances(enabled: bool) -> void:
@@ -1396,8 +1598,6 @@ func _filter_entrance_list(restore_selected := false) -> void:
 		if not matches:
 			continue
 		var caption := _surface.entrance_caption(dot,_entrance_filter.button_pressed)
-		if _wayfinding_only and _walkable_entrance_ids.has(String(dot.row.get("id",""))):
-			caption += " · есть проход"
 		var index := _entrance_list.add_item(caption)
 		_entrance_list.set_item_metadata(index, dot)
 		var id := str(dot.row.get("id",""))
@@ -1407,7 +1607,7 @@ MTA · %s" %
 			[_surface.entrance_caption(dot), float(dot.row.lat), float(dot.row.lon), id])
 		if _selected_entrance == dot:
 			chosen = index
-	_entrance_count.text = "Входы MTA · %d" % _entrance_list.item_count
+	_entrance_count.text = "%s · %d" % [_entrance_title(), _entrance_list.item_count]
 	if chosen >= 0:
 		_entrance_list.select(chosen)
 		if restore_selected:
@@ -1429,6 +1629,7 @@ func _entrance_list_click(index: int, _at: Vector2, mouse_button: int) -> void:
 		_entrance_list_use(index)
 
 func _map_entrance_picked(dot: EntranceDot) -> void:
+	if _wayfinding_only and not _walkable_entrance_ids.has(str(dot.row.get("id", ""))): return
 	_selected_entrance = dot
 	if _wayfinding_only:
 		_entrance_dock.show()
@@ -1451,17 +1652,19 @@ func _update_entrance_details() -> void:
 	_entrance_focus_button.disabled = _selected_entrance == null
 	_entrance_travel_button.disabled = _selected_entrance == null or not _entrance_travel.is_valid()
 	if _selected_entrance == null:
-		_entrance_description.text = "Выбери вход в списке или на карте."
+		_entrance_description.tooltip_text = ""
+		if _wayfinding_only and _entrance_list.item_count == 0:
+			_entrance_description.text = "Карта показывает только входы, доступные пешком в игре."
+		else:
+			_entrance_description.text = "Выбери вход в списке или на карте."
 		return
 	var dot := _selected_entrance
 	_entrance_description.text = "%s
 %.5f, %.5f" % [
 		_surface.entrance_caption(dot), float(dot.row.lat), float(dot.row.lon)]
-	if _wayfinding_only:
-		_entrance_description.text += "\n" + _entry_model_label(dot)
-		if _surface.position_dot.show_player:
-			var metres := dot.point.distance_to(_surface.position_dot.map_position)*1000.0
-			_entrance_description.text += " · %d м по прямой" % roundi(metres)
+	if _wayfinding_only and _surface.position_dot.show_player:
+		var metres := dot.point.distance_to(_surface.position_dot.map_position)*1000.0
+		_entrance_description.text += "\n%d м по прямой" % roundi(metres)
 	_entrance_description.tooltip_text = "Запись MTA · " + str(dot.row.get("id", ""))
 	if is_finite(dot.ground): _entrance_description.tooltip_text += "\nРельеф %.1f м NAVD88" % dot.ground
 
@@ -1477,6 +1680,7 @@ func _travel_selected_entrance() -> void:
 func _use_entrance(dot: EntranceDot) -> void:
 	if not opened: return
 	if _wayfinding_only:
+		if not _walkable_entrance_ids.has(str(dot.row.get("id", ""))): return
 		_selected_entrance = dot
 		_surface.focus_entrance(dot)
 		_minimap.chart.set_goal(dot.point)

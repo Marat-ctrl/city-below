@@ -34,6 +34,9 @@ func run() -> void:
     var map = scene.borough_map
     var control = map.audio_control
     var slider: HSlider = control.slider
+    mixer._set_volume(80)
+    expect(not control.is_visible_in_tree() and not map.opened,"street startup has no volume slider")
+    press(KEY_M)
     await process_frame
     expect(control.is_visible_in_tree() and map.opened,"slider on main map")
     var point := slider.get_global_rect().get_center()
@@ -49,7 +52,7 @@ func run() -> void:
     var index := AudioServer.get_bus_index(mixer._bus)
     expect(index > 0 and not AudioServer.is_bus_mute(index),"city sounds use a working bus")
     expect(is_equal_approx(AudioServer.get_bus_volume_db(index),linear_to_db(pow(slider.value/100.0,1.6))),"volume changes actual bus gain")
-    expect(mixer._station.playing and mixer._roll.bus == mixer._bus,"loop and movement sound on game bus")
+    expect(mixer._station.playing and mixer._roll.bus == mixer._bus and mixer._foot.bus == mixer._bus,"loop and movement sound on game bus")
     slider.value = 0.0
     expect(AudioServer.is_bus_mute(index),"zero mutes game")
     press(KEY_M,true)

@@ -54,7 +54,8 @@ func run() -> void:
     await process_frame
     var mini: Control = map.get_node("Minimap")
     check(not map.opened and mini.visible, "minimap is visible during gameplay")
-    check(is_equal_approx(mini.position.x,18.0) and absf(root.get_visible_rect().size.y-mini.position.y-mini.size.y-70.0)<1.0, "minimap uses a safe lower-left margin")
+    var bottom_margin := 70.0 * maxf(1.0, float(mini.ui_scale))
+    check(is_equal_approx(mini.position.x,18.0) and absf(root.get_visible_rect().size.y-mini.position.y-mini.size.y-bottom_margin)<1.0, "minimap uses a safe lower-left margin")
     check(mini.size.x>=290 and mini.size.y>=210, "minimap is comfortably enlarged")
     check(float(mini.chart.ink.PIXELS_PER_KM)>250.0, "minimap is zoomed in more closely")
     check(mini.mouse_filter == Control.MOUSE_FILTER_IGNORE, "minimap does not intercept game input")
