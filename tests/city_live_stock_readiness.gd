@@ -1,6 +1,8 @@
 extends SceneTree
 
 const CITY := preload("res://scenes/city_preview.tscn")
+const Passenger := preload("res://scripts/manhattan/passenger_ride.gd")
+const Stock := preload("res://scripts/manhattan/network_stock_profile.gd")
 const REQUESTED := {
 	"2:0":"R142", "4:0":"R142", "4:1":"R142", "5:0":"R142", "5:1":"R142", "5:2":"R142",
 	"E:0":"R160B", "E:1":"R160B", "F:0":"R160B", "F:1":"R160B", "R:0":"R160B", "R:1":"R160B",
@@ -46,7 +48,49 @@ func _run() -> void:
 			"reason": report.reason, "door_calls": report.checked_calls,
 			"platform_failures": report.failed_calls, "rail_issues": report.rail_issues,
 		}))
+	if "--require=2:0" in OS.get_cmdline_user_args() and reports.get("2:0",{}).get("accepted",false):
+		if not _render_boardable_r142(city):
+			failures += 1
+			printerr("Certified Line 2 did not yield a real R142 with an open platform door and a current display.")
 	city.queue_free()
 	await process_frame
 	print("City stock gates: %d routes, %d inconsistent results" % [keys.size(),failures])
 	quit(failures)
+
+func _render_boardable_r142(city: Node3D) -> bool:
+	var service = city.traffic
+	var station := "127"
+	var run = null
+	var segment := -1
+	for call_at: Dictionary in service._calls_by_station.get(station,[]):
+		var candidate = call_at.run
+		if candidate.corridor.route != "2" or candidate.corridor.profile.id != "R142":
+			continue
+		run = candidate
+		segment = int(call_at.index)
+		break
+	if run == null:
+		return false
+	service._clock = run.start_times[segment] - run.shift + 3.0
+	service._stale = true
+	var row: Dictionary = service.ride_row(run.id)
+	if row.get("model_id") != "R142" or row.get("station_id") != station or row.get("destination_id","") not in ["201","247"]:
+		return false
+	var deck: Dictionary = city._preview_stock_deck(station)
+	var side := func(train: Dictionary, pose: Transform3D, index := 0) -> int:
+		var model_id := String(train.model_id)
+		return Passenger.platform_side(pose,deck,model_id,Stock.car_kind(model_id,index),
+			Stock.cab_reversed(model_id,index))
+	var slots := func(train: Dictionary, pose: Transform3D, open_side: int, index := 0) -> Array[float]:
+		var model_id := String(train.model_id)
+		return Passenger.platform_door_slots(pose,open_side,deck,model_id,Stock.car_kind(model_id,index),
+			Stock.cab_reversed(model_id,index))
+	var eye: Vector3 = row.position + Vector3(2,1.3,1)
+	for i in 16:
+		city.train_draw.update_trains([row],eye,service.pose_at,Vector3.INF,station,side,.075,slots)
+	var doors: Array = city.train_draw.boardable_cars()
+	for door: Dictionary in doors:
+		if door.get("model_id") == "R142" and door.route == "2" and door.opening >= .9:
+			print("Real City Below R142 at Times Square: open native doors on deck, heading to ",row.destination_id)
+			return true
+	return false
