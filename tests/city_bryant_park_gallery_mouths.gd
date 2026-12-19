@@ -85,7 +85,7 @@ func run() -> void:
     var stair_walks := walks
     expect(stair_walks==8,"both public galleries were walked in each direction from both islands")
     var has_chain := await walk_chain(city,shuttle,bryant,fifth)
-    expect(has_chain,"the Shuttle-to-5 Av chain never resets the position between galleries")
+    expect(has_chain,"the Port Authority to 5 Av chain never resets the player between stops")
     print("Bryant Park gallery mouths: %d staircase walks, through-walk=%s, %d failures." % [
         stair_walks,has_chain,failures])
     quit(failures)
@@ -128,10 +128,14 @@ func walk_route(city: Node3D, route: PackedVector3Array, place_at_start := true)
 
 
 func walk_chain(city: Node3D, shuttle: int, bryant: int, fifth: int) -> bool:
-    city.select_station(shuttle)
-    city.body.global_position = city._transfer_portal_for(shuttle,bryant).trigger_point()+Vector3.UP*.03
+    var port: int = city.by_id["A27"]
+    var seventh: int = city.by_id["127"]
+    city.select_station(port)
+    city.body.global_position = city._transfer_portal_for(port,seventh).trigger_point()+Vector3.UP*.03
     city.body.velocity = Vector3.ZERO
     await physics_frame
+    if not await walk_paid(city,port,seventh): return false
+    if not await walk_paid(city,seventh,shuttle): return false
     if not await walk_paid(city,shuttle,bryant): return false
     var kit: Node3D = city.station_nodes[bryant]
     var north: Dictionary = city._bryant_gallery_layout["902"]

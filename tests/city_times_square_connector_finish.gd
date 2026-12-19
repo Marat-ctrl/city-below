@@ -21,7 +21,7 @@ func run() -> void:
         var from: int = scene.by_id[pair[0]]
         var to: int = scene.by_id[pair[1]]
         scene.select_station(from)
-        scene.body.global_position = scene.transfer_portals[from].trigger_point() + Vector3.UP*.025
+        scene.body.global_position = scene._transfer_portal_for(from,to).trigger_point() + Vector3.UP*.025
         if not scene.start_transfer(to):
             expect(false, str(pair) + " passage opens")
             continue
