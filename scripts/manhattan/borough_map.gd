@@ -255,11 +255,65 @@ class MinimapInk extends Node2D:
 			draw_circle(at, 2.45, Color("#102031"), true, -1.0, true)
 			draw_circle(at, 1.4, Color("#d0dbe4"), true, -1.0, true)
 
+class RouteBadgeAnchors:
+	# Keep a route's chosen world point until it actually leaves the view.
+	var chosen: Dictionary = {}
+
+	func reset() -> void:
+		chosen.clear()
+
+	func layout(candidates: Array[Dictionary], project_key: Callable, viewport: Rect2,
+			obstacles: Array[Rect2], scale: float, limit := 36) -> Array[Dictionary]:
+		var accepted: Array[Dictionary] = []
+		var occupied := obstacles.duplicate()
+		for route in chosen.keys():
+			var key: Dictionary = chosen[route]
+			var at: Vector2 = project_key.call(key)
+			var ratio := scale / float(key.scale)
+			var extent := Vector2(key.extent) * ratio
+			var box := Rect2(at - extent * .5, extent)
+			if not viewport.grow(8.0 * scale).intersects(box):
+				chosen.erase(route)
+				continue
+			# A cursor, heading change or moving player can cover this position.
+			# Hide the badge without choosing a different place on the line.
+			if viewport.encloses(box) and not _overlaps(box, occupied):
+				_append(accepted, occupied, key, box, scale)
+		for key in candidates:
+			if accepted.size() >= limit:
+				break
+			if chosen.has(key.route):
+				continue
+			var box: Rect2 = key.box
+			if not viewport.encloses(box) or _overlaps(box, occupied):
+				continue
+			var fixed := key.duplicate()
+			fixed.scale = scale
+			chosen[key.route] = fixed
+			_append(accepted, occupied, key, box, scale)
+		return accepted
+
+	func _append(accepted: Array[Dictionary], occupied: Array[Rect2], key: Dictionary,
+			box: Rect2, scale: float) -> void:
+		var placed := key.duplicate()
+		placed.box = box
+		placed.width = float(key.width) * box.size.x / Vector2(key.extent).x
+		accepted.append(placed)
+		occupied.append(box.grow(3.0 * scale))
+
+	func _overlaps(box: Rect2, occupied: Array[Rect2]) -> bool:
+		for other in occupied:
+			if box.intersects(other):
+				return true
+		return false
+
+
 class MinimapRouteKeys extends Control:
 	var ink: MinimapInk
 	var project_point: Callable
 	var map_center := Vector2.ZERO
 	var ui_scale := 1.0
+	var badge_anchors := RouteBadgeAnchors.new()
 
 	func visible_keys() -> Array[Dictionary]:
 		var center := size * .5
@@ -282,26 +336,16 @@ class MinimapRouteKeys extends Control:
 					var box := Rect2(at - extent * .5, extent)
 					if not viewport.encloses(box): continue
 					candidates.append({"route":key.route, "label":label, "color":key.color,
-						"box":box, "width":width, "distance":center.distance_squared_to(at)})
+						"point":key.point, "extent":extent, "box":box, "width":width,
+						"distance":center.distance_squared_to(at)})
 		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			if a.distance == b.distance: return a.route < b.route
 			return a.distance < b.distance
 		)
-		var keys: Array[Dictionary] = []
-		var placed := {}
-		for candidate in candidates:
-			if placed.has(candidate.route): continue
-			var box: Rect2 = candidate.box
-			var blocked := false
-			for other in occupied:
-				if box.intersects(other):
-					blocked = true
-					break
-			if blocked: continue
-			placed[candidate.route] = true
-			occupied.append(box.grow(3.0 * ui_scale))
-			keys.append(candidate)
-		return keys
+		return badge_anchors.layout(candidates, _project_badge, viewport, occupied, ui_scale)
+
+	func _project_badge(key: Dictionary) -> Vector2:
+		return project_point.call(key.point)
 
 	func _draw() -> void:
 		var font := Glass.body()
@@ -360,6 +404,7 @@ class MinimapChart extends Control:
 
 	func load_network(routes: Array[RouteInk], stations: Array[StopDot]) -> void:
 		ink.load_routes(routes)
+		route_keys.badge_anchors.reset()
 		route_keys.queue_redraw()
 		ink.stations = stations
 		ink.queue_redraw()
@@ -519,6 +564,7 @@ class MapSurface extends Control:
 	var position_dot := PositionDot.new()
 	var train_markers := TrainMarkers.new()
 	var route_badges := OverviewRouteBadges.new()
+	var _badge_anchors := RouteBadgeAnchors.new()
 	var _route_slices: Array[RouteSlice] = []
 	var _outer_slices: Array[RouteSlice] = []
 	var route_colors: Dictionary[String, Color] = {}
@@ -580,6 +626,7 @@ class MapSurface extends Control:
 		route_colors.clear()
 		routes = _parse_routes(line_data, route_colors)
 		_route_slices.clear()
+		_badge_anchors.reset()
 		stations = _parse_stops(stop_data)
 		selected_index = -1
 		_nearby.clear()
@@ -590,6 +637,7 @@ class MapSurface extends Control:
 		outer_route_colors.clear()
 		outer_routes = _parse_routes(line_data, outer_route_colors)
 		_outer_slices.clear()
+		_badge_anchors.reset()
 		full_city = line_data.size() >= 28
 		var unique_stops: Array = []
 		var local_ids := {}
@@ -606,6 +654,7 @@ class MapSurface extends Control:
 		if show_outer == enabled:
 			return
 		show_outer = enabled
+		_badge_anchors.reset()
 		selected_outer = -1
 		fit_network()
 
@@ -981,6 +1030,7 @@ class MapSurface extends Control:
 
 	func set_route_ribbons(ribbons: Array[RouteRibbon]) -> void:
 		_route_slices = _slice_routes(ribbons)
+		_badge_anchors.reset()
 		queue_redraw()
 
 	func _slice_routes(ribbons: Array[RouteRibbon]) -> Array[RouteSlice]:
@@ -1028,6 +1078,8 @@ class MapSurface extends Control:
 		var ribbon: RouteRibbon
 		var ending := -1
 		var screen := PackedVector2Array()
+		var anchors := PackedVector2Array()
+		var lanes := PackedVector2Array()
 		for piece in pieces:
 			if not frame.intersects(piece.bounds): continue
 			var first := piece.indices.x
@@ -1036,16 +1088,22 @@ class MapSurface extends Control:
 				first += 1
 			else:
 				if screen.size() >= 2:
-					strokes.append({"route":ribbon.route,"color":ribbon.color,"points":screen})
+					strokes.append({"route":ribbon.route,"color":ribbon.color,"points":screen,
+						"anchors":anchors,"lanes":lanes})
 				ribbon = piece.ribbon
 				screen = PackedVector2Array()
+				anchors = PackedVector2Array()
+				lanes = PackedVector2Array()
 			for i in range(first,last+1):
 				var at := ribbon.map_anchors[i]*scale_px+origin+ribbon.map_lanes[i]*pitch
 				if i == last or screen.is_empty() or screen[-1].distance_squared_to(at) >= min_spacing:
 					screen.append(at)
+					anchors.append(ribbon.map_anchors[i])
+					lanes.append(ribbon.map_lanes[i])
 			ending = last
 		if screen.size() >= 2:
-			strokes.append({"route":ribbon.route,"color":ribbon.color,"points":screen})
+			strokes.append({"route":ribbon.route,"color":ribbon.color,"points":screen,
+						"anchors":anchors,"lanes":lanes})
 
 	func visible_route_labels(strokes: Array) -> Array[Dictionary]:
 		var margin := 16.0*ui_scale
@@ -1067,10 +1125,13 @@ class MapSurface extends Control:
 			var width := float(widths[route])
 			var extent := Vector2(maxf(width+8.0*ui_scale,17.0*ui_scale),17.0*ui_scale)
 			var points: PackedVector2Array = stroke.points
+			var anchors: PackedVector2Array = stroke.anchors
+			var lanes: PackedVector2Array = stroke.lanes
 			var from := points.size()/2
 			var previous := Vector2.INF
 			for i in points.size():
-				var at := points[(from+i)%points.size()]
+				var index := (from+i)%points.size()
+				var at := points[index]
 				if previous.is_finite() and previous.distance_squared_to(at) < sample_step:
 					continue
 				var box := Rect2(at-extent*.5,extent)
@@ -1078,12 +1139,12 @@ class MapSurface extends Control:
 				previous = at
 				options[route] = int(options.get(route,0))+1
 				candidates.append({"route":route,"label":label,"box":box,"width":width,
+					"point":anchors[index],"lane":lanes[index],"extent":extent,
 					"color":stroke.color,"distance":center.distance_squared_to(at)})
 		candidates.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
 			if options[a.route] != options[b.route]: return options[a.route] < options[b.route]
 			if is_equal_approx(a.distance,b.distance): return a.route < b.route
 			return a.distance < b.distance)
-		var labels: Array[Dictionary] = []
 		var occupied: Array[Rect2] = []
 		if position_dot.show_player:
 			var player_at := project(position_dot.map_position)
@@ -1091,20 +1152,11 @@ class MapSurface extends Control:
 		if selected_entrance != null:
 			var entrance_at := project(selected_entrance.point)
 			occupied.append(Rect2(entrance_at-Vector2.ONE*9.0*ui_scale,Vector2.ONE*18.0*ui_scale))
-		var placed := {}
-		for key in candidates:
-			if placed.has(key.route): continue
-			var blocked := false
-			for box in occupied:
-				if box.intersects(key.box):
-					blocked = true
-					break
-			if blocked: continue
-			placed[key.route] = true
-			occupied.append(key.box.grow(3.0*ui_scale))
-			labels.append(key)
-			if labels.size() >= 36: break
-		return labels
+		return _badge_anchors.layout(candidates, _project_badge, viewport, occupied, ui_scale)
+
+	func _project_badge(key: Dictionary) -> Vector2:
+		var pitch := maxf(ROUTE_PITCH_PX * ui_scale, MinimapInk.LANE_GAP * _scale())
+		return project(key.point) + Vector2(key.lane) * pitch
 
 	static func _route_label(route: String) -> String:
 		match route:
