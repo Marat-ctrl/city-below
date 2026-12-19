@@ -37,6 +37,7 @@ func run() -> void:
                 "the %s zone has two exterior models" % zone)
             if group != null:
                 buildings.append_array(group.get_children())
+        check_walking(scene,buildings)
         check_footprints(scene,buildings)
         expect(district.find_children("*","CollisionObject3D",true,false).is_empty(),
             "landmark façades do not introduce subway, street-threshold or platform collisions")
@@ -75,6 +76,7 @@ func check_footprints(scene: Node3D, buildings: Array[Node]) -> void:
                 if hole.size()!=4: break
                 loaded += 1
                 check_apron(hole,outlines,entry.id)
+                check_straight_entry(scene,hole,entry.id)
                 break
     expect(loaded==38,"all 38 outdoor entrances and exits loaded")
 
@@ -92,3 +94,49 @@ func check_apron(hole: Array, outlines: Array[PackedVector2Array], id: String) -
                 footprint_checks += 1
                 if Geometry2D.is_point_in_polygon(point,outline): overlaps += 1
     expect(overlaps==0,"%s public stair apron intersects %d facade samples" % [id,overlaps])
+
+func check_straight_entry(scene: Node3D, hole: Array, id: String) -> void:
+    var at: Vector3 = hole[0]
+    var outward: Vector3 = hole[1]
+    var from := Vector2(at.x,at.z)
+    var direction := Vector2(outward.x,outward.z)
+    var approach := from+direction*3.0
+    var lip := from-direction*float(hole[3])
+    expect(scene._landmark_footprints.constrain(approach,lip).distance_to(lip)<.01,
+        "%s straight approach is clear at player width" % id)
+    expect(scene._landmark_footprints.constrain(lip,approach).distance_to(approach)<.01,
+        "%s straight exit is clear at player width" % id)
+
+func check_walking(scene: Node3D, buildings: Array[Node]) -> void:
+    for building: Node3D in buildings:
+        var shape: PackedVector2Array = building.get_meta("footprint_xz",PackedVector2Array())
+        var saw_wall := false
+        for i in shape.size():
+            var a := shape[i]
+            var b := shape[(i+1)%shape.size()]
+            if a.distance_to(b)<4.0: continue
+            var middle := (a+b)*.5
+            var tangent := (b-a).normalized()
+            var outward := Vector2(-tangent.y,tangent.x)
+            if Geometry2D.is_point_in_polygon(middle+outward*.85,shape): outward = -outward
+            var start := middle+outward*.85
+            var end := middle-outward*.85
+            if not Geometry2D.is_point_in_polygon(end,shape): continue
+            var stop: Vector2 = scene._landmark_footprints.constrain(start,end)
+            var travelled := start.distance_to(stop)
+            if travelled<.20 or travelled>.80: continue
+            var grade: float = scene.terrain.ground_at(start.x,start.y)
+            var edge_grade: float = scene.terrain.ground_at(stop.x,stop.y)
+            if not is_finite(grade) or not is_finite(edge_grade) or absf(grade-edge_grade)>.40: continue
+            scene._start_street(Vector3(start.x,grade,start.y))
+            scene.body.rotation = Vector3.ZERO
+            scene._walk_surface(.26,-outward,false)
+            var actual: Vector3 = scene.body.global_position
+            var feet := Vector2(actual.x,actual.z)
+            if not scene.street_active: continue
+            expect(start.distance_to(feet)>.20 and feet.distance_to(stop)<.04,
+                "%s live player walks forward but stops at the facade" % building.name)
+            expect(not Geometry2D.is_point_in_polygon(feet,shape),"%s is solid at street level" % building.name)
+            saw_wall = true
+            break
+        expect(saw_wall,"%s had a viable street-level collision check" % building.name)

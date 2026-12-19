@@ -28,6 +28,7 @@ const PassengerRide := preload("res://scripts/manhattan/passenger_ride.gd")
 const CityTerrain := preload("res://scripts/manhattan/manhattan_terrain.gd")
 const NYCTerrain := preload("res://scripts/manhattan/nyc_terrain.gd")
 const StreetSurface := preload("res://scripts/manhattan/street_surface.gd")
+const LandmarkFootprints := preload("res://scripts/manhattan/landmark_footprints.gd")
 const TimesSquareLandmarkCentral := preload("res://scripts/manhattan/times_square_landmark_central.gd")
 const TimesSquareLandmarkEast := preload("res://scripts/manhattan/times_square_landmark_east.gd")
 const TimesSquareLandmarkWest := preload("res://scripts/manhattan/times_square_landmark_west.gd")
@@ -101,6 +102,7 @@ var _last_platform_floor := Vector3.INF
 var terrain: Node3D
 var street_paving := StreetSurface.new()
 var _times_square_landmarks: Node3D
+var _landmark_footprints := LandmarkFootprints.new()
 var street_data_ready := false
 var street_active := false
 var street_foot_y := 0.0
@@ -1821,6 +1823,10 @@ func _update_times_square_landmarks(at: Vector3) -> void:
     TimesSquareLandmarkWest.build(_times_square_landmarks.get_node("West"),project,terrain.ground_at)
     TimesSquareLandmarkCentral.build(_times_square_landmarks.get_node("Central"),project,terrain.ground_at)
     TimesSquareLandmarkEast.build(_times_square_landmarks.get_node("East"),project,terrain.ground_at)
+    for group: Node3D in _times_square_landmarks.get_children():
+        for building: Node3D in group.get_children():
+            var outline: PackedVector2Array = building.get_meta("footprint_xz",PackedVector2Array())
+            _landmark_footprints.add_outline(outline)
     for mesh: GeometryInstance3D in _times_square_landmarks.find_children("*","GeometryInstance3D",true,false):
         mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -2175,6 +2181,10 @@ func _walk_surface(delta: float, wish: Vector2, jumping: bool, sprinting := fals
     var movement := body.global_basis * Vector3(wish.x,0.0,wish.y).normalized()*walk_speed(4.1,sprinting)*delta
     var at := body.global_position
     var target := Vector2(at.x+movement.x,at.z+movement.z)
+    if citywide_mode and is_instance_valid(_times_square_landmarks) and _times_square_landmarks.is_visible_in_tree():
+        target = _landmark_footprints.constrain(Vector2(at.x,at.z),target)
+        movement.x = target.x-at.x
+        movement.z = target.y-at.z
     if citywide_mode and not jumping:
         for index in _street_links:
             var entry: Node3D = _street_links[index]
