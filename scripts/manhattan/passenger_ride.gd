@@ -19,6 +19,7 @@ const SILL_GAP_MAX := .42
 const SILL_LEVEL_TOLERANCE := .18
 const LANDING_SKIN := .044
 const END_WALL_CLEARANCE := WALKER_RADIUS+.05
+const SHELL_SAMPLES := 23
 
 enum Threshold { NONE, BOARD, ALIGHT, CLIMB_UP, CLIMB_OVER }
 const THRESHOLD_SPEED := 2.68
@@ -193,8 +194,30 @@ static func formation_fits_platform(poses: Array[Transform3D], platform: Diction
     if count == 0 or (poses.size() != count and not (model_id == "R211A" and poses.size() == 5)):
         return false
     for side: int in [-1,1]:
-        if _formation_fits_side(poses,platform,model_id,side): return true
+        if _formation_fits_side(poses,platform,model_id,side):
+            var stock := Stock.get_profile(model_id)
+            for pose in poses:
+                if not _shell_clears_platform(pose,platform,stock): return false
+            return true
     return false
+
+
+static func _shell_clears_platform(pose: Transform3D, platform: Dictionary, stock: Dictionary) -> bool:
+    var half_width := float(stock.half_width)
+    var half_length := float(stock.half_length)
+    var floor_y := float(stock.floor_y)
+    var deck_y := float(platform.get("floor_y",PLATFORM_Y))
+    # The low side skin, not the wider door tread or the gear below it.
+    for side: int in [-1,1]:
+        for sample in SHELL_SAMPLES:
+            var z := lerpf(-half_length,half_length,float(sample)/(SHELL_SAMPLES-1))
+            var low := platform_coordinates(pose*Vector3(side*half_width,floor_y-.075,z),platform)
+            var high := platform_coordinates(pose*Vector3(side*half_width,floor_y+.17,z),platform)
+            if not low.is_finite() or not high.is_finite(): return false
+            if minf(low.y,high.y) > deck_y+.02 or maxf(low.y,high.y) < deck_y-.50: continue
+            if _over_platform(low,platform,0.0,false) or _over_platform(high,platform,0.0,false):
+                return false
+    return true
 
 
 static func _formation_fits_side(poses: Array[Transform3D], platform: Dictionary, model_id: String,
@@ -294,12 +317,13 @@ static func _boardable_edges(platform: Dictionary) -> Array[Vector2]:
     return [Vector2(edge,1.0)]
 
 
-static func _over_platform(local: Vector3, platform: Dictionary, margin: float) -> bool:
+static func _over_platform(local: Vector3, platform: Dictionary, margin: float,
+        check_stairs := true) -> bool:
     var lengthwise := local.z+signf(local.x)*float(platform.get("stagger_m",0.0))
     if absf(lengthwise) > float(platform.half_length)-margin: return false
     # Platform margins may be relaxed for the walking threshold, but the
     # passenger capsule must never enter a stair opening or its guard wall.
-    if platform.has("stair_bounds"):
+    if check_stairs and platform.has("stair_bounds"):
         for well: Rect2 in platform.stair_bounds:
             if well.grow(WALKER_RADIUS).has_point(Vector2(local.x,local.z)): return false
     if platform.has("platform_spans"):

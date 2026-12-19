@@ -92,6 +92,26 @@ func check_fit(ride: RefCounted) -> void:
         "stair well blocks a previously valid formation")
     expect(not ride.call("formation_fits_platform",shell_line,platform(3.5),"missing"),
         "an unspecified model cannot inherit another train's boarding envelope")
+    var narrowed := platform(3.392,1.0922,89.0)
+    var panel_z := shell_line[6].origin.z+2.777
+    narrowed.to_coordinates = func(point: Vector3) -> Vector3:
+        if absf(point.z-panel_z)<.5: point.x += .20
+        return point
+    narrowed.from_coordinates = func(point: Vector3) -> Vector3:
+        if absf(point.z-panel_z)<.5: point.x -= .20
+        return point
+    expect(Ride.platform_door_slots(shell_line[6],1,narrowed,"R142","B").size() == 3,
+        "all door centers miss the narrow steel-panel intrusion")
+    expect(not ride.call("formation_fits_platform",shell_line,narrowed,"R142"),
+        "an intrusion between open apertures rejects the formation")
+    narrowed.to_coordinates = func(point: Vector3) -> Vector3:
+        if absf(point.z-panel_z)<.5: point += Vector3(.20,.80,0)
+        return point
+    narrowed.from_coordinates = func(point: Vector3) -> Vector3:
+        if absf(point.z-panel_z)<.5: point -= Vector3(.20,.80,0)
+        return point
+    expect(ride.call("formation_fits_platform",shell_line,narrowed,"R142"),
+        "the same XY projection is harmless when separated vertically")
 
 
 func check_lane_widths() -> void:
