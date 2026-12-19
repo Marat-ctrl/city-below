@@ -45,7 +45,7 @@
 | --- | --- |
 | ![Подземная пересадка к Bryant Park](docs/screenshots/times-square/06-east-connector.jpg) | ![Модели поездов и маршруты из меню карты](docs/screenshots/fleet/fleet-1920.jpg) |
 | **R142** | **R160B (Siemens)** |
-| ![Новая модель R142](docs/screenshots/new-fleet/r142-exterior.jpg) | ![Новая модель R160](docs/screenshots/new-fleet/r160-exterior.jpg) |
+| ![Новая модель R142](docs/screenshots/new-fleet/r142-cab.jpg) | ![Новая модель R160](docs/screenshots/new-fleet/r160-cab.jpg) |
 
 [Times Square: станции, выходы, проходы и ещё 32 кадра](docs/handoff/2026-12-19-times-square.md) · [Исходное демо линии 1](docs/full-line-1.md)
 
