@@ -277,7 +277,7 @@ def _build_scene(kind,tier):
         "warning":mat("R142 Threshold Yellow",(.782,.509,.027,1),rough=.54),
         "headlight":mat("R142 Clear Headlamp",(.89,.92,.89,1),rough=.27,emission=1.8),
         "marker":mat("R142 Red Marker Lens",(.263,.039,.037,1),rough=.31),
-        "lamp_back":mat("R142 Bronze Marker Bezel",(.354,.174,.149,1),metal=1,rough=.41),
+        "lamp_back":mat("R142 Red Lamp Carrier",(.24,.042,.037,1),metal=.18,rough=.37),
         "roof":mat("R142 Dark Roof Casings",(.251,.265,.266,1),metal=.66,rough=.53),
         "cab_seat":mat("R142 Operator Seat Vinyl",(.046,.057,.061,1),rough=.53),
     }
