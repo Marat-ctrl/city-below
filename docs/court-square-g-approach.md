@@ -48,5 +48,8 @@ godot --headless --path . --single-threaded-scene --fixed-fps 60 \
 Source extraction is in `station_source/court_square_g_approach.py`. The
 three JSON files contain coordinates measured from the public track record,
 not station depths. The extractor also demonstrates the overlap of the old
-model; pass a fresh game-vs-source audit with `--expect plan_only_pass` to
-check the fitted plan independently of the Godot motion tests.
+model. Run the independent game-vs-source planar audit before proposing a
+turnout binding. On the current exported lanes, 512 of its 513 distinct-road
+samples meet the 3.100 m margin; the remaining sample is at 3.084 m. This
+conservative preflight remains a blocker for the dormant movement, not a
+failure of the two running rails in the passenger-service checks above.
