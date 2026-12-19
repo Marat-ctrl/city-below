@@ -52,6 +52,7 @@ const MOSAIC := "varick_frieze"
 const WARNING := "times_track_warning"
 const PLATE := "wayfinding"
 const FLOOR := "times_square_floor"
+const FLUSHING_FLOOR := "flushing_platform_floor"
 const PLATFORM_STEEL := "times_platform_steel"
 const COLUMN_SPLICE := "times_column_splice"
 const BROADWAY_UPPER_PAINT := Color("#bcb39e")
@@ -69,7 +70,9 @@ static func palette(stop_id: String) -> Dictionary:
 
 
 static func floor_kind(stop_id: String, standard: String) -> String:
-    return FLOOR if stop_id in [BROADWAY, FLUSHING, SHUTTLE, PORT_AUTHORITY, BRYANT, FIFTH] else standard
+    if stop_id == FLUSHING:
+        return FLUSHING_FLOOR
+    return FLOOR if stop_id in [BROADWAY, SHUTTLE, PORT_AUTHORITY, BRYANT, FIFTH] else standard
 
 
 # wall_x is the inside face of the existing trackside shell, not its center.

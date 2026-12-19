@@ -2065,6 +2065,10 @@ static func _base_mesh(kind: String) -> Mesh:
         material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
         material.roughness = .28
         mesh.material = material
+    elif kind == TimesSquareArt.FLUSHING_FLOOR:
+        var surface := ShaderMaterial.new()
+        surface.shader = preload("res://materials/flushing_platform_floor.gdshader")
+        mesh.material = surface
     elif kind in ["tile", "large_tile", "brick", "floor", TimesSquareArt.FLOOR]:
         if _surface_shader == null:
             _surface_shader = Shader.new()

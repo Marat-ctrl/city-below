@@ -79,7 +79,8 @@ func verify_station(model: Node3D, stop_id: String, finish: Array) -> void:
     expect(int(model.get_meta("station_detail_batches",0))<=45,stop_id+" batched details")
     expect(int(model.get_meta("station_detail_instances",0))<=1250,stop_id+" detail instance limit")
     if stop_id!="127":
-        var floor_skin := art.get_node_or_null("Times Square Floor") as MultiMeshInstance3D
+        var floor_name := "Flushing Platform Floor" if stop_id=="725" else "Times Square Floor"
+        var floor_skin := art.get_node_or_null(floor_name) as MultiMeshInstance3D
         expect(floor_skin!=null and floor_skin.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
             stop_id+" shared square-tile floor")
     if stop_id in ["R16","725","A27","D16","724"]:
