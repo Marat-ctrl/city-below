@@ -16,6 +16,12 @@ const Passage := preload("res://scripts/manhattan/transfer_kit.gd")
 
 const PIN_ARCHIVE := "res://data/city_walk_pins.json"
 const CONSTITUENT_STREET_COMPLEXES := ["609","611"]
+# The two park-wall stairs face one another. Keep the MTA anchors, using
+# NYC OTI outlines and OSM street endpoints for the facing only.
+const FIFTH_AV_PARK_STREET_OUT := {
+    "row-fm6m~usqh~enmx": Vector3(.917,0,.399),
+    "row-mgz3.dqab_twyt": Vector3(-.917,0,-.399),
+}
 static var _pins := {}
 static var _loaded := false
 
@@ -185,6 +191,8 @@ static func build(city: Node, index: int, official_id: String = "", held_mouth: 
             headings = headings.filter(func(heading: Vector3) -> bool: return heading.dot(preferred)<.999)
             headings.push_front(preferred)
         if chambers or not side_exit.is_empty(): headings = [outward_station]
+        if id=="724" and FIFTH_AV_PARK_STREET_OUT.has(source.id):
+            headings = [FIFTH_AV_PARK_STREET_OUT[source.id]]
         for outward: Vector3 in headings:
             var entrance := ContinuousEntrance.new()
             city.add_child(entrance)
