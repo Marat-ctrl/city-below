@@ -409,7 +409,7 @@ func _load_network() -> void:
 
 func _process(delta: float) -> void:
     if not network_built: return
-    if citywide_mode and (street_active or fly_camera.current):
+    if citywide_mode and not _map_jump_pending and (street_active or fly_camera.current):
         _street_timer -= delta
         if _street_timer <= 0:
             _street_timer = .2
@@ -1648,6 +1648,7 @@ var _street_index := {}
 var _street_aliases: Dictionary[String,String] = {}
 var _street_records: Dictionary[String,Dictionary] = {}
 var _street_timer := 0.0
+var _map_jump_pending := false
 
 func _build_street_entrance(index: int, official_id := "", held_mouth: Node3D = null) -> bool:
     _prepare_street_paving()
@@ -2095,6 +2096,87 @@ func enter_street() -> bool:
     if not at.is_finite(): return false
     _start_street(at)
     return true
+
+func travel_to_public_entrance(clicked: Dictionary) -> Dictionary:
+    if not citywide_mode or not network_built or _map_jump_pending:
+        return {"ok":false,"reason":"Перемещение сейчас недоступно."}
+    var target := EntranceJump.resolve(clicked,evidence.entries,stops,by_id,project)
+    if target.is_empty():
+        return {"ok":false,"reason":"Не удалось найти исходную точку входа MTA."}
+    var official: Dictionary = target.entry
+    var id := String(official.id)
+    var canonical: String = _street_aliases.get(id,id)
+    if not _street_records.has(canonical):
+        return {"ok":false,"reason":"У этой точки нет смоделированного выхода на улицу."}
+    var record: Dictionary = _street_records[canonical]
+    var owner := int(by_id.get(String(record.get("stop_id","")),target.index))
+    if owner < 0 or owner >= stops.size() or str(stops[owner].complex)!=str(record.complex):
+        return {"ok":false,"reason":"Этот вход не относится к доступной части карты."}
+    _map_jump_pending = true
+    var from_view := fly_camera.global_position if fly_camera.current else body.global_position
+    var previous_entrance := street_entrance
+    var previous_links := _street_links.duplicate()
+    var previous_spare := _spare_key
+    if not _load_nearby_mouth(owner,canonical):
+        _map_jump_pending = false
+        return {"ok":false,"reason":"Для этого входа не удалось загрузить уличный проход."}
+    var destination: Node3D
+    var key := owner
+    for candidate: int in _street_links:
+        var link: Node3D = _street_links[candidate]
+        if link.get_meta("official_id","")==canonical:
+            destination = link
+            key = candidate
+            break
+    if destination == null:
+        _map_jump_pending = false
+        return {"ok":false,"reason":"Не удалось загрузить уличный вход."}
+
+    var shell := destination
+    if destination is Newkirk.Door or destination is BrightonLocal.Door or destination is Lenox145.Door:
+        shell = destination.get_parent() as Node3D
+    var original_mode := shell.process_mode
+    shell.process_mode = Node.PROCESS_MODE_INHERIT
+    await get_tree().physics_frame
+    await get_tree().physics_frame
+    var point: Vector3 = destination.street_position()
+    _update_times_square_landmarks(point)
+    var candidate := EntranceJump.public_approach(self,destination,target.position)
+    shell.process_mode = original_mode
+    _map_jump_pending = false
+    if not candidate.is_finite():
+        if destination not in previous_links.values():
+            var discard := destination
+            if shell!=destination and not previous_links.values().any(
+                    func(link: Node3D) -> bool: return link.get_parent()==shell):
+                discard = shell
+            discard.get_parent().remove_child(discard)
+            discard.queue_free()
+            _street_links = previous_links
+            _spare_key = previous_spare
+        street_entrance = previous_entrance
+        _sync_street_links()
+        _update_times_square_landmarks(from_view)
+        return {"ok":false,"reason":"У этого выхода не нашлось безопасной площадки на улице."}
+
+    if passenger.is_aboard() or passenger.transitioning(): _end_passenger_ride()
+    train_draw.clear()
+    _close_flight_view()
+    camera.make_current()
+    _remove_passage()
+    _leave_street()
+    street_entrance_index = _activate_mouth(key)
+    street_entrance = destination
+    last_map_entry = official
+    body.global_position = candidate
+    body.rotation.y = PassengerRide.heading_yaw(-destination.street_out())
+    camera.rotation.x = deg_to_rad(-6.0)
+    body.reset_physics_interpolation()
+    _last_street_scan = Vector3.INF
+    _street_timer = 0.0
+    _enable_city_street()
+    return {"ok":true,"position":body.global_position}
+
 
 func teleport_to_entrance(clicked: Dictionary) -> bool:
     if citywide_mode: return false
