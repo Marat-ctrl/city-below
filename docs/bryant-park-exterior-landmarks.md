@@ -1,0 +1,10 @@
+# Bryant Park and Fifth Avenue: two street landmarks
+
+These are street exteriors only. They add no door destination, indoor space, collision, station entrance, or change to the terrain. The footprint LOD uses sub-metre simplification of the outlines from [NYC OTI Building Footprints](https://data.cityofnewyork.us/d/5zhs-2jue). Roof figures are the dataset's height above grade, not elevations above sea level.
+
+| Landmark | NYC BIN / OTI roof height | Public architectural references |
+| --- | --- | --- |
+| Stephen A. Schwarzman Building | `1034194`, 125.26 ft / 38.18 m | The [library's own illustrated history](https://www.nypl.org/sites/default/files/NYPL_Side_A_05.12.11.pdf#page=5) and [NYC planning report](https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/east_midtown/06_feis.pdf#page=26) document the Carrère & Hastings white marble exterior, central pavilion and broad stairs. The 1911 [architectural journal](https://www.usmodernist.org/NYA/NYA-1911-05.pdf#page=12) shows the street exterior and records the tall park-facing stack windows. |
+| W. R. Grace Building | `1034196`, 626.74 ft / 191.03 m | [Owner's photographs and history](https://swigco.com/properties/new-york/1114-avenue-of-the-americas) document the curved setbacks and 49 floors. The [project consultant](https://www.lerchbates.com/projects/1114-avenue-of-the-americas-grace/) describes the alternating white travertine and window bands. |
+
+Façade bays, cornices, curves and roof forms are simplified rather than measured. No photographs, sculptures, business signage, or furniture assets are copied. The 2024 [state orthophoto](https://gis.ny.gov/2024-orthoimagery) locates the public sidewalk, but does not establish its material at the modeled subway thresholds. The [2020 city notice](https://www.nyc.gov/assets/dcas/downloads/pdf/cityrecord/2020/cityrecord-02-21-20.pdf#page=22) distinguishes tinted concrete by the park from bluestone by the library. Since the MTA and OTI/OSM threshold coordinates differ, this pass does not assign that material boundary to the game or add a new park wall or pavement.
