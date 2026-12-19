@@ -18,7 +18,7 @@ Trains run on a simulated schedule. Board through the open doors of a stopped tr
 
 ## Rolling stock
 
-In the development build, **M → Составы** opens the fleet catalog. Its cards separate real NYC route examples from in-game availability. Scheduled city service still uses the original R62A, including as a stand-in on other routes.
+In the development build, **M → Составы** opens the fleet catalog. Its cards separate real NYC route examples from in-game availability. On `fleet-r142-r160`, the ten-car R142 now runs on line 2. Other lines still use the previous stock; the R160B and R211 are available in the inspection scenes below. [Find the R142 in-game](https://github.com/Marat-ctrl/city-below/blob/fleet-r142-r160/docs/trains/live-fleet-integration.md).
 
 Open an inspection scene and press **F6**. **E** opens the side doors and **Tab** switches to walking.
 
