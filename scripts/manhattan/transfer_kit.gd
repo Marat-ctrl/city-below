@@ -222,6 +222,12 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
         set_meta("level_variant","west_fourth_mezzanine")
         set_meta("approximate_geometry",true)
         _grade_route(route,true,true)
+    elif continuous and recipe.has("times_square_passage"):
+        _profile.clear()
+        set_meta("level_order",recipe.get("alignment","public_reference"))
+        set_meta("level_variant",recipe.times_square_passage)
+        set_meta("level_source",recipe.get("source",""))
+        set_meta("approximate_geometry",true)
     elif continuous and route.size()==6 and route[2].y < minf(first_anchor.y,last_anchor.y)-.5 and route[2].y == route[3].y:
         _profile.clear()
         set_meta("level_order","modeled underpass")
@@ -500,7 +506,8 @@ func _bryant_flights(portal: Vector3, outward: Vector3, flight: Vector3, gallery
     return flights
 
 
-func _screen_fixed_flights(route: PackedVector3Array, keepouts: Array[Dictionary], rail_blocked: Callable) -> bool:
+func _screen_fixed_flights(route: PackedVector3Array, keepouts: Array[Dictionary],
+        rail_blocked: Callable, grade_limit := MAX_FLIGHT_GRADE) -> bool:
     for i in range(1,route.size()):
         var a := route[i-1]
         var b := route[i]
@@ -510,7 +517,7 @@ func _screen_fixed_flights(route: PackedVector3Array, keepouts: Array[Dictionary
         if i>1: a += walk*HALF_WIDTH
         if i+1<route.size(): b -= walk*HALF_WIDTH
         var run := Vector2(a.x-b.x,a.z-b.z).length()
-        if absf(a.y-b.y)>MAX_FLIGHT_GRADE*run: return false
+        if absf(a.y-b.y)>grade_limit*run: return false
         var steps := maxi(1,ceili(a.distance_to(b)/.75))
         for probe in range(steps+1):
             var point := a.lerp(b,float(probe)/steps)
@@ -524,6 +531,60 @@ func _has_myrtle_flight(route: PackedVector3Array, recipe: Dictionary) -> bool:
     for i in range(1,route.size()):
         if absf(absf(route[i].y-route[i-1].y)-MYRTLE_RISE)<.012: return true
     return false
+
+
+func plan_times_square_passage(a: Vector3, b: Vector3, a_out: Vector3, b_out: Vector3,
+        keepouts: Array, variant: String, rail_blocked: Callable) -> PackedVector3Array:
+    if not a.is_finite() or not b.is_finite(): return PackedVector3Array()
+    var boxes: Array[Dictionary] = []
+    for box: Dictionary in keepouts:
+        var frame: Transform3D = box.frame
+        var volume := box.duplicate()
+        volume["inverse"] = frame.affine_inverse()
+        boxes.append(volume)
+    var is_west := variant=="west_mezzanine"
+    var across_a := Vector3.UP.cross(a_out)
+    var across_b := Vector3.UP.cross(b_out)
+    var candidates: Array[Dictionary] = []
+    var offsets := [0.0, -7.0, 7.0, -13.0, 13.0, -21.0, 21.0, -32.0, 32.0]
+    for lead_a: float in [5.4,8.0,12.0,18.0]:
+        var start := a+a_out*lead_a
+        for lead_b: float in [5.4,8.0,12.0,18.0]:
+            var finish := b+b_out*lead_b
+            for offset_a: float in offsets:
+                for offset_b: float in offsets:
+                    if not is_west and (is_zero_approx(offset_a) or is_zero_approx(offset_b)): continue
+                    var near_a := start+across_a*offset_a
+                    var near_b := finish+across_b*offset_b
+                    var route := PackedVector3Array([a,start])
+                    if not is_zero_approx(offset_a): route.append(near_a)
+                    if not is_zero_approx(offset_b): route.append(near_b)
+                    route.append_array([finish,b])
+                    var run := _usable_route_length(route)
+                    if run<0.0: continue
+                    var length := 0.0
+                    for i in range(1,route.size()): length += route[i-1].distance_to(route[i])
+                    if is_west:
+                        if run*.085<absf(a.y-b.y): continue
+                        var source_run := maxf(0.0,absf(offset_a)-2.0*HALF_WIDTH)
+                        if source_run>0.0: route[2].y = move_toward(a.y,b.y,source_run*.085)
+                        candidates.append({"path":route,"cost":length})
+                    else:
+                        for drop: float in [1.50,2.65,3.8,4.25,4.65,5.1,5.75]:
+                            var floor_y := minf(a.y,b.y)-drop
+                            var source_run := absf(offset_a)-2.0*HALF_WIDTH
+                            var dest_run := absf(offset_b)-2.0*HALF_WIDTH
+                            if a.y-floor_y>source_run*.40 or b.y-floor_y>dest_run*.40: continue
+                            var graded := route.duplicate()
+                            graded[2].y = floor_y
+                            graded[3].y = floor_y
+                            # Small clearance adjustments should not send the player to a different deck.
+                            candidates.append({"path":graded,"cost":length+9.0*drop})
+    candidates.sort_custom(func(x: Dictionary,y: Dictionary) -> bool: return x.cost<y.cost)
+    for candidate: Dictionary in candidates:
+        var route: PackedVector3Array = candidate.path
+        if _screen_fixed_flights(route,boxes,rail_blocked,GRADE-.006 if is_west else .42): return route
+    return PackedVector3Array()
 
 
 # The paid network includes crossing platforms and parallel, stacked halls.

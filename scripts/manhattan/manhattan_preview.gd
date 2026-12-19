@@ -2299,6 +2299,10 @@ static func _world_transfer_recipe(a: String, b: String, recipe: Dictionary) -> 
     match _transfer_key_pair(a,b):
         "127|A27":
             profile["title"] = "W 41 St passage · Times Sq / Port Authority"
+            profile["times_square_passage"] = "west_mezzanine"
+        "127|902":
+            profile["title"] = "Times Sq concourse · 1/2/3 / Shuttle"
+            profile["times_square_passage"] = "shuttle_concourse"
         "902|D16":
             profile["title"] = "42 St Connector · Shuttle / Bryant Park"
             profile["bryant_passage"] = "north_connector"
@@ -2371,6 +2375,9 @@ func _plan_world_transfers(roster: Array[int]) -> void:
                     bryant.global_position.y+TRANSFER_KEEPOUT_TOP,recipe.bryant_passage=="north_connector",
                     keepouts,nearby_rails.blocked)
                 if not is_source_first: path.reverse()
+            elif recipe.has("times_square_passage"):
+                path = planner.plan_times_square_passage(_landing(origin),_landing(destination),ao,bo,
+                    keepouts,recipe.times_square_passage,rail_blocked)
             elif _is_archer_deck(index) and _is_archer_deck(target):
                 path = planner.plan_archer_flight(origin.to_global(origin.archer_transfer_landing()),
                     destination.to_global(destination.archer_transfer_landing()),a_id,b_id,recipe,rail_blocked)
