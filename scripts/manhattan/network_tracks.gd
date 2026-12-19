@@ -163,7 +163,9 @@ func build(lines: Array, project: Callable, elevation: Callable = Callable(),
         _merge_grid.clear()
 
 func add_terminal_crossing(label: String, paths: Array[PackedVector3Array]) -> void:
-    if paths.size()!=4: return
+    if paths.size()<3 or paths[0].is_empty(): return
+    # The last two paths are the stock running rails, already rendered.
+    var crossing_heads := 2*(paths.size()-2)
     var junction := Node3D.new()
     junction.name=label
     junction.position=paths[0][0]
@@ -177,14 +179,14 @@ func add_terminal_crossing(label: String, paths: Array[PackedVector3Array]) -> v
             railheads.append(head)
     var detail := Extrusion.new()
     var afar := Extrusion.new()
-    for i in 4:
+    for i in crossing_heads:
         var route := railheads[i]
         var frame := _track_rights(route)
         var start := -1
         for j in route.size():
             var overlaps := false
-            for k in range(0 if i>=2 else 4,railheads.size()):
-                if (i >> 1)==(k >> 1) or (k<4 and k>=i): continue
+            for k in range(0 if i>=2 else crossing_heads,railheads.size()):
+                if (i >> 1)==(k >> 1) or (k<crossing_heads and k>=i): continue
                 if _near_head(route[j],railheads[k],.085):
                     overlaps=true
                     break

@@ -56,7 +56,10 @@ class Corridor:
     var track_rights := PackedVector3Array()
     var track_widths := PackedFloat32Array()
     var hidden_spans: Array[Vector2] = []
+    var turnouts_by_station: Dictionary[String,Dictionary] = {}
+    # Kept for older inspection scripts that expect a single terminal.
     var turnout: Dictionary = {}
+    var movements_by_direction: Dictionary[int,Array] = {}
     var profile: Dictionary = Stock.get_profile(Stock.LEGACY)
     var car_pitch := CAR_PITCH
     var car_count := CAR_COUNT
@@ -160,7 +163,7 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
             var trim: Dictionary = line.get("trim_bad_tail",{})
             if trim.has(index) and not calls.is_empty():
                 _trim_tail(corridor,float(calls[-1].distance)+HALF_CONSIST+2.0,allows_span)
-            if terminal_turnout.is_valid(): _bind_turnout(corridor,terminal_turnout.call(route))
+            if terminal_turnout.is_valid(): _bind_turnouts(corridor,terminal_turnout.call(route),calls)
             var legs: Array[Dictionary] = []
             var path_key := "%s:%d" % [route,index]
             if stock_by_path.has(path_key):
@@ -435,9 +438,9 @@ func _merge_speed(sample: Dictionary, peer: Dictionary) -> float:
     return CRUISE
 
 
-func _berth_clearance(head: Dictionary) -> float:
+func _berth_clearance(head: Dictionary, turnout: Dictionary = {}) -> float:
     var run: Run = head.run
-    var turnout := run.corridor.turnout
+    if turnout.is_empty(): turnout = run.corridor.turnout
     if turnout.is_empty(): return INF
     var advance := int(turnout.departure)
     var front := (float(head.distance)-float(turnout.gate))*advance
@@ -445,8 +448,10 @@ func _berth_clearance(head: Dictionary) -> float:
     return minf(front,back)-(run.corridor.half_consist-run.corridor.half_body_centres)
 
 
-func _berth_key(run: Run) -> String:
-    return String(run.corridor.turnout.get("berth_key","%s:%s" % [run.corridor.route,run.corridor.turnout.station_id]))
+func _berth_key(run: Run, turnout: Dictionary = {}) -> String:
+    if turnout.is_empty(): turnout = run.corridor.turnout
+    if turnout.is_empty(): return ""
+    return String(turnout.get("berth_key","%s:%s" % [run.corridor.route,turnout.station_id]))
 
 
 func _prepare_spacing() -> void:
@@ -460,11 +465,12 @@ func _prepare_spacing() -> void:
             continue
         var sample := _spacing_sample(head)
         live.append(sample)
-        var clearance := _berth_clearance(head)
-        if clearance<=0.0:
-            var key := _berth_key(run)
-            if not occupied_berths.has(key) or clearance<float(occupied_berths[key].clearance):
-                occupied_berths[key] = {"run":run,"clearance":clearance}
+        for turnout: Dictionary in run.corridor.turnouts_by_station.values():
+            var clearance := _berth_clearance(head,turnout)
+            if clearance<=0.0:
+                var key := _berth_key(run,turnout)
+                if not occupied_berths.has(key) or clearance<float(occupied_berths[key].clearance):
+                    occupied_berths[key] = {"run":run,"clearance":clearance}
         var cell := _spacing_cell(sample.pose.origin)
         if not grid.has(cell): grid[cell] = []
         grid[cell].append(sample)
@@ -477,11 +483,11 @@ func _prepare_spacing() -> void:
         var forward := -base.basis.z
         var cell := _spacing_cell(base.origin)
         var allowed := CRUISE
-        if not run.corridor.turnout.is_empty() and int(head.direction)!=int(run.corridor.turnout.departure):
-            var owner: Dictionary = occupied_berths.get(_berth_key(run),{})
+        for turnout: Dictionary in run.corridor.turnouts_by_station.values():
+            if int(head.direction)==int(turnout.departure): continue
+            var owner: Dictionary = occupied_berths.get(_berth_key(run,turnout),{})
             if not owner.is_empty() and owner.run!=run:
-                # Protect the one used berth and the existing crossover until the departing tail clears.
-                var stopping_room := maxf(0.0,_berth_clearance(head)-SPACING_BUFFER)
+                var stopping_room := maxf(0.0,_berth_clearance(head,turnout)-SPACING_BUFFER)
                 allowed = minf(allowed,sqrt(2.0*SPACING_BRAKE*stopping_room))
                 if stopping_room<2.0: allowed = minf(allowed,stopping_room*.60)
         var nominal := maxf(float(head.nominal_speed),.75)
@@ -540,13 +546,21 @@ func _seed_spacing() -> void:
                 distance += direction*_running_motion(leg,elapsed).x
             elif leg.kind == Leg.TURNBACK:
                 if not _has_terminal_road(run.corridor,String(leg.station_id)): break
-                side = float(direction)
+                side = float(run.corridor.turnouts_by_station[String(leg.station_id)].berth_side)
                 if elapsed>=.5*float(leg.duration): direction *= -1
                 distance += direction*run.corridor.half_body_centres
             var head := {"run":run,"distance":distance,"direction":direction,"track_side":side}
             if not _has_rail(head): break
-            var in_berth := _berth_clearance(head)<=0.0
-            if in_berth and occupied_berths.has(_berth_key(run)):
+            var in_berths: Array[String] = []
+            var busy := false
+            for turnout: Dictionary in run.corridor.turnouts_by_station.values():
+                if _berth_clearance(head,turnout)>0.0: continue
+                var key := _berth_key(run,turnout)
+                if occupied_berths.has(key):
+                    busy = true
+                    break
+                in_berths.append(key)
+            if busy:
                 run.shift -= 5.4
                 continue
             head.pose = _pose(run.corridor,distance,direction,side)
@@ -575,7 +589,7 @@ func _seed_spacing() -> void:
             if not conflict:
                 if not accepted.has(cell): accepted[cell] = []
                 accepted[cell].append(sample)
-                if in_berth: occupied_berths[_berth_key(run)] = true
+                for key: String in in_berths: occupied_berths[key] = true
                 break
             run.shift -= 5.4
     _stale = true
@@ -893,11 +907,38 @@ func _mark_distances(corridor: Corridor, allows_span: Callable) -> void:
         corridor.track_widths[i] = Rails.width_at(_spacing_at,corridor.points[i],corridor.family,corridor.route,corridor.variant)
 
 
-func _bind_turnout(corridor: Corridor, authored: Dictionary) -> void:
-    if authored.is_empty() or authored.station_id not in corridor.terminuses: return
-    if authored.has("diagonals"):
-        _bind_passenger_crossover(corridor,authored)
-        return
+func _bind_turnouts(corridor: Corridor, authored: Variant, calls: Array[Dictionary]) -> void:
+    var candidates: Array = authored if authored is Array else [authored]
+    for entry: Variant in candidates:
+        if not entry is Dictionary or entry.is_empty(): continue
+        var station := String(entry.get("station_id",""))
+        if station not in corridor.terminuses: continue
+        var chain := INF
+        for call_at: Dictionary in calls:
+            if String(call_at.id) != station: continue
+            chain = float(call_at.distance)
+            break
+        if not is_finite(chain): continue
+        if entry.has("diagonals"):
+            _bind_passenger_crossover(corridor,entry,chain)
+        elif entry.has("movement_path"):
+            _bind_passenger_movement(corridor,entry,chain)
+        else:
+            _bind_legacy_turnout(corridor,entry)
+
+
+func _register_turnout(corridor: Corridor, turnout: Dictionary) -> void:
+    var id := String(turnout.station_id)
+    if corridor.turnouts_by_station.has(id): return
+    corridor.turnouts_by_station[id] = turnout
+    if corridor.turnout.is_empty(): corridor.turnout = turnout
+    var direction := int(turnout.movement_direction)
+    if not corridor.movements_by_direction.has(direction):
+        corridor.movements_by_direction[direction] = []
+    corridor.movements_by_direction[direction].append(turnout)
+
+
+func _bind_legacy_turnout(corridor: Corridor, authored: Dictionary) -> void:
     var first := _exact_vertex(corridor.points,authored.begin)
     var last := _exact_vertex(corridor.points,authored.end)
     if first<0 or last<0 or first==last: return
@@ -907,28 +948,64 @@ func _bind_turnout(corridor: Corridor, authored: Dictionary) -> void:
     var far: Vector3 = authored.end-authored.right*start_side*float(authored.half_width)
     if near.distance_to(_track_point(corridor,corridor.metres[first],-departure))>.038: return
     if far.distance_to(_track_point(corridor,corridor.metres[last],departure))>.038: return
-    corridor.turnout = authored.duplicate()
-    corridor.turnout.merge({"first":first,"last":last,"departure":departure,"start_side":start_side,
-        "gate":corridor.metres[last]+departure*12.0})
+    var turnout := authored.duplicate()
+    turnout.merge({"first":first,"last":last,"departure":departure,"start_side":start_side,
+        "berth_side":-departure,"movement_direction":departure,"gate":corridor.metres[last]+departure*12.0})
+    _register_turnout(corridor,turnout)
 
 
-func _bind_passenger_crossover(corridor: Corridor, published: Dictionary) -> void:
+func _bind_passenger_crossover(corridor: Corridor, published: Dictionary, berth_chain: float) -> void:
     var diagonals: Array[Dictionary] = []
-    var departure: Dictionary = {}
+    var movement: Dictionary = {}
     var gate := -INF
+    var on_arrival := bool(published.get("movement_on_arrival",false))
+    var direction_check := 1 if on_arrival else -1
     for source: PackedVector3Array in published.diagonals:
-        var road := _fit_crossover_diagonal(corridor,source)
+        var oriented := _orient_turnout(corridor,published,source,berth_chain,on_arrival)
+        var road := _fit_crossover_diagonal(corridor,oriented)
         if road.is_empty(): return
         diagonals.append(road)
-        if road.entry_side==-road.direction: departure=road
-        gate = maxf(gate,float(road.finish)*int(road.direction))
-    if departure.is_empty() or diagonals[0].entry_side==diagonals[1].entry_side: return
-    gate = (gate+12.0)*int(departure.direction)
-    corridor.turnout = {"station_id":published.station_id,"berth_key":published.berth_key,
-        "departure":departure.direction,"gate":gate,"departure_road":departure,"diagonals":diagonals}
+        if road.entry_side==road.direction*direction_check: movement=road
+        gate = maxf(gate,float(road.start)*int(road.direction)*-direction_check)
+        gate = maxf(gate,float(road.finish)*int(road.direction)*-direction_check)
+    if diagonals.size()!=2 or movement.is_empty() or diagonals[0].entry_side==diagonals[1].entry_side: return
+    _register_turnout(corridor,_passenger_turnout(published,movement,diagonals,gate,on_arrival))
+
+
+func _bind_passenger_movement(corridor: Corridor, published: Dictionary, berth_chain: float) -> void:
+    var on_arrival := bool(published.get("movement_on_arrival",false))
+    var oriented := _orient_turnout(corridor,published,published.movement_path,berth_chain,on_arrival)
+    var movement := _fit_crossover_diagonal(corridor,oriented)
+    var phase := 1 if on_arrival else -1
+    if movement.is_empty() or movement.entry_side!=movement.direction*phase: return
+    var departure := -int(movement.direction)*phase
+    var gate := maxf(float(movement.start)*departure,float(movement.finish)*departure)
+    _register_turnout(corridor,_passenger_turnout(published,movement,[movement],gate,on_arrival))
+
+
+func _orient_turnout(corridor: Corridor, published: Dictionary, source: PackedVector3Array,
+        berth_chain: float, on_arrival: bool) -> PackedVector3Array:
+    if source.size()<2 or not bool(published.get("orient_away_from_berth",false)): return source
+    var first := _horizontal_chainage(corridor,source[0])
+    var last := _horizontal_chainage(corridor,source[-1])
+    if (absf(berth_chain-first)>absf(berth_chain-last)) == on_arrival: return source
+    var oriented := source.duplicate()
+    oriented.reverse()
+    return oriented
+
+
+func _passenger_turnout(published: Dictionary, movement: Dictionary, roads: Array[Dictionary],
+        gate: float, on_arrival: bool) -> Dictionary:
+    var direction := int(movement.direction)
+    var departure := -direction if on_arrival else direction
+    var berth_side := -int(movement.entry_side) if on_arrival else int(movement.entry_side)
+    return {"station_id":published.station_id,"berth_key":published.berth_key,
+        "departure":departure,"berth_side":berth_side,"movement_direction":direction,
+        "gate":(gate+12.0)*departure,"departure_road":movement,"diagonals":roads}
 
 
 func _fit_crossover_diagonal(corridor: Corridor, source: PackedVector3Array) -> Dictionary:
+    if source.size()<2: return {}
     var start := _horizontal_chainage(corridor,source[0])
     var finish := _horizontal_chainage(corridor,source[-1])
     if absf(finish-start)<24.0: return {}
@@ -972,7 +1049,8 @@ func _fit_crossover_diagonal(corridor: Corridor, source: PackedVector3Array) -> 
             chain.append(at*direction)
     samples.append(exit)
     chain.append(finish*direction)
-    return {"start":start,"finish":finish,"direction":direction,"entry_side":side,"points":samples,"metres":chain}
+    return {"start":start,"finish":finish,"direction":direction,"entry_side":side,"points":samples,
+        "metres":chain,"max_xy_fit_m":maxf(entry_shift.length(),exit_shift.length())}
 
 
 func _nearer_road(corridor: Corridor, chain: float, point: Vector3) -> int:
@@ -999,11 +1077,12 @@ func _horizontal_chainage(corridor: Corridor, point: Vector3) -> float:
 func terminal_mesh_paths(station_id: String) -> Array[PackedVector3Array]:
     for run: Run in _runs:
         var corridor := run.corridor
-        if not _has_terminal_road(corridor,station_id) or not corridor.turnout.has("diagonals"): continue
+        var turnout: Dictionary = corridor.turnouts_by_station.get(station_id,{})
+        if not turnout.has("diagonals"): continue
         var paths: Array[PackedVector3Array] = []
         var lo := INF
         var hi := -INF
-        for diagonal: Dictionary in corridor.turnout.diagonals:
+        for diagonal: Dictionary in turnout.diagonals:
             paths.append(diagonal.points)
             lo=minf(lo,minf(diagonal.start,diagonal.finish))
             hi=maxf(hi,maxf(diagonal.start,diagonal.finish))
@@ -1031,12 +1110,12 @@ static func _exact_vertex(points: PackedVector3Array, at: Vector3) -> int:
 
 
 static func _physical_side(corridor: Corridor, direction: int) -> float:
-    if not corridor.turnout.is_empty() and direction==corridor.turnout.departure: return 2.0*direction
+    if corridor.movements_by_direction.has(direction): return 2.0*direction
     return float(direction)
 
 
 static func _has_terminal_road(corridor: Corridor, station: String) -> bool:
-    return not corridor.turnout.is_empty() and String(corridor.turnout.station_id)==station
+    return corridor.turnouts_by_station.has(station)
 
 
 func _trim_tail(corridor: Corridor, until: float, allows_span: Callable) -> void:
@@ -1313,8 +1392,11 @@ func _refresh_heads() -> void:
             velocity = nominal_speed*run.pace
         elif is_turnback:
             var duration := float(leg.duration)
-            side = float(direction)
-            if not _has_terminal_road(run.corridor,String(leg.station_id)):
+            var station := String(leg.station_id)
+            if _has_terminal_road(run.corridor,station):
+                side = float(run.corridor.turnouts_by_station[station].berth_side)
+            else:
+                side = float(direction)
                 var departure_hold := duration-TERMINAL_CLOSED_HOLD
                 rail_visible = elapsed<=TERMINAL_CLOSED_HOLD or elapsed>=departure_hold
                 side *= 1.0-2.0*smoothstep(TERMINAL_CLOSED_HOLD,departure_hold,elapsed)
@@ -1361,21 +1443,34 @@ func _track_point(corridor: Corridor, distance: float, side: float) -> Vector3:
     var mix := clampf(travel,0.0,1.0)
     var right := corridor.track_rights[i-1].lerp(corridor.track_rights[i],mix).normalized()
     var width := lerpf(corridor.track_widths[i-1],corridor.track_widths[i],mix)
-    if absf(side)>1.5 and not corridor.turnout.is_empty():
-        var turnout := corridor.turnout
+    if absf(side)>1.5:
+        var turnout := _nearest_turnout_for_movement(corridor,int(signf(side)),distance)
         if turnout.has("departure_road"):
             var road: Dictionary = turnout.departure_road
             var at := distance*int(road.direction)
-            if at<=float(road.metres[0]): return centre-right*width*signf(side)
-            if at>=float(road.metres[-1]): return centre+right*width*signf(side)
+            if at<=float(road.metres[0]): return centre+right*width*int(road.entry_side)
+            if at>=float(road.metres[-1]): return centre-right*width*int(road.entry_side)
             return _crossing_point(road,distance)
-        var position := float(i-1)+mix
-        var progress := (position-float(turnout.first))/float(turnout.last-turnout.first)
-        if progress<=0.0: return centre-right*width*signf(side)
-        if progress>=1.0: return centre+right*width*signf(side)
-        var divergence := float(turnout.start_side)*float(turnout.half_width)*(1.0-2.0*smoothstep(0.0,1.0,progress))
-        return centre+(turnout.right as Vector3)*divergence
+        if not turnout.is_empty():
+            var position := float(i-1)+mix
+            var progress := (position-float(turnout.first))/float(turnout.last-turnout.first)
+            if progress<=0.0: return centre-right*width*signf(side)
+            if progress>=1.0: return centre+right*width*signf(side)
+            var divergence := float(turnout.start_side)*float(turnout.half_width)*(1.0-2.0*smoothstep(0.0,1.0,progress))
+            return centre+(turnout.right as Vector3)*divergence
+        return centre+right*width*signf(side)
     return centre+right*width*side
+
+
+func _nearest_turnout_for_movement(corridor: Corridor, direction: int, distance: float) -> Dictionary:
+    var best := INF
+    var turnout: Dictionary = {}
+    for entry: Dictionary in corridor.movements_by_direction.get(direction,[]):
+        var separation := absf(distance-float(entry.gate))
+        if separation>=best: continue
+        best = separation
+        turnout = entry
+    return turnout
 
 
 func _pose(corridor: Corridor, distance: float, direction: int, side: float) -> Transform3D:

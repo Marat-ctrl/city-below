@@ -1043,6 +1043,8 @@ func _nearest_rule(point: Vector3, family: String, across: float, along: float, 
 func _terminal_crossover(route: String) -> Dictionary:
     if not citywide_mode: return {}
     if route=="1" and is_instance_valid(_authored_link): return _authored_link.terminal_crossover(route)
+    if route in ["2","5"]:
+        return preload("res://scripts/manhattan/flatbush_terminal_rail.gd").crossovers(project)
     return rail_corridors.passenger_crossover(route)
 
 
@@ -1575,6 +1577,7 @@ func _show_station(index: int, place_observer: bool) -> void:
         track_mesh.build(lines,project,_rail_level,_local_spacing,_platform_axis,_platform_lead,_allows_track_span,citywide_mode,_line_one_path)
         if is_instance_valid(_authored_link): _authored_link.build_art()
         track_mesh.add_terminal_crossing("HudsonYardsApproach",traffic.terminal_mesh_paths("726"))
+        track_mesh.add_terminal_crossing("FlatbushAvApproach",traffic.terminal_mesh_paths("247"))
         track_ready = true
     # The paid connector already loads both complexes. Keep the platforms and
     # their signed approaches alive while the player switches between them.

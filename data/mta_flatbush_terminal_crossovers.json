@@ -1,0 +1,43 @@
+{
+  "source": "https://data.ny.gov/d/dyuj-5if7",
+  "scope": "DOS_Track_Network public horizontal geometry. No surveyed elevation.",
+  "station_id": "247",
+  "links": [
+    {
+      "fid": 1374,
+      "route": "IRT-D-483B_483A_N359",
+      "coordinates": [
+        [
+          40.634146192,
+          -73.947807659
+        ],
+        [
+          40.634000536,
+          -73.9477676
+        ],
+        [
+          40.633853424,
+          -73.947727147
+        ]
+      ]
+    },
+    {
+      "fid": 1375,
+      "route": "IRT-D-485A_485B_N359",
+      "coordinates": [
+        [
+          40.634151165,
+          -73.947759087
+        ],
+        [
+          40.634000536,
+          -73.9477676
+        ],
+        [
+          40.633851415,
+          -73.947776004
+        ]
+      ]
+    }
+  ]
+}
