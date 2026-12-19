@@ -3,3 +3,6 @@
 *.tmp
 
 /local_posters/
+
+/data/*.csv.import
+/data/*.translation

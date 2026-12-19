@@ -98,3 +98,29 @@ func _segment(a: Vector3,b: Vector3,flight: String="") -> void:
                 _box("myrtle_window",panel+up*1.04,Vector3(.418,2.08,.04),d)
                 _box("steel",panel+x*.21+up*1.04,Vector3(.023,2.08,.07),d)
     set_meta("turnstiles",fare_bank)
+
+func rock_walk(start: Vector3,out: Vector3,street: Vector3,heading: Vector3,lift: bool) -> float:
+    _world_origin=street
+    var a := start-street
+    _deck_origin=a
+    _deck_heading=out
+    var sill := -heading*.85
+    if lift:
+        var foot := -heading*3.45+Vector3.UP*a.y
+        _segment(a,foot)
+        _flight_lamps(a,foot)
+        _points=PackedVector3Array([start,street+foot,street+sill,street])
+    else:
+        var turn := -heading*15.+Vector3.UP*a.y
+        var low := turn+heading*HALF_WIDTH
+        var throat := low.lerp(sill,1.-3.05/absf(a.y))
+        _segment(a,turn-out*HALF_WIDTH)
+        _flight_lamps(a,turn-out*HALF_WIDTH)
+        _corner(a,turn,sill,false)
+        _segment(low,throat,"stairs")
+        _flight_lamps(low,throat)
+        _street_flight(throat,sill,0.,"stairs")
+        _points=PackedVector3Array([start,street+turn,street+low,street+throat,street+sill,street])
+    _street_flight(sill,Vector3.ZERO,0.,"")
+    _finish_meshes()
+    return 3.45 if lift else 3.05*12.69/absf(a.y)+.85

@@ -57,6 +57,7 @@ const SharedRail := preload("res://scripts/manhattan/shared_platform_rails.gd")
 # Representative service on the station fits. Bryant Park keeps its existing shell.
 const TIMES_FLUSHING_OFFSET := 5.99
 const TIMES_FOUR_TRACKS := {
+    "D15":{"routes":["B","D","F","FX","M"],"express":["B","D"],"inner":2.21,"outer":11.57,"stagger":0.0},
     "127":{"routes":["1","2","3"],"express":["2","3"],"inner":2.08,"outer":11.69,"stagger":0.0},
     "R16":{"routes":["N","Q","R","W"],"express":["Q"],"inner":2.05,"outer":11.38,"stagger":0.0},
     "A27":{"routes":["A","C","E"],"express":["A"],"inner":2.16,"outer":12.55,"stagger":76.0},
@@ -813,6 +814,10 @@ func route_level(lat: float, lon: float, route_id: String) -> float:
     var level := _base_city_route_level(lat,lon,route_id)
     if not citywide_mode: return level
     var point := project(lat,lon)
+    # Fit the IND approach to the local terrain datum at Rockefeller Center.
+    if route_id in ["B","D","F","FX","M"]:
+        var distance := Vector2(point.x-2773.345,point.z+6427.849).length()
+        if distance<360.: level=lerpf(7.6,level,smoothstep(110.,360.,distance))
     if route_id=="B" and _brighton_north.is_finite():
         var shared_level := Brighton.matched_height(point,_brighton_north)
         if shared_level>0.0: level = lerpf(level,_base_city_route_level(lat,lon,"Q"),shared_level)
@@ -1217,9 +1222,14 @@ func _times_rail(point: Vector3, route: String) -> Dictionary:
         var frame := placements[by_id[id]]
         var at := frame.affine_inverse()*point
         var hold := TIMES_PLATFORM_M*.5+float(deck.stagger)+TIMES_PORTAL_HOLD_M
-        if absf(at.x)>24.0 or absf(at.y)>3.0 or absf(at.z)>=hold+TIMES_TRACK_BLEND_M: return {}
+        if absf(at.x)>24.0 or (id!="D15" and absf(at.y)>3.0) or absf(at.z)>=hold+TIMES_TRACK_BLEND_M: continue
         var weight := (1.0-smoothstep(hold,hold+TIMES_TRACK_BLEND_M,absf(at.z))) \
             *(1.0-smoothstep(14.0,24.0,absf(at.x)))
+        if id=="D15":
+            # The downtown express is outside. Each service pair therefore
+            # has its own centreline, with the same half-spacing.
+            var shift := 4.68 if route in deck.express else -4.68
+            return {"center":frame*Vector3(shift,at.y,at.z),"weight":weight,"inner":6.89,"outer":6.89,"express":deck.express}
         return {"center":frame*Vector3(0,0,at.z),"weight":weight,"inner":deck.inner,"outer":deck.outer,"express":deck.express}
     return {}
 
@@ -1813,7 +1823,7 @@ func _sync_street_links() -> void:
         var at_lenox: bool = current_index>=0 and String(stops[current_index].id)==Lenox145.STOP \
             and link is Lenox145.Door
         var enabled: bool = street_active or fly_camera.current \
-            or ((index == current_index or at_chambers or at_newkirk or at_lenox) and not is_instance_valid(active_passage))
+            or ((index == current_index or (link.has_meta("rockefeller") and _street_owner(index)==current_index) or at_chambers or at_newkirk or at_lenox) and not is_instance_valid(active_passage))
         link.visible = enabled
         link.process_mode = Node.PROCESS_MODE_INHERIT if enabled else Node.PROCESS_MODE_DISABLED
         if link is BrightonLocal.Door:
@@ -1863,6 +1873,8 @@ func _use_street_link(index: int) -> void:
     var paired: Array = []
     if index>=0:
         match String(stops[index].id):
+            "D15":
+                for entry in StreetBuilder.options(self,index): paired.append(entry.id)
             "137": paired = StationKit.ChambersMezzanine.WEST_STAIRS
             Newkirk.STOP: paired = Newkirk.STREET_DOORS
             Lenox145.STOP: paired = Lenox145.STAIRS.keys()
@@ -2169,6 +2181,8 @@ func _enter_city_entrance(index: int) -> void:
         _show_station(index,false)
         terrain.show_walkable(body.global_position)
         _publish_street_entrances()
+    elif String(stops[index].id)=="D15":
+        _use_street_link(index)
     street_entrance_index = index
     street_entrance = _street_links[index]
     street_active = false
@@ -2188,10 +2202,11 @@ func _enter_city_entrance(index: int) -> void:
 
 func _walk_city_entrance(a: Vector3, b: Vector3) -> bool:
     if is_instance_valid(active_passage): return false
-    if not _inside_street_entrance and current_index>=0 and String(stops[current_index].id)=="137":
+    if not _inside_street_entrance and current_index>=0 and String(stops[current_index].id) in ["137","D15"]:
         for key: int in _street_links:
             var branch: Node3D = _street_links[key]
-            if branch==street_entrance or branch.get_meta("official_id","") not in StationKit.ChambersMezzanine.WEST_STAIRS:
+            if branch==street_entrance or _street_owner(key)!=current_index: continue
+            if not branch.has_meta("rockefeller") and branch.get_meta("official_id","") not in StationKit.ChambersMezzanine.WEST_STAIRS:
                 continue
             var direction: Vector3 = branch.station_out()
             if _crossed_portal(a,b,branch.station_position()+direction*.16,direction,Passage.HALF_WIDTH-.31):
@@ -2543,6 +2558,11 @@ func _station_model_finish(index: int, frame: Transform3D, bryant_galleries: Dic
     if citywide_mode:
         finish["city_walk"] = true
         finish["connector_open"] = neighbors.has(index) or not StreetBuilder.options(self,index).is_empty()
+        if id=="D15":
+            var doors := []
+            for entry in StreetBuilder.options(self,index): doors.append(StationKit.Rock.door(frame,entry))
+            finish["rock_doors"]=doors
+            finish["connector_open"]=false
         if id==Newkirk.STOP:
             finish["connector_open"] = false
             finish["newkirk_headhouse"] = true

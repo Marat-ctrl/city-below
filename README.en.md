@@ -1,50 +1,51 @@
 # City Below
 
-An independent New York City subway simulator in Godot. Take the controls of an R62A on line 1, or walk downstairs, wait on the platform and board as a passenger. The focus is on trains, stations and unhurried rides.
+**Alpha preview · A New York City subway simulator built in Godot**
 
-[Русский](README.md) · [Quick start](#quick-start) · [Screenshots](#screenshots) · [Roadmap](docs/roadmap.md)
+Walk down from the street at Times Square, follow the signs, and step through the doors of a waiting train. City Below is about quiet rides and the places between them: street stairs, fare halls, narrow transfer corridors, and platforms.
 
-This development build includes the Times Square update, the R142/R160 inspection scenes and the fleet catalog.
+[Download for macOS](https://github.com/Marat-ctrl/city-below/releases/download/v0.1.0-alpha.1/City-Below-macOS-v0.1.0-alpha.1.zip) · [Release notes](https://github.com/Marat-ctrl/city-below/releases/tag/v0.1.0-alpha.1) · [Русский](README.md)
 
-![A line 1 train at Times Square, with the minimap and arrival board](docs/screenshots/times-square/02-irt-with-train.jpg)
+![An R142 on the 2 at Times Square, in game](docs/screenshots/new-fleet/r142-line-2-times-square.jpg)
 
-## Quick start
+## Start here
 
-1. Open `project.godot` in **Godot 4.7.2**, let it import and press **F5** for the city. On macOS, [Играть.command](Играть.command) opens it in a separate 1920 × 1080 window.
-2. Open `scenes/line_1_stations.tscn` and press **F6** for the **South Ferry ↔ Rector Street** driving demo. Press **T** to take the controls.
-3. You do not need Blender to run the game. The project is capped at **30 FPS**.
+- **Take a ride.** Press **F2**, select **Times Sq–42 St (1/2/3)** and board a stopped 2 through its open doors. This is the best-tested spot for boarding. **J** skips ahead to 30 seconds before a boardable train, when one is available.
+- **Walk a transfer.** At Times Square, explore the fare halls and the pedestrian connections toward Port Authority, Bryant Park and 5 Av. Selected platform lifts work in the game. At 47–50 Sts–Rockefeller Ctr, the street links lead to the fare hall and B/D/F/M platforms.
+- **Read the network.** **M** opens a map with exits, moving trains, audio controls and the fleet catalog. The minimap follows your heading. Times on station boards are simulated, not live MTA arrivals.
+- **Drive a train from source.** Open `scenes/line_1_stations.tscn` in Godot, press **F6**, then **T**. The manual R62A scene runs between South Ferry and Rector Street.
 
-Trains run on a simulated schedule. Board through the open doors of a stopped train and step out at another platform. **M** opens the map, **F2** finds a station, **Tab** shows controls and **J** advances time to 30 seconds before a boardable arrival. The minimap follows your heading. The full map shows waypoints and separately offers fast travel to verified exit landings.
+## Download and controls
+
+The [macOS release](https://github.com/Marat-ctrl/city-below/releases/tag/v0.1.0-alpha.1) contains a standalone app for macOS 13 or later. No Godot editor is required. The alpha is not Apple-notarized. See the release notes if macOS asks you to review the download. Windows and Linux binaries are not available in this release.
+
+To run from source, open `project.godot` in **Godot 4.7.2**, wait for the import, and press **F5**. On a Mac with Godot installed, `Играть.command` launches the same city scene. The project is capped at 30 FPS.
+
+| Key | Action |
+| --- | --- |
+| WASD, mouse, Shift, Space | Walk, look, run, jump |
+| M, F2, Tab | Map, station picker, controls |
+| J | Skip to just before a boardable train arrives |
+| G | Toggle free flight |
+| Esc / click | Release / capture mouse |
 
 ## Rolling stock
 
-In the development build, **M → Составы** opens the fleet catalog. Its cards separate real NYC route examples from in-game availability. [R142, R160B, R211A and R211T run in the default city timetable](docs/trains/live-fleet-integration.md). Line 2 passed the full geometry audit; the other new assignments can still have boarding and turnback bugs. Inspection scenes remain available.
-
-Open an inspection scene and press **F6**. **E** opens the side doors and **Tab** switches to walking.
-
-| Model | Scene | Detail |
-| --- | --- | --- |
-| R142 | `scenes/r142_inspection.tscn` | Three doorways per side, the shorter numbered-line body and its own interior. |
-| R160B (Siemens) | `scenes/r160_inspection.tscn` | Four doorways per side, the wider body and a separate lettered-line interior. |
-| R211A | `scenes/r211_preview.tscn` | Welded body with closed inter-car doors. |
-| R211T | `scenes/r211t_preview.tscn` | Walk through all five cars within one unit. |
-
-[Fleet catalog and sources](docs/fleet_catalog.md) · [R142 and R160 development report](docs/handoff/2026-12-19-r142-r160.md) · [R211 models and test notes](docs/handoff/2026-12-19-fleet.md)
-
-## Screenshots
-
-Station shots were captured in Godot. The train images show the inspection models, not active assignments on the simulated network.
-
-| Times Square–Bryant Park passage | Fleet catalog |
+| Model | In-game services |
 | --- | --- |
-| ![The Bryant Park connector](docs/screenshots/times-square/06-east-connector.jpg) | ![The fleet catalog in the map menu](docs/screenshots/fleet/fleet-1920.jpg) |
-| **R142** | **R160B (Siemens)** |
-| ![Rebuilt R142 model](docs/screenshots/new-fleet/r142-cab.jpg) | ![Rebuilt R160 model](docs/screenshots/new-fleet/r160-cab.jpg) |
+| R142 | 2, 4, 5 |
+| R160B Siemens | E, F, Brooklyn F express, R |
+| R211A | A, B, C, D, Rockaway Park Shuttle |
+| R211T | G, five cars |
+| R179 | J/Z, eight cars |
+| R188 | 7 and 7 express, eleven cars |
 
-[Times Square walkthrough, sources and screenshots](docs/handoff/2026-12-19-times-square.md) · [Original line 1 demo](docs/full-line-1.md)
+Some services still use placeholders. These are game assignments, not a live fleet roster. On the R211T, the continuous interior can be explored on the model stand; walking across moving gangways in the city scene is not yet available.
 
-## Data and limitations
+| Times Square transfer in game | Port Authority A/C/E in game |
+| --- | --- |
+| ![East transfer hallway](docs/screenshots/times-square/06-east-connector.jpg) | ![Port Authority platform](docs/screenshots/times-square/15-port-authority-ace-platform.jpg) |
 
-The map uses [MTA data](https://www.mta.info/developers/terms-and-conditions), [public entrance records](https://data.ny.gov/Transportation/MTA-Subway-Entrances-and-Exits-2024/i9wp-a4ja), the [NYC street grid](https://data.cityofnewyork.us/d/inkn-q76z) and [city elevation data](docs/manhattan-terrain.md). It covers all five boroughs and the separate Staten Island Railway. Map markers do not mean every station entrance or transfer can be walked. Many stations, grades and track layouts are still schematic. The train positions and arrivals are simulated, not live MTA information.
+[Full gallery](docs/screenshots/README.md) · [Rolling stock](docs/trains/live-fleet-integration.md) · [Times Square survey notes](docs/times-square-circulation.md) · [Roadmap](docs/roadmap.md) · [Known issues](docs/known-issues.md)
 
-Not affiliated with the MTA. [Poster and material credits](station_source/poster_originals/CREDITS.md).
+This is not a survey-grade recreation of the full MTA network. Entrance access, track geometry, boarding clearance and terminal reversals vary by station and line. Published MTA and NYC datasets inform the map; elevations and interior details are modeled where they could not be verified. No affiliation with the MTA. [Artwork credits](station_source/poster_originals/CREDITS.md).

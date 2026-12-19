@@ -145,6 +145,24 @@ static func build(city: Node, index: int, official_id: String = "", held_mouth: 
             AuthoredLineOne.STREET_OUT[id],1.02 if id=="139" else .93)
         city._street_links[index] = link
         return true
+    if id=="D15":
+        for source: Dictionary in candidates:
+            if not official_id.is_empty() and source.id!=official_id: continue
+            var door := StationKit.Rock.door(frame,source)
+            var entry := source.duplicate()
+            entry.rockefeller=true
+            entry.street_in=-(frame.basis*Vector3(door.street))
+            entry.station_name="47–50 Sts • "+door.title+"   B D F M"
+            var entrance := ContinuousEntrance.new()
+            city.add_child(entrance)
+            var grade: float=city.terrain.ground_at(entry.point.x,entry.point.z)
+            if entrance.build(frame*Vector3(door.at),frame.basis*Vector3(door.out),entry,grade,[],Callable(),city.terrain.ground_at):
+                entrance.set_meta("rockefeller",true)
+                if old!=null: old.queue_free()
+                city._street_links[index]=entrance
+                return true
+            entrance.free()
+        return false
     if id==Newkirk.STOP:
         return _newkirk_mouth(city,index,official_id,candidates,frame,old,held_mouth)
     if BrightonLocal.supports(id):

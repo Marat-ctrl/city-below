@@ -58,7 +58,9 @@ func build(station_mouth: Vector3, station_heading: Vector3, entry: Dictionary,
         route.name = "PublicStreetPassage"
         add_child(route)
         route.global_position = _street
-        if entry.get("straight_stair",false):
+        if entry.get("rockefeller",false):
+            _street_hole_depth=route.rock_walk(_station,_station_out,_street,heading,flight=="lift")
+        elif entry.get("straight_stair",false):
             _street_hole_depth = route.build_straight_stair(_station,_street,heading,keepouts,rail_blocked)
         else:
             _street_hole_depth = route.build_public_walk(_station,_station_out,_street,

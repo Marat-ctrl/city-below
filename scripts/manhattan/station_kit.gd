@@ -1,5 +1,7 @@
 extends Node3D
 
+const Rock := preload("res://scripts/manhattan/rockefeller_station.gd")
+var _rock := false
 const Stillwell := preload("res://scripts/manhattan/stillwell.gd")
 ## Public station templates. Real names/services, illustrative architecture.
 
@@ -273,7 +275,10 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     if _crosswalk: _platform_subway()
     if not _bryant_galleries.is_empty(): BryantGalleries.build(self,_bryant_galleries)
     if _form=="side" and _bypass_offset>0.0 and _four_track_widths.x==0.0: _bypass_partition()
-    if _raised_passage: _mezzanine_over_tracks()
+    if _rock:
+        Rock.build(self,profile.rock_doors)
+        _landing=Vector3.INF
+    elif _raised_passage: _mezzanine_over_tracks()
     if _times_two_levels():
         var lower := _landing
         _mezzanine_over_tracks()
@@ -347,6 +352,7 @@ func _configure_boarding_geometry(station: Dictionary, profile: Dictionary) -> S
     _name = str(station.get("name", station.get("stop_name", "Station")))
     var id := str(station.get("id", station.get("stop_id", "")))
     _stop_id = id
+    _rock = profile.has("rock_doors")
     _routes = _normalize_routes(station.get("routes", profile.get("routes", [])))
     _style = _choose_style(station, profile, id)
     _setting = _deck_setting(station, profile)
@@ -681,7 +687,9 @@ func _station_slab(kind: String, at: Vector3, size: Vector3, tint: Color, solid:
 
 
 func _ceiling_slab(kind: String, at: Vector3, size: Vector3, tint: Color) -> void:
-    if not _bryant_galleries.is_empty():
+    if _rock:
+        Rock.ceiling(self,kind,at,size,tint)
+    elif not _bryant_galleries.is_empty():
         BryantGalleries.ceiling(self,_bryant_galleries,kind,at,size,tint)
     elif _raised_passage or _times_two_levels():
         if _has_times_square_mezzanine_liner():
@@ -1792,7 +1800,7 @@ func _roof() -> void:
                 and z >= ChambersMezzanine.STAIR_TOP-.14 and z <= ChambersMezzanine.STAIR_BOTTOM+.14:
             continue
         _ceiling_slab("structure", Vector3(0, 3.936, z), Vector3(span_width * 2.03, .183, .144), _girder)
-        if _archer_deck == 0 and not _raised_passage and not _times_two_levels() and not _west_fourth_lower and not _east_53_ind and _bryant_galleries.is_empty():
+        if not _rock and _archer_deck == 0 and not _raised_passage and not _times_two_levels() and not _west_fourth_lower and not _east_53_ind and _bryant_galleries.is_empty():
             _detail_box("metal", Vector3(0, 3.834, z), Vector3(_wall_x * 2.03, .028, .267), _girder.lightened(.107))
         else:
             _ceiling_slab("metal", Vector3(0, 3.834, z), Vector3(_wall_x * 2.03, .028, .267), _girder.lightened(.107))
@@ -2160,6 +2168,7 @@ func _add_platform_markers() -> void:
         var stopping: Array = (["4","5"] if is_zero_approx(x) else ["2","3","4"]) if _form=="mixed" else _routes
         for offset: float in [-11.7,11.7]:
             var z := _platform_center_z(signf(x))+offset
+            if _rock: z = -17. if offset<0 else 31.
             # Keep hanging signs outside the stair flights and lift shafts.
             if _stop_id in ["725","127","R16"] and offset<0.: z = -23.5
             if _stop_id=="902" and offset<0.: z = -23.5
