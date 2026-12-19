@@ -23,7 +23,8 @@ var _route: Node3D
 
 
 func build(station_mouth: Vector3, station_heading: Vector3, entry: Dictionary,
-        street_y: float, keepouts: Array = [], rail_blocked: Callable = Callable()) -> bool:
+        street_y: float, keepouts: Array = [], rail_blocked: Callable = Callable(),
+        ground_at: Callable = Callable()) -> bool:
     var exit_only: bool = not entry.get("entry_allowed",false) and entry.get("exit_allowed",false)
     var entry_only: bool = entry.get("entry_allowed",false) and not entry.get("exit_allowed",false)
     if not is_inside_tree() or not PublicExit.can_model_street_walk(entry,exit_only or entry_only):
@@ -78,7 +79,7 @@ func build(station_mouth: Vector3, station_heading: Vector3, entry: Dictionary,
     set_meta("official_longitude",entry["lon"])
     set_meta("modeled_geometry","schematic")
     set_meta("step_free_verified",false)
-    _build_street_mouth(station_name,kind,entry)
+    _build_street_mouth(station_name,kind,entry,ground_at)
     return true
 
 
@@ -154,7 +155,7 @@ func _flat(direction: Vector3) -> Vector3:
     return Vector3(direction.x,0.0,direction.z).normalized()
 
 
-func _build_street_mouth(station_name: String, kind: String, entry: Dictionary) -> void:
+func _build_street_mouth(station_name: String, kind: String, entry: Dictionary, ground_at: Callable) -> void:
     var mouth := Node3D.new()
     mouth.name = "StreetEntranceMouth"
     add_child(mouth)
@@ -167,7 +168,7 @@ func _build_street_mouth(station_name: String, kind: String, entry: Dictionary) 
     if not art.is_empty():
         set_meta("street_finish",art)
         var frontage := StreetArt.new()
-        frontage.build(mouth,art,width,_street_hole_depth,entry.get("id","") == "row-fjn7.seie~xpcm")
+        frontage.build(mouth,art,width,_street_hole_depth,entry.get("id","") == "row-fjn7.seie~xpcm",ground_at)
         return
     var housed := kind.to_lower() in ["station house","easement - street"]
     for side: float in [-1.0,1.0]:

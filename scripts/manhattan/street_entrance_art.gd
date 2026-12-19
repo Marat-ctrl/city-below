@@ -14,6 +14,33 @@ const STAINLESS := Color("#b8c2c2")
 const GLASS := Color(.57,.76,.75,.32)
 const SIGN := Color("#222629")
 const WHITE := Color("#faf6eb")
+const PLAZA_PAVERS := """
+shader_type spatial;
+render_mode cull_disabled;
+
+uniform vec4 darker : source_color = vec4(.29, .31, .32, 1.0);
+uniform vec4 lighter : source_color = vec4(.39, .415, .423, 1.0);
+
+void fragment() {
+    vec2 grid = UV / vec2(.74, .44);
+    grid.x += .5 * mod(floor(grid.y), 2.0);
+    vec2 from_center = abs(fract(grid) - .5);
+    vec2 width = fwidth(grid);
+    vec2 joints = smoothstep(vec2(.478) - width, vec2(.493) + width, from_center);
+    float joint = max(joints.x, joints.y);
+    float tonal_shift = step(.58, fract(sin(dot(floor(grid), vec2(12.9898, 78.233))) * 43758.5453));
+    vec2 pitch = vec2(.27, 1.32);
+    float disk_distance = length((fract(UV / pitch) - .5) * pitch);
+    float inset = 1.0 - smoothstep(.008, .015 + fwidth(disk_distance), disk_distance);
+    inset *= 1.0 - smoothstep(.013, .033, fwidth(UV.x) + fwidth(UV.y));
+    vec3 concrete = mix(darker.rgb, lighter.rgb, tonal_shift) * (1.0 - joint * .40);
+    ALBEDO = mix(concrete, vec3(.51, .54, .55), inset * .88);
+    METALLIC = inset * .70;
+    ROUGHNESS = mix(.91, .42, inset);
+    ALPHA = (1.0 - smoothstep(4.5, 6.3, abs(UV.x)))
+        * smoothstep(.18, .64, UV.y) * (1.0 - smoothstep(6.6, 8.6, UV.y));
+}
+"""
 
 var _root: Node3D
 var _boxes := {}
@@ -29,7 +56,8 @@ static func style(entry: Dictionary) -> String:
         return "chambers_iron"
     return ""
 
-func build(parent: Node3D, kind: String, width: float, throat: float, primary_house: bool) -> void:
+func build(parent: Node3D, kind: String, width: float, throat: float, primary_house: bool,
+        ground_at: Callable = Callable()) -> void:
     _root = Node3D.new()
     _root.name = "StreetFrontage"
     _root.set_meta("finish",kind)
@@ -39,7 +67,9 @@ func build(parent: Node3D, kind: String, width: float, throat: float, primary_ho
         "chambers_iron": _chambers(width,throat)
         "battery_control_house": _battery(width,throat,primary_house)
         "hudson_canopy": _hudson(width,throat)
-        "times_square_plaza": _times_square_plaza(width,throat)
+        "times_square_plaza":
+            _times_square_plaza(width,throat)
+            if ground_at.is_valid(): _plaza_approach_pavers(ground_at)
     _commit()
 
 func _cortlandt(width: float, throat: float) -> void:
@@ -195,6 +225,51 @@ func _plaza_glass_roof(half: float, depth: float, front: float, steel: Color) ->
     glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     glass.visibility_range_end = 88.0
     _root.add_child(glass)
+
+
+func _plaza_approach_pavers(ground_at: Callable) -> void:
+    # Keep the treatment on the street side of the threshold. No new floor or obstacle.
+    const ACROSS := 18
+    const ALONG := 12
+    var grid: Array[PackedVector3Array] = []
+    for row in ALONG+1:
+        var points := PackedVector3Array()
+        for column in ACROSS+1:
+            var local := Vector3(lerpf(-6.3,6.3,float(column)/ACROSS),0,lerpf(.18,8.6,float(row)/ALONG))
+            var world := _root.to_global(local)
+            var grade: float = ground_at.call(world.x,world.z)
+            var offset := grade-world.y
+            local.y = offset+.072 if absf(offset)<.26 else INF
+            points.append(local)
+        grid.append(points)
+    var surface := SurfaceTool.new()
+    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var has_surface := false
+    for row in ALONG:
+        for column in ACROSS:
+            var a := grid[row][column]
+            var b := grid[row][column+1]
+            var c := grid[row+1][column]
+            var d := grid[row+1][column+1]
+            if not (a.is_finite() and b.is_finite() and c.is_finite() and d.is_finite()): continue
+            has_surface = true
+            for corner: Vector3 in [a,c,b,b,c,d]:
+                surface.set_uv(Vector2(corner.x,corner.z))
+                surface.add_vertex(corner)
+    if not has_surface: return
+    surface.generate_normals()
+    var mesh := surface.commit()
+    var shader := Shader.new()
+    shader.code = PLAZA_PAVERS
+    var finish := ShaderMaterial.new()
+    finish.shader = shader
+    var paving := MeshInstance3D.new()
+    paving.name = "PlazaPavers"
+    paving.mesh = mesh
+    paving.material_override = finish
+    paving.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    paving.visibility_range_end = 42.0
+    _root.add_child(paving)
 
 
 func _rails(width: float, length: float, curb: float, stone: Color, glass: Color, steel: Color) -> void:

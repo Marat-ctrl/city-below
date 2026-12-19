@@ -40,6 +40,13 @@ func run() -> void:
             var bounds := canopy.mesh.get_aabb()
             expect(vertices.size()>=48 and bounds.size.x>3.0 and bounds.size.z>2.0 and bounds.size.y>.04,
                 "the overhead silhouette spans the stair and has raised triangular facets")
+        var paving := frontage.get_node_or_null("PlazaPavers") as MeshInstance3D if frontage else null
+        expect(paving!=null,"the Broadway Plaza approach uses a paving finish")
+        if paving:
+            var surface := paving.mesh.get_aabb()
+            expect(surface.position.z>0 and surface.end.z<9,
+                "the paving is within the short street approach, never over the stair opening")
+            expect(paving.get_child_count()==0,"the paving overlay does not add a collision floor")
         var hole: Array = entrance.street_hole()
         expect(hole.size()==4 and is_equal_approx(float(hole[2]),Passage.HALF_WIDTH+.041),
             "landmark frontage does not widen or displace the street cutout")

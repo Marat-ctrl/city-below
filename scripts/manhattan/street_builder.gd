@@ -189,7 +189,7 @@ static func build(city: Node, index: int, official_id: String = "", held_mouth: 
             var entrance := ContinuousEntrance.new()
             city.add_child(entrance)
             entry["street_in"] = -outward
-            if not entrance.build(mouth,outward_station,entry,pin.y,keepouts,rail_blocked):
+            if not entrance.build(mouth,outward_station,entry,pin.y,keepouts,rail_blocked,city.terrain.ground_at):
                 entrance.free()
                 continue
             if not side_exit.is_empty():
