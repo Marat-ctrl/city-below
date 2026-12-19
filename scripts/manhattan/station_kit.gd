@@ -2160,6 +2160,9 @@ func _add_platform_markers() -> void:
         var stopping: Array = (["4","5"] if is_zero_approx(x) else ["2","3","4"]) if _form=="mixed" else _routes
         for offset: float in [-11.7,11.7]:
             var z := _platform_center_z(signf(x))+offset
+            # Keep hanging signs outside the stair flights and lift shafts.
+            if _stop_id in ["725","127","R16"] and offset<0.: z = -23.5
+            if _stop_id=="902" and offset<0.: z = -23.5
             var backplate := _board_size(_name, stopping.size(), 3.02, true)
             var height := marker_y
             if _stop_id == TimesSquareArt.PORT_AUTHORITY:
