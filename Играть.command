@@ -10,7 +10,7 @@ needs_import() {
         cached=(.godot/imported/${source:t}-*.scn(N))
         [[ ${#cached} == 0 || "$source" -nt "${cached[1]:-}" ]] && return 0
     done
-    for source in materials/*.png(N.) assets/ui/fleet/*.(jpg|png|webp)(N.); do
+    for source in materials/*.png(N.) assets/ui/fleet/*.(jpg|png|webp)(N.) assets/trains/service_displays/*.png(N.); do
         cached=(.godot/imported/${source:t}-*.ctex(N))
         [[ ${#cached} == 0 || "$source" -nt "${cached[1]:-}" ]] && return 0
     done
