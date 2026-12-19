@@ -40,17 +40,19 @@ uniform float sill = .15;
 
 void fragment() {
     vec2 grid = UV / bay;
-    vec2 pixel = min(fwidth(grid),vec2(.21));
+    vec2 footprint = fwidth(grid);
+    vec2 pixel = min(footprint,vec2(.18));
+    float detail = 1.0-smoothstep(.15,.55,max(footprint.x,footprint.y));
     vec2 edge = abs(fract(grid)-.5);
     float vjoint = smoothstep(.474-pixel.x,.49+pixel.x,edge.x);
     float hband = 1.0-smoothstep(sill-pixel.y,sill+pixel.y,fract(grid.y));
     vec2 cell = floor(grid);
     float quiet = fract(sin(dot(cell,vec2(79.17,183.17)))*8391.33);
-    vec3 glass = pane.rgb * (.87 + quiet*.21);
-    float seam = max(vjoint,hband*.85);
+    vec3 glass = pane.rgb * (.98+(quiet-.5)*.21*detail);
+    float seam = mix(.12,max(vjoint,hband*.85),detail);
     ALBEDO = mix(glass,frame_tint.rgb,seam);
-    ROUGHNESS = mix(.29,.64,seam);
-    METALLIC = mix(.20,.05,seam);
+    ROUGHNESS = mix(.39,.64,seam);
+    METALLIC = mix(.10,.05,seam);
 }
 """
 static var _glass_shader: Shader
