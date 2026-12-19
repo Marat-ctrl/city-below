@@ -16,7 +16,7 @@ let red = NSColor(srgbRed: 0.97, green: 0.21, blue: 0.16, alpha: 1.0)
 let paper = NSColor(srgbRed: 0.91, green: 0.97, blue: 0.99, alpha: 1.0)
 let permitted = [
     "r142": ["2", "4", "5"],
-    "r160b": ["E", "F", "R"],
+    "r160b": ["E", "F", "FX", "R"],
     "r211a": ["A", "B", "C", "D", "H"],
     "r211t": ["G"],
 ]
@@ -37,7 +37,7 @@ let abbreviations = [
 ]
 let captions = [
     "2": "7 AV EXPRESS", "4": "LEXINGTON AV EXPRESS", "5": "LEXINGTON AV EXPRESS",
-    "E": "8 AV LOCAL", "F": "6 AV LOCAL", "R": "BROADWAY LOCAL",
+    "E": "8 AV LOCAL", "F": "6 AV LOCAL", "FX": "CULVER EXPRESS", "R": "BROADWAY LOCAL",
     "A": "8 AV EXPRESS", "B": "6 AV EXPRESS", "C": "8 AV LOCAL",
     "D": "6 AV EXPRESS", "G": "CROSSTOWN LOCAL", "H": "ROCKAWAY SHUTTLE",
 ]
@@ -73,10 +73,21 @@ func lettering(_ line: String,_ frame: NSRect,_ initialSize: CGFloat,_ color: NS
     value.draw(at: NSPoint(x: frame.midX - measured.width * 0.5, y: frame.midY - measured.height * 0.53))
 }
 
-func badge(_ line: String,_ frame: NSRect,_ color: NSColor,_ fill: Bool) {
+func badge(_ line: String,_ frame: NSRect,_ color: NSColor,_ fill: Bool,_ diamond: Bool = false) {
     let dim = min(frame.width, frame.height)
-    let bubble = NSBezierPath(ovalIn: NSRect(x: frame.midX - dim * 0.42, y: frame.midY - dim * 0.42,
-        width: dim * 0.84, height: dim * 0.84))
+    let radius = dim * 0.42
+    let bubble: NSBezierPath
+    if diamond {
+        bubble = NSBezierPath()
+        bubble.move(to: NSPoint(x: frame.midX, y: frame.midY + radius))
+        bubble.line(to: NSPoint(x: frame.midX + radius, y: frame.midY))
+        bubble.line(to: NSPoint(x: frame.midX, y: frame.midY - radius))
+        bubble.line(to: NSPoint(x: frame.midX - radius, y: frame.midY))
+        bubble.close()
+    } else {
+        bubble = NSBezierPath(ovalIn: NSRect(x: frame.midX - radius, y: frame.midY - radius,
+            width: radius * 2, height: radius * 2))
+    }
     if fill { color.setFill(); bubble.fill() }
     color.setStroke(); bubble.lineWidth = dim * 0.042; bubble.stroke()
     lettering(line, frame, dim * 0.51, fill ? paper : color)
@@ -104,13 +115,13 @@ func endpoints(_ row: [String: Any]) -> [String: String] {
 for (fleet, known) in permitted.sorted(by: { $0.key < $1.key }) {
     for row in routes {
         guard let route = row["id"] as? String, known.contains(route) else { continue }
-        let line = route == "H" ? "S" : route
+        let line = route == "H" ? "S" : (route == "FX" ? "F" : route)
         let color = routeColor(row["color"] as? String ?? "")
         let caption = captions[route]!
         let name = fleet + "-" + route
         if fleet == "r142" || fleet == "r160b" {
             let px = fleet == "r142" ? 128 : 192
-            try render(name+"-front", px, px) { badge(line, $0, red, fleet == "r142") }
+            try render(name+"-front", px, px) { badge(line, $0, red, fleet == "r142", route == "FX") }
         }
         for (station, destination) in endpoints(row).sorted(by: { $0.key < $1.key }) {
             let key = name + "-" + station
@@ -127,7 +138,7 @@ for (fleet, known) in permitted.sorted(by: { $0.key < $1.key }) {
                 }
                 try render(key+"-saloon", 480, 112) { lettering(line+"  "+destination, $0, 38, amber) }
                 try render(key+"-find", 768, 146) { _ in
-                    badge(line, rect(43,65,58,58), color, true)
+                    badge(line, rect(43,65,58,58), color, true, route == "FX")
                     lettering(caption, rect(8,10,140,45), 17, paper)
                     lettering(destination, rect(166,50,578,61), 42, paper)
                 }

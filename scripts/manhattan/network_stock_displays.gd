@@ -11,7 +11,7 @@ const MODELS := {
 		},
 	},
 	"R160B": {
-		"prefix": "r160b", "routes": ["E", "F", "R"],
+		"prefix": "r160b", "routes": ["E", "F", "FX", "R"],
 		"surfaces": {
 			"R160_Print_route-f": "front",
 			"R160_Print_side-destination": "side",

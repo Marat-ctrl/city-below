@@ -12,6 +12,7 @@ func _initialize() -> void:
 		["R142", "4", "401", "250", "R142 Red Two Route Display", Vector2i(128,128)],
 		["R160B", "F", "F01", "D43", "R160_Print_side-destination", Vector2i(480,128)],
 		["R160B", "E", "G05", "E01", "R160_Print_find-f", Vector2i(768,146)],
+		["R160B", "FX", "F01", "D43", "R160_Print_side-destination", Vector2i(480,128)],
 		["R211A", "A", "A02", "H11", "R211A_Sign_display", Vector2i(1024,512)],
 		["R211A", "H", "H04", "H15", "R211A_Sign_display", Vector2i(1024,512)],
 		["R211T", "G", "G22", "F27", "R211T_Sign_display", Vector2i(1024,512)],
@@ -30,6 +31,11 @@ func _initialize() -> void:
 		_expect(m == display.variants(row[0],row[1],row[2]).materials[row[4]], "materials cached by destination")
 		_expect((m.albedo_texture == n.albedo_texture) == String(row[4]).contains("Route Display"),
 			"terminals change side text but not a route-only front token")
+	var express: Dictionary = display.variants("R160B", "FX", "D43").materials
+	var local: Dictionary = display.variants("R160B", "F", "D43").materials
+	_expect(express.has("R160_Print_route-f") and local.has("R160_Print_route-f")
+		and express["R160_Print_route-f"].albedo_texture != local["R160_Print_route-f"].albedo_texture,
+		"Culver express uses a distinct front sign")
 	_expect(display.variants("R211T", "A", "A02").is_empty(), "no new display for wrong fleet route")
 	_expect(display.variants("R62A", "1", "142").is_empty(), "legacy signs untouched")
 	_expect(String(display.variants("R142", "2", "../fake").key).ends_with("-default"), "invalid destination uses fallback")

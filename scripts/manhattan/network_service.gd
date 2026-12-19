@@ -114,7 +114,7 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
         lead_at: Callable = Callable(), allows_span: Callable = Callable(),
         correct_path: Callable = Callable(), guide_right: Callable = Callable(),
         terminal_turnout: Callable = Callable(), stock_by_path: Dictionary = {},
-        validate_stock_call: Callable = Callable()) -> void:
+        validate_stock_call: Callable = Callable(), allow_unready_stock := false) -> void:
     _runs.clear()
     _runs_by_id.clear()
     _spacing_enabled = false
@@ -169,7 +169,8 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
             var legs: Array[Dictionary] = []
             var path_key := "%s:%d" % [route,index]
             if stock_by_path.has(path_key):
-                legs = _stock_legs(corridor,calls,required,String(stock_by_path[path_key]),validate_stock_call,path_key)
+                legs = _stock_legs(corridor,calls,required,String(stock_by_path[path_key]),validate_stock_call,path_key,
+                    allow_unready_stock)
             if legs.is_empty(): legs = _make_legs(corridor,calls)
             if not legs.is_empty(): _add_runs(corridor,legs)
     sampler.free()
@@ -181,11 +182,11 @@ func stock_path_reports() -> Dictionary:
 
 func _stock_report(model_id: String, reason: String) -> Dictionary:
     return {"requested_model":model_id,"active_model":Stock.LEGACY,"accepted":false,
-        "reason":reason,"checked_calls":0,"failed_calls":[],"rail_issues":[]}
+        "forced":false,"reason":reason,"checked_calls":0,"failed_calls":[],"rail_issues":[]}
 
 
 func _stock_legs(corridor: Corridor, calls: Array[Dictionary], required: Array,
-        model_id: String, validate_call: Callable, path_key: String) -> Array[Dictionary]:
+        model_id: String, validate_call: Callable, path_key: String, allow_unready: bool) -> Array[Dictionary]:
     var report: Dictionary = _stock_reports[path_key]
     if Stock.get_profile(model_id).is_empty():
         report.reason = "unknown_model"
@@ -208,9 +209,10 @@ func _stock_legs(corridor: Corridor, calls: Array[Dictionary], required: Array,
         report.reason = "insufficient_rail_length"
     else:
         _check_stock_legs(corridor,legs,required,validate_call,report)
-    if not String(report.reason).is_empty():
+    if legs.is_empty() or (not allow_unready and not String(report.reason).is_empty()):
         corridor.set_stock(Stock.LEGACY)
         return []
+    report.forced = not String(report.reason).is_empty()
     report.active_model = model_id
     report.accepted = true
     _longest_half_consist = maxf(_longest_half_consist,corridor.half_consist)

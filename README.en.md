@@ -18,7 +18,7 @@ Trains run on a simulated schedule. Board through the open doors of a stopped tr
 
 ## Rolling stock
 
-In the development build, **M → Составы** opens the fleet catalog. Its cards separate real NYC route examples from in-game availability. [R142 runs on the modeled line 2](docs/trains/live-fleet-integration.md). Other routes keep their previous rolling stock; R160B and R211 are still inspection models.
+In the development build, **M → Составы** opens the fleet catalog. Its cards separate real NYC route examples from in-game availability. [R142, R160B, R211A and R211T run in the default city timetable](docs/trains/live-fleet-integration.md). Line 2 passed the full geometry audit; the other new assignments can still have boarding and turnback bugs. Inspection scenes remain available.
 
 Open an inspection scene and press **F6**. **E** opens the side doors and **Tab** switches to walking.
 

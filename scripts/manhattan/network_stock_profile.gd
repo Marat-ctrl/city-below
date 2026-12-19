@@ -4,7 +4,7 @@ const LEGACY := "R62A"
 const UNIT := ["A","B","B","B","A"]
 const ROUTES := {
     "R142":["2","4","5"],
-    "R160B":["E","F","R"],
+    "R160B":["E","F","FX","R"],
     "R211A":["A","B","C","D","H"],
     "R211T":["G"],
 }

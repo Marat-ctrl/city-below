@@ -18,7 +18,7 @@ func expect(ok: bool, label: String) -> void:
         print("FAIL ",label)
 
 
-func make_service(route: String, request := {}, fit := Callable(), terminals := "physical") -> RefCounted:
+func make_service(route: String, request := {}, fit := Callable(), terminals := "physical", allow_unready := false) -> RefCounted:
     var service = Service.new()
     var stops := [
         {"id":"A","lat":120.0 if terminals == "crop" else 90.0,"lon":0.0,"routes":[route]},
@@ -42,7 +42,7 @@ func make_service(route: String, request := {}, fit := Callable(), terminals := 
     service.build(lines,stops,project,elevation,Callable(),
         func(_point: Vector3,_family: String) -> float: return 2.0,
         Callable(),Callable(),Callable(),Callable(),
-        func(_route: String) -> Array[Dictionary]: return turnouts,request,fit)
+        func(_route: String) -> Array[Dictionary]: return turnouts,request,fit,allow_unready)
     return service
 
 
@@ -150,6 +150,18 @@ func run() -> void:
     var no_switch := make_service("2",{"2:0":"R142"},allow_fixture,"logical")
     expect(no_switch.stock_path_reports()["2:0"].reason == "missing_physical_turnback",
         "logical terminal side switching does not certify a live replacement")
+    var early := make_service("G",{"G:0":"R211T"},
+        func(_route: String,_path: int,_station: String,_direction: int,_kind: String,
+                _poses: Array[Transform3D],_model: String) -> bool: return false,
+        "crop",true)
+    var deployed: Dictionary = early.stock_path_reports()["G:0"]
+    expect(deployed.accepted and deployed.forced and deployed.active_model == "R211T"
+        and deployed.failed_calls.size() > 0 and deployed.rail_issues.size() > 0,
+        "authorized early stock keeps the platform and reversal diagnostics")
+    var impossible := make_service("1",{"1:0":"R211T"},allow_fixture,"physical",true)
+    expect(not impossible.stock_path_reports()["1:0"].accepted
+        and not impossible.stock_path_reports()["1:0"].forced,
+        "an early rollout cannot select an incompatible model")
     print("Network stock adapter: %d checks, %d failures." % [checks,failures])
     quit(failures)
 

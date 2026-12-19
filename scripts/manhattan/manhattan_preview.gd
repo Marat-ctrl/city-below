@@ -164,6 +164,7 @@ var passage_fill: OmniLight3D
 var exit_outdoors := false
 var current_index := -1
 @export var live_stock_by_path: Dictionary = {}
+@export var allow_unready_live_stock := false
 var stock_displays := StockDisplays.new()
 var network_built := false
 var station_nodes := {}
@@ -402,7 +403,7 @@ func _load_network() -> void:
     var requests := live_stock_by_path if citywide_mode else {}
     traffic.build(lines if citywide_mode else MapServiceFeed.game_lines(lines),stops,project,
         _rail_level,_platform_axis,_local_spacing,_platform_lead,_allows_track_span,_line_one_path,_line_one_right,_terminal_crossover,
-        requests,verify_stock)
+        requests,verify_stock,allow_unready_live_stock and "--verified-fleet-only" not in OS.get_cmdline_user_args())
     train_draw.set_authored_display(stock_displays.for_service)
     var assignments := {}
     var reports := traffic.stock_path_reports()
