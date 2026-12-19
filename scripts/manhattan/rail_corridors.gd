@@ -5,6 +5,7 @@ const Culver := preload("res://scripts/manhattan/culver_tracks.gd")
 const Fourth := preload("res://scripts/manhattan/fourth_avenue_tracks.gd")
 const Brighton := preload("res://scripts/manhattan/brighton_tracks.gd")
 const ARCHIVE := "res://data/mta_rail_corridors.json"
+const LENOX_BRANCH := "res://data/mta_lenox_branch.json"
 const HUDSON_CROSSOVER := "res://data/mta_hudson_yards_north_crossover.json"
 const PLATFORM_DEPTH_FT := {"138":20.0,"726":125.0}
 
@@ -31,6 +32,7 @@ var _platform_marks: Dictionary = {}
 var _railheads: Dictionary = {}
 var _project: Callable
 var _hudson_diagonals: Array[PackedVector3Array] = []
+var _lenox: Corridor
 
 func configure(lines: Array, stops: Array, project: Callable, ground: Dictionary, platform_height: float) -> void:
     _project = project
@@ -44,6 +46,7 @@ func configure(lines: Array, stops: Array, project: Callable, ground: Dictionary
     var archive: Variant = JSON.parse_string(FileAccess.get_file_as_string(ARCHIVE))
     if not archive is Dictionary: return
     var sections: Dictionary = archive.get("sections",{})
+    var lenox := _load_lenox()
     for route: String in ["1","7"]:
         if not sections.has(route): continue
         var corridor := Corridor.new()
@@ -78,6 +81,8 @@ func configure(lines: Array, stops: Array, project: Callable, ground: Dictionary
             var variant: String = variants[i].get("id","") if i<variants.size() else ""
             if sections.has(route) and _sections.has(route):
                 paths[i] = _join(paths[i],sections[route])
+            elif route in ["2","3"] and not lenox.is_empty():
+                paths[i] = _join(paths[i],lenox)
             elif route in ["B","Q"] and brighton is Dictionary:
                 paths[i] = _join(paths[i],brighton)
             elif route in Fourth.ROUTES and fourth is Dictionary:
@@ -97,6 +102,14 @@ func passenger_crossover(route: String) -> Dictionary:
 
 
 func level(lat: float, lon: float, route: String, baseline: float) -> float:
+    if route in ["2","3"] and _lenox != null:
+        var sample := _xz(lat,lon)
+        if _lenox.bounds.has_point(sample):
+            var at := _lenox.distance_at(sample)
+            # Original IRT and Transit Museum sources identify both crossings
+            # as lower. These are game clearance grades, not surveyed levels.
+            var depth := 6.15*smoothstep(115.0,410.0,at)+12.0*smoothstep(735.0,1310.0,at)
+            return baseline-depth*(1.0-smoothstep(1435.0,_lenox.distances[-1]-135.0,at))
     var key := _physical_route(route)
     if not _railheads.has(key): return baseline
     var point := _xz(lat,lon)
@@ -129,6 +142,27 @@ func _join(path: Array, section: Dictionary) -> Array:
     var middle: Array = section.coordinates.duplicate()
     if first>last: middle.reverse()
     return path.slice(0,mini(first,last)) + middle + path.slice(maxi(first,last)+1)
+
+
+func _load_lenox() -> Dictionary:
+    _lenox = null
+    var source: Variant = JSON.parse_string(FileAccess.get_file_as_string(LENOX_BRANCH))
+    if not source is Dictionary: return {}
+    var corridor := Corridor.new()
+    for coordinate: Array in source.get("coordinates",[]):
+        var point := _xz(float(coordinate[0]),float(coordinate[1]))
+        if corridor.points.is_empty():
+            corridor.bounds = Rect2(point,Vector2.ZERO)
+            corridor.distances.append(0.0)
+        else:
+            corridor.bounds = corridor.bounds.expand(point)
+            corridor.distances.append(corridor.distances[-1]+point.distance_to(corridor.points[-1]))
+        corridor.points.append(point)
+    if corridor.points.size()<2 or not (1650.0<corridor.distances[-1] and corridor.distances[-1]<2400.0):
+        return {}
+    corridor.bounds = corridor.bounds.grow(20.0)
+    _lenox = corridor
+    return source
 
 func _canal_local(path: Array) -> Array:
     # The Whitehall variant shares the R local alignment here, not the bridge approach.
