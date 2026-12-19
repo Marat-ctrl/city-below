@@ -263,7 +263,7 @@ def _build_scene(kind,tier):
     steel,floor = surface.finish(mat,tier)
     p = {
         "steel":steel,"floor":floor,
-        "bonnet":mat("R142 Light Silver Fiberglass",(.61,.624,.625,1),rough=.35),
+        "bonnet":surface.bonnet_finish(mat,g.BASE,g.CROWN) if kind=="A" else steel,
         "lower_bonnet":mat("R142 Bonnet Brushed Door",(.56,.57,.566,1),metal=1,rough=.39),
         "trim":mat("R142 Stainless Trim",(.62,.640,.651,1),metal=1,rough=.30),
         "leaf":mat("R142 Stainless Door Sheet",(.662,.673,.688,1),metal=1,rough=.32),

@@ -87,6 +87,35 @@ def finish(mat,tier):
     return body,floor
 
 
+
+def bonnet_finish(mat, base, crown):
+    """The pilot set's graphite brow over a satin-silver coated fiberglass face."""
+    finish = mat("R142 Coated Fiberglass Bonnet",(.376,.391,.404,1),metal=.42,rough=.39)
+    def height(y):
+        return base+(y+.5)*(crown-base)/512
+    def encoded(linear):
+        return 12.92*linear if linear < .0031308 else 1.055*linear**(1/2.4)-.055
+    def color(x,y):
+        z = height(y)
+        if z < 2.060:
+            rgb = (.376,.391,.404)
+        elif abs(z-3.116)<.006:
+            rgb = (.016,.019,.023)
+        else:
+            rgb = (.027,.032,.039)
+        return tuple(encoded(v) for v in rgb)
+    def orm(x,y):
+        return (1,.39,.42) if height(y)<2.060 else (1,.46,.075)
+    attach(finish,image("R142_Bonnet_Color",8,512,color))
+    sample = attach(finish,image("R142_Bonnet_Roughness_Metallic",8,512,orm,data=True),"Roughness")
+    tree = finish.node_tree
+    split = tree.nodes.new("ShaderNodeSeparateColor")
+    tree.links.new(sample.outputs["Color"],split.inputs["Color"])
+    shader = tree.nodes["Principled BSDF"]
+    tree.links.new(split.outputs["Green"],shader.inputs["Roughness"])
+    tree.links.new(split.outputs["Blue"],shader.inputs["Metallic"])
+    return finish
+
 def pixel_text(width,height,lines,foreground,background,name):
     glyphs = set()
     for message,x0,y0,scale in lines:
