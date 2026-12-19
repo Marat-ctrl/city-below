@@ -1720,7 +1720,8 @@ func _activate_mouth(key: int) -> int:
 
 
 func _load_nearby_mouth(index: int, id: String) -> bool:
-    if _street_aliases.has(id): return false
+    if _street_aliases.has(id) or not StreetBuilder.matches_street_owner(stops[index],_street_records.get(id,{})):
+        return false
     for link: Node3D in _street_links.values():
         if link.get_meta("official_id","")==id: return true
     var active := _street_links.get(index) as Node3D

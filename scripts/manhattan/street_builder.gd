@@ -15,6 +15,7 @@ const Passage := preload("res://scripts/manhattan/transfer_kit.gd")
 
 
 const PIN_ARCHIVE := "res://data/city_walk_pins.json"
+const CONSTITUENT_STREET_COMPLEXES := ["609","611"]
 static var _pins := {}
 static var _loaded := false
 
@@ -46,6 +47,12 @@ static func is_public_frontage(entry: Dictionary) -> bool:
     return is_surface_pin(String(entry.id)) and PublicExit.can_model_street_walk(entry,true)
 
 
+static func matches_street_owner(stop: Dictionary, entry: Dictionary) -> bool:
+    # The paid passages connect these stations. A street branch must not
+    # bypass them by starting on a different constituent's platform.
+    return String(stop.complex) not in CONSTITUENT_STREET_COMPLEXES or entry.get("stop_id","") == stop.id
+
+
 static func options(city: Node, index: int) -> Array[Dictionary]:
     var result: Array[Dictionary] = []
     if index < 0 or index >= city.stops.size(): return result
@@ -59,7 +66,8 @@ static func options(city: Node, index: int) -> Array[Dictionary]:
         return result
     var records: Array = city.evidence.entrances_by_complex.get(String(stop.complex),[])
     var outdoor := records.filter(func(entry: Dictionary) -> bool:
-        return is_public_frontage(entry) and not city._street_aliases.has(entry.id))
+        return is_public_frontage(entry) and not city._street_aliases.has(entry.id) \
+            and matches_street_owner(stop,entry))
     result = PublicExit.direct_walk_entries(stop,outdoor,city.project,outdoor.size())
     for record: Dictionary in outdoor:
         if record.entry_allowed == record.exit_allowed: continue
