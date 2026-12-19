@@ -40,10 +40,10 @@ const Flatbush := preload("res://scripts/manhattan/flatbush_tracks.gd")
 const Brighton := preload("res://scripts/manhattan/brighton_tracks.gd")
 const RailCorridors := preload("res://scripts/manhattan/rail_corridors.gd")
 const SharedRail := preload("res://scripts/manhattan/shared_platform_rails.gd")
-# Representative service, using modeled distances rather than surveyed dimensions.
+# MTA LRS cross-section fits and representative service, not surveyed profiles.
 const TIMES_FOUR_TRACKS := {
-    "R16":{"routes":["N","Q","R","W"],"express":"Q","outer":8.05,"stagger":0.0},
-    "A27":{"routes":["A","C","E"],"express":"A","outer":13.0,"stagger":76.0},
+    "R16":{"routes":["N","Q","R","W"],"express":"Q","inner":2.05,"outer":11.38,"stagger":0.0},
+    "A27":{"routes":["A","C","E"],"express":"A","inner":2.16,"outer":12.55,"stagger":76.0},
 }
 const TIMES_PLATFORM_M := 182.0
 const TIMES_PORTAL_HOLD_M := 24.0
@@ -1029,7 +1029,8 @@ func _local_spacing(point: Vector3, family: String, route := "", variant := "") 
             if d<188: return lerpf(StationKit.Stillwell.HALF_PAIR,1.905,smoothstep(98,188,d))
         var times := _times_rail(point,route)
         if not times.is_empty():
-            return lerpf(StationKit.TRACK_X,float(times.outer),times.weight) if route!=times.express else StationKit.TRACK_X
+            var width := float(times.inner) if route==times.express else float(times.outer)
+            return lerpf(StationKit.TRACK_X,width,times.weight)
         var flushing_width := flushing.spacing(point,route)
         if is_finite(flushing_width): return flushing_width
         var queens_width := queens_boulevard.spacing(point,route,variant)
@@ -1083,7 +1084,7 @@ func _times_rail(point: Vector3, route: String) -> Dictionary:
         if absf(at.x)>24.0 or absf(at.y)>3.0 or absf(at.z)>=hold+TIMES_TRACK_BLEND_M: return {}
         var weight := (1.0-smoothstep(hold,hold+TIMES_TRACK_BLEND_M,absf(at.z))) \
             *(1.0-smoothstep(14.0,24.0,absf(at.x)))
-        return {"center":frame*Vector3(0,0,at.z),"weight":weight,"outer":deck.outer,"express":deck.express}
+        return {"center":frame*Vector3(0,0,at.z),"weight":weight,"inner":deck.inner,"outer":deck.outer,"express":deck.express}
     return {}
 
 
@@ -2477,7 +2478,7 @@ func _finish(station: Dictionary) -> Dictionary:
     if citywide_mode and TIMES_FOUR_TRACKS.has(id):
         var deck: Dictionary = TIMES_FOUR_TRACKS[id]
         result.merge({"form":"dual","tracks":4,"platform_m":TIMES_PLATFORM_M,
-            "four_track_widths":Vector2(StationKit.TRACK_X,deck.outer),"platform_stagger_m":deck.stagger},true)
+            "four_track_widths":Vector2(deck.inner,deck.outer),"platform_stagger_m":deck.stagger},true)
     return result
 
 func _attach_station_evidence(model: Node3D, station: Dictionary) -> void:

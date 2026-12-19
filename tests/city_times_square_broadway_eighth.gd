@@ -3,10 +3,9 @@ extends SceneTree
 const StreetBuilder := preload("res://scripts/manhattan/street_builder.gd")
 const Passenger := preload("res://scripts/manhattan/passenger_ride.gd")
 const STOP_SPEC := {
-    "R16": {"routes": ["N","Q","R","W"], "express": "Q", "outer": 8.05, "stagger": 0.0},
-    "A27": {"routes": ["A","C","E"], "express": "A", "outer": 13.0, "stagger": 76.0},
+    "R16": {"routes": ["N","Q","R","W"], "express": "Q", "inner": 2.05, "outer": 11.38, "stagger": 0.0},
+    "A27": {"routes": ["A","C","E"], "express": "A", "inner": 2.16, "outer": 12.55, "stagger": 76.0},
 }
-const INNER_X := 1.905
 const PLATFORM_Y := 1.0922
 
 var checks := 0
@@ -63,7 +62,7 @@ func train_calls(city: Node3D, id: String, deck: Dictionary, spec: Dictionary) -
             if calls.has(key): continue
             calls[key] = true
             var express: bool = corridor.route==spec.express
-            var expected_x := INNER_X if express else float(spec.outer)
+            var expected_x := float(spec.inner) if express else float(spec.outer)
             var docks := 0
             var gaps := 0
             var center := Vector3.ZERO
@@ -80,7 +79,7 @@ func train_calls(city: Node3D, id: String, deck: Dictionary, spec: Dictionary) -
                 var landing := Passenger.doorway_landing(pose,side,slots[1],deck)
                 var entry := Passenger.new().walking_entry([{"id":"test","route":corridor.route,"pose":pose,
                     "opening":1.0,"boards":true,"side":side,"slots":slots,"car_index":car}],
-                    deck,landing,pose.basis.x*(-side*.70))
+                    deck,landing,pose.basis.x*(-side*.35))
                 if not entry.is_empty(): gaps += 1
             expect(docks==10 and gaps==10,"%s %s: %d/10 cars dock, %d/10 can be walked into" % [id,key,docks,gaps])
             var expected_z := -signf(center.x)*float(spec.stagger)
@@ -96,7 +95,7 @@ func physical_platform(city: Node3D, deck: Dictionary, spec: Dictionary, id: Str
     var space := root.world_3d.direct_space_state
     var ignore: Array[RID] = [city.body.get_rid()]
     var half := 91.0 + float(spec.stagger)
-    var expected := [-float(spec.outer),-INNER_X,INNER_X,float(spec.outer)]
+    var expected := [-float(spec.outer),-float(spec.inner),float(spec.inner),float(spec.outer)]
     for z: float in [-half-14.0,-half+12.0,0.0,half-12.0,half+14.0]:
         var lanes := drawn_lanes(city.track_mesh,frame,z,spec.routes)
         var correct := lanes.size()==expected.size()
