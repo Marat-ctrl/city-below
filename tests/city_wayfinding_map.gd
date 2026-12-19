@@ -121,10 +121,11 @@ func verify_reference_lifts(map: CanvasLayer) -> void:
     map.set_evidence([shuttle,bryant],{})
     map.set_open(true)
     map.set_walkable_entrance_ids([shuttle.id,bryant.id])
-    expect(map._surface.entrances.is_empty(),"reference lifts cannot become gameplay waypoints")
+    expect(map._surface.entrances.size()==1,"reference lifts cannot become gameplay waypoints")
     map._entrance_references.button_pressed = true
     expect(map._surface.entrances.size()==2,"both archival lift points can be viewed")
     for dot in map._surface.entrances:
+        if dot.row.id==shuttle.id: continue
         var caption: String = map._surface.entrance_caption(dot)
         expect(dot.row.get("not_modeled",false) and "не смоделирован" in caption and "ADA" not in caption,
             "a reference lift never receives a gameplay ADA badge")

@@ -142,6 +142,7 @@ func build(lines: Array, stops: Array, project: Callable, elevation: Callable,
         for index: int in paths.size():
             var corridor := Corridor.new()
             corridor.route = route
+            if route=="GS": corridor.set_stock(Stock.LEGACY)
             corridor.variant = Rails.path_variant(line,index)
             corridor.color = String(line.get("color","808183")).trim_prefix("#")
             corridor.family = sampler._family(route)

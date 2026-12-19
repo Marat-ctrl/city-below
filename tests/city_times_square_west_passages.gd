@@ -42,9 +42,9 @@ func check_link(city: Node3D, from: String, to: String, spec: Dictionary) -> voi
     var selected_at := Time.get_ticks_msec()
     city.select_station(i)
     print("Station selection ",label,": ",Time.get_ticks_msec()-selected_at," ms")
-    var portal: Node3D = city.transfer_portals[i]
+    var portal: Node3D = city._transfer_portal_for(i,j)
     var out: Vector3 = portal.approach_direction()
-    var other: Node3D = city.transfer_portals[j]
+    var other: Node3D = city._transfer_portal_for(j,i)
     var key := Vector2i(i,j)
     var path: PackedVector3Array = city._world_transfer_paths.get(key,PackedVector3Array())
     expect(path.size()>=4,label+" has a planned passage")

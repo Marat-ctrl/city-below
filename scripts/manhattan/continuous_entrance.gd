@@ -51,6 +51,9 @@ func build(station_mouth: Vector3, station_heading: Vector3, entry: Dictionary,
             headings.append(_street_out.rotated(Vector3.UP,turn))
     for heading: Vector3 in headings:
         var route := preload("res://scripts/manhattan/street_passage.gd").new()
+        if str(entry.get("complex",""))=="611":
+            if flight=="lift": route.set_meta("plaza_lift",true)
+            route.fare_bank = 10 if str(entry.get("stop_id",""))=="902" else 3
         route.steps = not flight.is_empty()
         route.name = "PublicStreetPassage"
         add_child(route)

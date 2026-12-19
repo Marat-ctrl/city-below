@@ -3,7 +3,7 @@ extends SceneTree
 const Scene := preload("res://scenes/city_preview.tscn")
 const PORT_AUTHORITY := "row-k8xr_b4ma.69y6"
 const FIFTH_AVENUE := "row-mgz3.dqab_twyt"
-const REFERENCE_LIFT := "row-kc9g~z2dt_4y8r"
+const REFERENCE_LIFT := "row-x3iq~d3qq-wk9j"
 
 var checks := 0
 var failures := 0
@@ -33,7 +33,7 @@ func run() -> void:
     await city._request_exit_fast_travel("not-an-official-exit")
     expect(map.opened and initial==city.body.global_position,"unknown ID leaves map, player and location intact")
     await city._request_exit_fast_travel(REFERENCE_LIFT)
-    expect(map.opened and initial==city.body.global_position,"reference-only Broadway lift cannot move player")
+    expect(map.opened and initial==city.body.global_position,"reference-only Bryant Park lift cannot move player")
     for id: String in [PORT_AUTHORITY,FIFTH_AVENUE]:
         map.open_overview()
         var before: Vector3 = city.body.global_position

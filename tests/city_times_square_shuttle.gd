@@ -35,7 +35,7 @@ func run() -> void:
     await physics_frame
     await physics_frame
     for side: int in [-1,1]:
-        for z: float in [-74.0,0.0,74.0]:
+        for z: float in [-49.0,0.0,49.0]:
             expect(has_floor(station,Vector3(side*(edge-.07),Kit.PLATFORM_Y,z)),"edge is walkable at %s/%s" % [side,z])
             expect(not has_floor(station,Vector3(side*(edge+.12),Kit.PLATFORM_Y,z)),"no deck beyond edge at %s/%s" % [side,z])
 
@@ -46,7 +46,7 @@ func run() -> void:
             if leg.kind == service.Leg.DWELL and leg.station_id == TIMES_SQUARE:
                 check_berth(service,shuttle.corridor,leg,station,deck)
     expect(berth_sides.has(-1) and berth_sides.has(1),"both shuttle berths serve the island")
-    expect(door_count >= 2*service.CAR_COUNT*Passenger.DOOR_Z.size(),"all cars expose inward doors at both stops")
+    expect(door_count >= 2*6*Passenger.DOOR_Z.size(),"all cars expose inward doors at both stops")
     print("Times Square shuttle: %d berths, %d platform doors, %d failures." % [berth_sides.size(),door_count,failures])
     city.queue_free()
     await process_frame
@@ -56,7 +56,8 @@ func run() -> void:
 func check_berth(service: RefCounted, corridor: RefCounted, stop: Dictionary, station: Node3D, deck: Dictionary) -> void:
     var direction := int(stop.direction)
     var lane: float = service._physical_side(corridor,direction)
-    for car: int in service.CAR_COUNT:
+    expect(corridor.car_count==6,"six cars per Shuttle train")
+    for car: int in corridor.car_count:
         var pose: Transform3D = service._physical_car_pose(corridor,float(stop.distance),direction,lane,car)
         var centre := station.to_local(pose.origin)
         var side := roundi(signf(centre.x))

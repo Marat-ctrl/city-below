@@ -111,6 +111,7 @@ static func is_candidate(route: String, model_id: String) -> bool:
 
 
 static func consist_count(model_id: String, route := "") -> int:
+    if model_id == LEGACY and route == "GS": return 6
     if model_id == "R211A" and route == "H": return UNIT.size()
     return int(get_profile(model_id).get("consist_count",0))
 

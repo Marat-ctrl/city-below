@@ -14,7 +14,7 @@ var max_stride := 0.0
 
 
 func _initialize() -> void:
-    Engine.max_fps = 0
+    Engine.max_fps = 30
     run.call_deferred()
 
 
@@ -37,6 +37,17 @@ func run() -> void:
     for i in range(1,route.size()):
         var from: int = city.by_id[route[i-1]]
         var to: int = city.by_id[route[i]]
+        if route[i-1]=="127":
+            mark("Seventh Avenue lower and upper concourses")
+            var irt: Node3D = city.station_nodes[from]
+            var steps_across := PackedVector3Array([
+                irt.transfer_landing(),Vector3(6.885,-3.2,-18),Vector3(6.885,-3.2,-16.79),
+                Vector3(6.885,1.0922,-7.79),Vector3(6.885,1.0922,-6.5),
+                Vector3(5,1.0922,-6.5),Vector3(5,1.0922,-36.5),Vector3(6.885,1.0922,-36.5),
+                Vector3(6.885,1.0922,-37.79),Vector3(6.885,4.77,-46.79),
+                Vector3(6.885,4.77,-48),Vector3(13.41,4.77,-48),Vector3(16.92,2.2622,-48),irt.get_meta("times_upper")])
+            if reverse: steps_across.reverse()
+            if not await follow(irt.global_transform*steps_across): return
         if route[i-1]=="D16":
             mark("Bryant Park south gallery to north gallery" if reverse else
                 "Bryant Park north gallery to south gallery")

@@ -258,8 +258,9 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
             var measured_flight := myrtle_mezzanines and absf(absf(exit.y-entry.y)-MYRTLE_RISE)<.012
             var upper_level := maxf(first_anchor.y,last_anchor.y)
             _myrtle_glazing = myrtle_mezzanines and absf(entry.y-upper_level)<.012 and absf(exit.y-upper_level)<.012
+            var flushing_flight: bool = recipe.get("times_guides",false) and "725" in [from_id,to_id] and absf(entry.y-exit.y)>6.
             _leg(entry, exit, i == 0, i == route.size() - 2,
-                "escalator" if jamaica_mezzanine or measured_flight else "stairs")
+                "escalator" if jamaica_mezzanine or measured_flight or flushing_flight else "stairs")
             _myrtle_glazing = false
             if measured_flight:
                 var lower := exit.y<entry.y
@@ -286,7 +287,7 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
         last_name = "Exit" if name.is_empty() else "Exit   " + name
     _wayfinding(first,route[1],last_name,first_name,to_routes,from_routes)
     _wayfinding(last,route[-2],first_name,last_name,from_routes,to_routes)
-    if _east_connector:
+    if _east_connector or recipe.get("times_guides",false):
         _connector_guides(route,first_name,last_name,from_routes,to_routes)
     var walk_through := bool(recipe.get("walk_through",false)) and not is_public_exit
     _portal_frame(first,route[1])
@@ -578,6 +579,30 @@ func plan_times_square_passage(a: Vector3, b: Vector3, a_out: Vector3, b_out: Ve
         var volume := box.duplicate()
         volume["inverse"] = frame.affine_inverse()
         boxes.append(volume)
+    # Approach controls in world metres. Keep the Broadway connections in the
+    # concourse instead of diving under the Flushing tracks.
+    if variant=="flushing_west":
+        var west := PackedVector3Array([a,a+a_out*5.4,Vector3(2226,-5.0578,-6132.16),
+            Vector3(2089.118,-5.0578,-6247.942),b+b_out*5.4,b])
+        if _screen_fixed_flights(west,boxes,rail_blocked): return west
+        return PackedVector3Array()
+    if variant.begins_with("broadway_"):
+        var start := a+a_out*5.4
+        var end := b+b_out*5.4
+        var junction := Vector3(2282.58,-3.2,-6057.573)
+        var south := Vector3(2286.707,-4.52,-5987.755)
+        var route := PackedVector3Array([a,start])
+        match variant:
+            "broadway_flushing":
+                route.append_array([Vector3(2237.061,a.y,-6109.892),Vector3(2289.458,-3.2,-6067.406),junction,south])
+            "broadway_seventh":
+                route.append_array([Vector3(2285.0,-3.2,-6058.0),south])
+            "broadway_shuttle":
+                route.append_array([Vector3(2371.048,-8.45,-6136.46),Vector3(2327.363,-8.45,-6077.637),
+                    Vector3(2298.479,-8.45,-6012.734)])
+        route.append_array([end,b])
+        if _screen_fixed_flights(route,boxes,rail_blocked): return route
+        return PackedVector3Array()
     var is_west := variant=="west_mezzanine"
     var grade := .087 if is_west else .397
     # Recheck the fitted gallery first; only search when the live mouths or rails have moved.
@@ -796,7 +821,7 @@ func build_public_walk(station: Vector3, station_out: Vector3, street: Vector3,
     var open_run := maxf(2.2,absf(closest_height)/street_grade+.88)
     if flight == "lift":
         open_run = 3.45
-        closest_height = gap
+        closest_height = gap if not get_meta("plaza_lift",false) else maxf(gap,-9.0)
     var throat := b-street_out*open_run+Vector3.UP*closest_height
     var sill := b-street_out*.85
     var street_bounds: Array[Dictionary] = []
@@ -828,6 +853,7 @@ func build_public_walk(station: Vector3, station_out: Vector3, street: Vector3,
             _points.append(from+_world_origin)
         _points.append(to+_world_origin)
         var stepped := flight if absf(from.y-to.y) > .18 else ""
+        if flight=="lift" and get_meta("plaza_lift",false) and stepped!="": stepped="stairs"
         if i==peek_leg:
             var length := Vector2(from.x-to.x,from.z-to.z).length()
             if length>PEEK_TAIL+.85:

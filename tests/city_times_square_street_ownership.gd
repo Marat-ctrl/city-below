@@ -3,7 +3,7 @@ extends SceneTree
 const Scene := preload("res://scenes/city_preview.tscn")
 const StreetBuilder := preload("res://scripts/manhattan/street_builder.gd")
 # MTA Subway Entrances and Exits 2024: complexes 611 and 609.
-const STREET_COUNTS := {"127":11,"R16":4,"725":0,"902":1,"A27":9,"D16":10,"724":3}
+const STREET_COUNTS := {"127":11,"R16":4,"725":0,"902":2,"A27":9,"D16":10,"724":3}
 const PORT_AUTHORITY_PASSAGES := ["row-dxfb_eerp-56ky","row-quqv_4tgj_qi5a"]
 const PORT_AUTHORITY_STAIR := "row-k8xr_b4ma.69y6"
 const TIMES_SQUARE_STAIR := "row-2q7r_84cw.8s8x"
@@ -69,6 +69,10 @@ func run() -> void:
         var row: Dictionary = rows[0]
         expect(row.kind=="Elevator" and row.stop_id==pin[0] and row.lat==pin[3] and row.lon==pin[4],
             official+" retains its source kind, station and coordinates")
+        if official==TIMES_SQUARE_LIFT:
+            expect(street_owners.get(official)=="902","Plaza lift belongs to the shuttle")
+            expect(StreetBuilder.build(city,owner,official),"Plaza lift builds")
+            continue
         expect(not city._street_records.has(official) and not street_owners.has(official),
             official+" is not indexed as a playable street mouth")
         expect(not StreetBuilder.build(city,owner,official),official+" cannot build a generic accessible route")

@@ -4,7 +4,7 @@ var failures := 0
 var count := 0
 var samples := 0
 const CORRIDORS := [
-    "127|725", "127|902", "127|A27", "127|R16", "724|D16", "902|D16",
+    "127|725", "127|902", "127|A27", "127|R16", "725|R16", "725|A27", "902|R16", "724|D16", "902|D16",
 ]
 
 func _initialize() -> void: run.call_deferred()

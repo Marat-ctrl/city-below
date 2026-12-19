@@ -26,7 +26,7 @@ func run() -> void:
             if leg.kind!=traffic.Leg.DWELL or leg.station_id!=TIMES_SQUARE or calls.has(leg.direction): continue
             calls[leg.direction] = true
             check_berth(traffic,corridor,leg,station,deck)
-    expect(calls.size()==2 and berth_sides.size()==2 and door_count==60,"both Shuttle berths retain all 60 door positions")
+    expect(calls.size()==2 and berth_sides.size()==2 and door_count==36,"both Shuttle berths retain all 36 door positions")
     if corridor:
         check_approach(traffic,corridor,station.global_transform)
         var east: Transform3D = city.placements[city.by_id["901"]]
@@ -54,7 +54,7 @@ func check_approach(traffic: RefCounted, corridor: RefCounted, frame: Transform3
             if chain<8.0 or chain>corridor.metres[-1]-8.0: continue
             var at: Vector3 = traffic._track_point(corridor,chain,side)
             var local := inverse*at
-            if local.z<91.0 or local.z>245.0: continue
+            if local.z<51.0 or local.z>245.0: continue
             var previous: Vector3 = traffic._track_point(corridor,chain-STEP_M,side)
             var following: Vector3 = traffic._track_point(corridor,chain+STEP_M,side)
             var into := Vector2(at.x-previous.x,at.z-previous.z)

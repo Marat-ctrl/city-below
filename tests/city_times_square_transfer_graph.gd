@@ -2,7 +2,7 @@ extends SceneTree
 
 const HUB := ["127", "725", "902", "A27", "R16", "D16", "724"]
 const LINKS := [
-    "127|725", "127|902", "127|A27", "127|R16", "724|D16", "902|D16",
+    "127|725", "127|902", "127|A27", "127|R16", "725|R16", "725|A27", "902|R16", "724|D16", "902|D16",
 ]
 
 var failures := 0
@@ -36,6 +36,15 @@ func run() -> void:
             var path: PackedVector3Array = scene._world_transfer_paths.get(Vector2i(from, to), PackedVector3Array())
             expect((path.size() >= 4) == wanted, key + " physical path does not match public graph")
             if not wanted or path.size() < 4: continue
+            var entry: Node3D = scene._transfer_portal_for(from,to)
+            var exit: Node3D = scene._transfer_portal_for(to,from)
+            expect(entry.global_position.distance_to(path[0])<.02 and exit.global_position.distance_to(path[-1])<.02,
+                key+" joins the signed landings")
+            if a=="127":
+                expect((entry==scene._times_upper_portal)==(b in ["902","R16"]),key+" uses its assigned mezzanine")
+            if b=="R16" or a=="725":
+                for point in path:
+                    expect(point.y>=minf(path[0].y,path[-1].y)-4.5,key+" avoids a deep bypass")
             var backward: PackedVector3Array = scene._world_transfer_paths[Vector2i(to, from)].duplicate()
             backward.reverse()
             expect(path == backward, key + " cannot be walked both ways")

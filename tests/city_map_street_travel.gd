@@ -5,7 +5,7 @@ const FIFTH := "row-mgz3.dqab_twyt"
 const PORT := "row-k8xr_b4ma.69y6"
 const CONEY := "row-35g2_bu2k.4vn3"
 const OUT_ONLY := "row-nib2-3j3u.upkh"
-const LIFT_REFERENCE := "row-kc9g~z2dt_4y8r"
+const LIFT_REFERENCE := "row-x3iq~d3qq-wk9j"
 const TERMINAL_PASSAGE := "row-dxfb_eerp-56ky"
 
 var scene: Node3D
@@ -14,7 +14,7 @@ var failures := 0
 
 
 func _initialize() -> void:
-    Engine.max_fps = 0
+    Engine.max_fps = 30
     run.call_deferred()
 
 

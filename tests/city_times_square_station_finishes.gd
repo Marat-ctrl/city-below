@@ -39,7 +39,7 @@ func expect(condition: bool, label: String) -> void:
 
 
 func run() -> void:
-    Engine.max_fps = 0
+    Engine.max_fps = 30
     var city: Node3D = (load("res://scenes/city_preview.tscn") as PackedScene).instantiate()
     root.add_child(city)
     if not city.network_built:

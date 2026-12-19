@@ -274,6 +274,11 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     if not _bryant_galleries.is_empty(): BryantGalleries.build(self,_bryant_galleries)
     if _form=="side" and _bypass_offset>0.0 and _four_track_widths.x==0.0: _bypass_partition()
     if _raised_passage: _mezzanine_over_tracks()
+    if _times_two_levels():
+        var lower := _landing
+        _mezzanine_over_tracks()
+        set_meta("times_upper",_landing)
+        _landing = lower
     if _west_fourth_lower:
         WestFourth.build_lower(self,PLATFORM_Y)
         _landing = Vector3.INF
@@ -398,7 +403,7 @@ func _configure_boarding_geometry(station: Dictionary, profile: Dictionary) -> S
     _inner_coping_x = _track_offset+requested_coping if has_inner_coping else NAN
     set_meta("stair_bounds",[])
     _raised_passage = (_island_mezzanine or bool(profile.get("public_mezzanine",false)) \
-        or (_subway_four_tracks and (_form=="dual" or _carroll_tracks))) and _connector_open
+        or (_subway_four_tracks and id!=MidtownArt.TIMES and (_form=="dual" or _carroll_tracks))) and _connector_open
     _west_fourth_lower = bool(profile.get("west_fourth_mezzanine",false)) and _stop_id==WestFourth.LOWER
     _west_fourth_upper = bool(profile.get("west_fourth_mezzanine",false)) and _stop_id==WestFourth.UPPER
     _east_53_irt = bool(profile.get("east_53_mezzanine",false)) and _stop_id==East53.LOCAL
@@ -409,7 +414,7 @@ func _configure_boarding_geometry(station: Dictionary, profile: Dictionary) -> S
     _archer_deck = int(profile.get("archer_deck",0))
     _jamaica_mezzanine = bool(profile.get("jamaica_mezzanine",false))
     var nominal := 166.0 if _is_numbered() else 182.0
-    _length = clampf(float(profile.get("platform_m", profile.get("length", station.get("platform_m", nominal)))), 145.0, 187.0)
+    _length = clampf(float(profile.get("platform_m", profile.get("length", station.get("platform_m", nominal)))), 100.0 if id=="902" else 145.0, 187.0)
     _stagger = float(profile.get("platform_stagger_m",0.0))
     return id
 
@@ -678,7 +683,7 @@ func _station_slab(kind: String, at: Vector3, size: Vector3, tint: Color, solid:
 func _ceiling_slab(kind: String, at: Vector3, size: Vector3, tint: Color) -> void:
     if not _bryant_galleries.is_empty():
         BryantGalleries.ceiling(self,_bryant_galleries,kind,at,size,tint)
-    elif _raised_passage:
+    elif _raised_passage or _times_two_levels():
         if _has_times_square_mezzanine_liner():
             _times_square_mezzanine_soffit(kind,at,size,tint)
         else:
@@ -781,9 +786,74 @@ static func four_track_landing(id: String, outer: float, stagger: float) -> Vect
     return Vector3(outer+1.72+3.51+.96,PLATFORM_Y+LANDING_RISE,z)
 
 
+func _times_two_levels() -> bool:
+    return _stop_id==MidtownArt.TIMES and _crosswalk and _four_track_widths.x>0.0
+
+
 func _mezzanine_z() -> float:
+    if _times_two_levels(): return -48.0
     if _church_deck()!=null: return _church_deck().landing(0).z
     return four_track_landing(_stop_id,_four_track_widths.y,_stagger).z
+
+
+var times_cabs: Array[Node3D] = []
+
+# Paired platform lifts beside the paid stair heads. The shaft dimensions
+# and offsets are game fits. The cabin opens on opposite sides at each stop.
+func _times_cab(x: float,z: float,high: float) -> void:
+    var cabin := Node3D.new()
+    cabin.name = "PlatformLift"+str(times_cabs.size()+1)
+    add_child(cabin)
+    times_cabs.append(cabin)
+    cabin.position = Vector3(x,PLATFORM_Y,z+HALL_HALF+1.)
+    var rise := high-PLATFORM_Y
+    var shell := cabin.position
+    for side: float in [-1,1]:
+        _box("metal",shell+Vector3(side*.84,(rise+2.42)*.5,0),Vector3(.09,rise+2.42,2.),Color("#79848b"),true)
+    _box("tile",shell+Vector3(0,rise*.5,-.97),Vector3(1.62,rise,.06),_finish,true)
+    _box("metal",shell+Vector3(0,2.4+rise*.5,.97),Vector3(1.62,rise,.06),_girder,true)
+    _box("wayfinding",shell+Vector3(0,2.21,1.),Vector3(1.69,.34,.07),Color("#16191c"))
+    _label(shell+Vector3(0,2.21,1.05),Basis.IDENTITY,"Elevator ↑",.004,Color.WHITE,36,"LiftSign")
+    var floor_body := AnimatableBody3D.new()
+    floor_body.sync_to_physics = false
+    cabin.add_child(floor_body)
+    var col := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = Vector3(1.61,.08,2.)
+    col.shape = shape
+    col.position.y = -.04
+    floor_body.add_child(col)
+    for h: float in [-.04,2.39]:
+        var plate := MeshInstance3D.new()
+        var mesh := BoxMesh.new()
+        mesh.size = shape.size
+        plate.mesh = mesh
+        plate.position.y = h
+        cabin.add_child(plate)
+
+
+func ride_times_lift(body: CharacterBody3D,delta: float) -> bool:
+    if times_cabs.is_empty(): return false
+    var p := to_local(body.global_position)
+    for cab in times_cabs:
+        var dz := p.z-cab.position.z
+        if absf(p.x-cab.position.x)>.79 or absf(dz)>2.1: continue
+        if not cab.has_meta("destination"):
+            if absf(dz)>.93:
+                cab.remove_meta("occupied")
+                var level := PLATFORM_Y if dz>0 else 4.77
+                if absf(p.y-level)<.25: cab.position.y = level
+                continue
+            if absf(dz)>.15 or absf(p.y-cab.position.y)>.18 or cab.has_meta("occupied"): continue
+            cab.set_meta("destination",4.77 if cab.position.y<3 else PLATFORM_Y)
+            cab.set_meta("occupied",true)
+        var goal: float = cab.get_meta("destination")
+        cab.position.y = move_toward(cab.position.y,goal,1.55*delta)
+        body.global_position.y = cab.global_position.y+.015
+        body.velocity = Vector3.ZERO
+        if is_equal_approx(cab.position.y,goal): cab.remove_meta("destination")
+        return true
+    return false
 
 
 func _mezzanine_over_tracks() -> void:
@@ -815,6 +885,10 @@ func _mezzanine_over_tracks() -> void:
         # The southbound island is the one staggered toward world south, regardless of the kit's heading.
         var is_port_authority_downtown := _stop_id==TimesSquareArt.PORT_AUTHORITY and x*global_basis.z.z<0.0
         _mezzanine_stair(Vector3(x,PLATFORM_Y,z+HALL_HALF+RUN),stair_head,2.0*WELL_HALF,is_port_authority_downtown)
+        if _times_two_levels():
+            _times_stair_board(Vector3(x,PLATFORM_Y+2.32,z+HALL_HALF+RUN+.25),"Broadway  S",["N","Q","R","W","S"])
+        elif _stop_id==TimesSquareArt.FLUSHING:
+            _times_stair_board(Vector3(x,PLATFORM_Y+2.32,z+HALL_HALF+RUN+.25),"Port Authority",["A","C","E"])
         if church!=null:
             _church_stair_sill(stair_head)
         if is_port_authority_downtown:
@@ -830,6 +904,15 @@ func _mezzanine_over_tracks() -> void:
         gaps.append(Vector2(cursor,x-WELL_HALF))
         cursor = x+WELL_HALF
     gaps.append(Vector2(cursor,east))
+    if _has_times_square_mezzanine_liner() or (_stop_id=="725" and _island_mezzanine):
+        for x: float in stair_centres:
+            var lift_x := 1.94 if is_zero_approx(x) else x-signf(x)*1.94
+            _times_cab(lift_x,z,HIGH)
+            var remaining := PackedVector2Array()
+            for gap in gaps:
+                if gap.x<lift_x-.89: remaining.append(Vector2(gap.x,minf(gap.y,lift_x-.89)))
+                if gap.y>lift_x+.89: remaining.append(Vector2(maxf(gap.x,lift_x+.89),gap.y))
+            gaps = remaining
     for span in gaps:
         _box("metal",Vector3((span.x+span.y)*.5,HIGH+.51,z+HALL_HALF+.05),
             Vector3(span.y-span.x,1.02,.1),_girder,true)
@@ -839,7 +922,16 @@ func _mezzanine_over_tracks() -> void:
     _box("tile",Vector3(west-.06,HIGH+1.15,z),Vector3(.12,2.30,hall_width),_finish,true)
     if _has_times_square_mezzanine_liner():
         _times_square_mezzanine_liner(west,east,z,top)
-    _sign(Vector3(east-.3,HIGH+1.95,z),-1,"Exit / Transfer",[],false)
+    if _times_two_levels():
+        _sign(Vector3(east-.3,HIGH+2.1,z),-1,"Broadway  S",["N","Q","R","W","S"],false)
+    else:
+        _sign(Vector3(east-.3,HIGH+1.95,z),-1,"Exit / Transfer",[],false)
+
+
+func _times_stair_board(at: Vector3, title: String, routes: Array) -> void:
+    var size := _board_size(title,routes.size(),2.65,true)
+    _place_board(at,Basis.IDENTITY,size,false)
+    _board_face(at,Basis.IDENTITY,title,routes,size,true)
 
 
 func _church_stair_sill(head: Vector3) -> void:
@@ -857,7 +949,7 @@ func _church_stair_sill(head: Vector3) -> void:
 
 
 func _has_times_square_mezzanine_liner() -> bool:
-    return _stop_id in [TimesSquareArt.PORT_AUTHORITY,TimesSquareArt.BROADWAY] and _four_track_widths.x>0.0
+    return _times_two_levels() or _stop_id in [TimesSquareArt.PORT_AUTHORITY,TimesSquareArt.BROADWAY] and _four_track_widths.x>0.0
 
 
 func _times_square_stair_span(z: float) -> Vector2:
@@ -870,7 +962,7 @@ func _times_square_mezzanine_soffit(kind: String, at: Vector3, size: Vector3, ti
     var berth := (_edge_x+_wall_x)*.50
     var cut := WELL_HALF+.15
     for side: float in [-1,1]:
-        var aperture := Rect2(side*berth-cut,stair_span.x,cut*2.0,stair_span.y-stair_span.x)
+        var aperture := Rect2(side*(berth-.97)-cut-.97,stair_span.x,cut*2.0+1.94,stair_span.y-stair_span.x)
         _shaft_slab(kind,at+Vector3.RIGHT*side*size.x*.25,Vector3(size.x*.50,size.y,size.z),tint,false,aperture)
 
 
@@ -1069,6 +1161,7 @@ func _choose_palette(station: Dictionary, profile: Dictionary, id: String) -> vo
 
 
 # The same openings are cut in the finish, structural slab and collision.
+const TIMES_LOWER_X := 18.5
 const SUBWAY_FLOOR := -3.2
 const WELL_HALF := .78
 const RUN := 9.0
@@ -1126,6 +1219,7 @@ func _platform_subway() -> void:
     _store_stair_bounds()
     var left := East53.LOCAL_MOUTH_X if _east_53_irt else float(centres[0])-WELL_HALF
     var right := LANDING_X if _form != "side" else float(centres[-1])+WELL_HALF
+    if _times_two_levels(): right = TIMES_LOWER_X
     if _stop_id=="D43": right = Stillwell.MOUTH.x
     if _form != "side": _landing = Vector3(right,y,z)
     _box("floor",Vector3((left+right)*.5,y-.1,z),Vector3(right-left,.2,HALL_HALF*2),_stone,true)
@@ -1171,6 +1265,9 @@ func _platform_subway() -> void:
         ramp.basis = basis
         var label := "Exit / Transfer" if _form != "side" else "Other platform"
         var center := Vector3(x,PLATFORM_Y+2.18,end)
+        if _times_two_levels():
+            _times_stair_board(center+Vector3.UP*.14,"41 St / Exit",["7","A","C","E"])
+            continue
         var size := _board_size(label,0,1.96,true)
         _place_board(center,Basis.IDENTITY,size,false)
         _board_face(center,Basis.IDENTITY,label,[],size,true)
@@ -1364,7 +1461,7 @@ func _island(track_offset := NAN) -> void:
         for j in range(-floori(_length/12.2),floori(_length/12.2)+1):
             var z := j*6.10+2.8
             if absf(z-passage_z(_stop_id))<2.9 or (_crosswalk and _hall_z()-3 < z and z < _hall_z()+13): continue
-            if _island_mezzanine and _raised_passage and z>=_mezzanine_z() and z<=_mezzanine_z()+HALL_HALF+RUN+1.50: continue
+            if _island_mezzanine and _raised_passage and z>=_mezzanine_z()-HALL_HALF and z<=_mezzanine_z()+HALL_HALF+RUN+1.50: continue
             if _east_53_ind and z>East53.IND_START_Z-2.0 and z<East53.IND_HALL_Z+1.5: continue
             var shaft := _archer_aperture()
             if _archer_deck != 0 and z > shaft.position.y-3.5 and z < shaft.end.y+3.5: continue
@@ -1624,7 +1721,7 @@ func _liner(side: int) -> void:
 
 
 func _arc_half_span() -> float:
-    return (_wall_x if _stop_id == "902" else WALL_X) + .12
+    return (_wall_x if _stop_id in ["902","725"] else WALL_X) + .12
 
 
 func _arc_height(x: float) -> float:
@@ -1695,7 +1792,7 @@ func _roof() -> void:
                 and z >= ChambersMezzanine.STAIR_TOP-.14 and z <= ChambersMezzanine.STAIR_BOTTOM+.14:
             continue
         _ceiling_slab("structure", Vector3(0, 3.936, z), Vector3(span_width * 2.03, .183, .144), _girder)
-        if _archer_deck == 0 and not _raised_passage and not _west_fourth_lower and not _east_53_ind and _bryant_galleries.is_empty():
+        if _archer_deck == 0 and not _raised_passage and not _times_two_levels() and not _west_fourth_lower and not _east_53_ind and _bryant_galleries.is_empty():
             _detail_box("metal", Vector3(0, 3.834, z), Vector3(_wall_x * 2.03, .028, .267), _girder.lightened(.107))
         else:
             _ceiling_slab("metal", Vector3(0, 3.834, z), Vector3(_wall_x * 2.03, .028, .267), _girder.lightened(.107))
@@ -2031,7 +2128,30 @@ func _wall_services(side: int) -> void:
             _detail_box("metal",Vector3(x,y,i*4.11),Vector3(.083,.108,.073),_girder.lightened(.23))
 
 
+# Facing passengers along the island, place each service above its boarding edge.
+func _times_edge_boards() -> void:
+    if _four_track_widths.x<=0.0 or _stop_id not in ["127","R16","A27"]: return
+    var local: Array = {"127":["1"],"R16":["N","R","W"],"A27":["C","E"]}[_stop_id]
+    var express: Array = {"127":["2","3"],"R16":["Q"],"A27":["A"]}[_stop_id]
+    for side: float in [-1,1]:
+        var direction := "Uptown" if side*global_basis.x.x>0 else "Downtown"
+        for inner: bool in [true,false]:
+            var x := side*(_edge_x+1.54 if inner else _wall_x-1.82)
+            var title := direction+(" Express" if inner else " Local")
+            var bullets := express if inner else local
+            var size := _board_size(title,bullets.size(),2.42,true)
+            for offset: float in [-30.5,31.0]:
+                var z := _platform_center_z(side)+offset
+                var at := Vector3(x,3.44,z)
+                _place_board(at,Basis.IDENTITY,size,false)
+                for yaw: float in [0.,PI]:
+                    _board_face(at,Basis(Vector3.UP,yaw),title,bullets,size,true)
+                for end: float in [-.35,.35]:
+                    _fixture_hanger(x+size.x*end,at.y+size.y*.5,z)
+
+
 func _add_platform_markers() -> void:
+    _times_edge_boards()
     var platforms := [0.0] if _form == "island" else [-(_edge_x + _wall_x)*.5, (_edge_x + _wall_x)*.5]
     if _form=="mixed": platforms.append(0.0)
     var marker_y := 3.65 if _style in ["modern", "vault"] else 3.57

@@ -104,6 +104,10 @@ static func landing(city: Node, index: int) -> Vector3:
     if stop.id==StationKit.East53.IND: return StationKit.East53.street_mouth(StationKit.PLATFORM_Y)
     var finish: Dictionary = city._finish(stop)
     var track_widths: Vector2 = finish.get("four_track_widths",Vector2.ZERO)
+    if stop.id=="725" and finish.get("island_mezzanine",false):
+        return Vector3(StationKit.LANDING_X,StationKit.PLATFORM_Y+StationKit.LANDING_RISE,StationKit.passage_z("725"))
+    if stop.id=="127" and track_widths.x>0.0:
+        return Vector3(StationKit.TIMES_LOWER_X,StationKit.SUBWAY_FLOOR,StationKit.passage_z("127"))
     if finish.form=="dual" and track_widths.x>0.0:
         return StationKit.four_track_landing(String(stop.id),track_widths.y,float(finish.get("platform_stagger_m",0.0)))
     var y := StationKit.PLATFORM_Y + StationKit.LANDING_RISE

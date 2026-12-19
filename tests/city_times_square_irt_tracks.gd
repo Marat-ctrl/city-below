@@ -3,8 +3,8 @@ extends SceneTree
 const Passenger := preload("res://scripts/manhattan/passenger_ride.gd")
 const STATION := "127"
 const ROUTES := ["1", "2", "3"]
-const INNER_X := 1.905
-const OUTER_X := 8.05
+const INNER_X := 2.08
+const OUTER_X := 11.69
 
 var checks := 0
 var failures := 0
@@ -100,6 +100,24 @@ func run() -> void:
             var b := station*Vector3(x+edge,1.53,101.0)
             var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,1,[city.body.get_rid()]))
             expect(hit.is_empty(), "lane %.2f clears the station and both portals at %.2f" % [x,edge])
+    city.select_station(city.by_id["725"])
+    var flushing: Dictionary = city._boarding_platform()
+    expect(flushing.form=="island" and absf(flushing.edge-4.56)<.01,"Flushing island between the surveyed track axes")
+    var served := {}
+    for item in traffic._runs:
+        var line = item.corridor
+        if line.route not in ["7","7X"]: continue
+        for stop in item.legs:
+            if stop.kind!=traffic.Leg.DWELL or stop.station_id!="725": continue
+            var key := str(line.route,"/",stop.direction)
+            if served.has(key): continue
+            served[key] = true
+            for car in line.car_count:
+                var pose: Transform3D = traffic._physical_car_pose(line,stop.distance,stop.direction,stop.direction,car)
+                var local: Vector3 = flushing.frame.affine_inverse()*pose.origin
+                expect(absf(absf(local.x)-5.99)<.2 and Passenger.platform_side(pose,flushing)!=0,
+                    "%s car %d reaches Flushing island, x=%.2f" % [key,car,local.x])
+    expect(served.size()>=2,"Flushing service in both directions")
     print("Times Square IRT tracks: %d checks, %d failures." % [checks,failures])
     city.queue_free()
     await process_frame

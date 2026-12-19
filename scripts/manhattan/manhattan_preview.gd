@@ -55,7 +55,9 @@ const HoytCore := preload("res://scripts/manhattan/hoyt_public_core.gd")
 const CrosstownNorth := preload("res://scripts/manhattan/crosstown_north.gd")
 const SharedRail := preload("res://scripts/manhattan/shared_platform_rails.gd")
 # Representative service on the station fits. Bryant Park keeps its existing shell.
+const TIMES_FLUSHING_OFFSET := 5.99
 const TIMES_FOUR_TRACKS := {
+    "127":{"routes":["1","2","3"],"express":["2","3"],"inner":2.08,"outer":11.69,"stagger":0.0},
     "R16":{"routes":["N","Q","R","W"],"express":["Q"],"inner":2.05,"outer":11.38,"stagger":0.0},
     "A27":{"routes":["A","C","E"],"express":["A"],"inner":2.16,"outer":12.55,"stagger":76.0},
     "D16":{"routes":["B","D","F","FX","M"],"express":["B","D"],"inner":StationKit.TRACK_X,
@@ -87,7 +89,7 @@ const ELEVATED_ONE := ["116","108","107","106","104","103","101"]
 const TRANSFER_KEEPOUT_TOP := 6.7
 # GTFS describes fare-paid reachability, not an independent hallway per pair.
 const TIMES_SQUARE_STOPS := ["127","725","902","A27","R16"]
-const TIMES_SQUARE_CONCOURSE_BRANCHES := ["127|725","127|902","127|A27","127|R16"]
+const TIMES_SQUARE_CONCOURSE_BRANCHES := ["127|725","127|902","127|A27","127|R16","725|R16","725|A27","902|R16"]
 
 const ATLANTIC_UNDERPASS := "https://esd.ny.gov/sites/default/files/media/document/2014-AY-4D-Operational-Transportation.pdf#page=82"
 
@@ -170,6 +172,7 @@ var stock_displays := StockDisplays.new()
 var network_built := false
 var station_nodes := {}
 var transfer_portals: Dictionary[int,Node3D] = {}
+var _times_upper_portal: Node3D
 var _bryant_gallery_portals: Dictionary[int,Node3D] = {}
 var _bryant_gallery_layout: Dictionary = {}
 var _separate_exit_portals: Dictionary[int,Node3D] = {}
@@ -1050,6 +1053,8 @@ func _put_widenings_in_cells() -> void:
             if citywide_mode else [track_mesh._family(route)]
         var id := String(station.id)
         if citywide_mode and id==HoytCore.STATION and "G" not in families: families.append("G")
+        # The six-car boarding edge ends before the straight tunnel throat.
+        if citywide_mode and id==TIMES_SHUTTLE: half = SHUTTLE_DOCK_HALF
         if citywide_mode and TIMES_FOUR_TRACKS.has(id): half += float(TIMES_FOUR_TRACKS[id].stagger)
         if citywide_mode and (Brighton.four_tracks(id) or id=="D26"): families.append("Brighton")
         if citywide_mode and Fourth.has_station(id): families.append("Fourth Avenue")
@@ -1154,12 +1159,6 @@ func _local_spacing(point: Vector3, family: String, route := "", variant := "") 
             if local.z>=SHUTTLE_DOCK_HALF and local.z<SHUTTLE_DOCK_HALF+65.0:
                 return lerpf(StationKit.TIMES_SQUARE_SHUTTLE_TRACK_OFFSET,StationKit.TRACK_X,
                     smoothstep(SHUTTLE_DOCK_HALF,SHUTTLE_DOCK_HALF+65.0,local.z))
-        if route=="1" and by_id.has(StationKit.MidtownArt.TIMES):
-            var frame := placements[by_id[StationKit.MidtownArt.TIMES]]
-            var local := frame.affine_inverse()*point
-            if absf(local.x)<24.0 and absf(local.y)<3.0 and absf(local.z)<200.0:
-                # Keep the outer pair through the station portals before blending into the game approaches.
-                return lerpf(StationKit.OUTER_TRACK_X,StationKit.TRACK_X,smoothstep(108.0,200.0,absf(local.z)))
         if route in StationKit.Stillwell.AXIS and by_id.has("D43"):
             var d := point.distance_to(placements[by_id["D43"]].origin)
             if d<188: return lerpf(StationKit.Stillwell.rail_half_pair(route),1.905,smoothstep(98,188,d))
@@ -1206,6 +1205,7 @@ func _local_spacing(point: Vector3, family: String, route := "", variant := "") 
     var stop := String(rule[5])
     var authored := citywide_mode and AuthoredLineOne.supports(stop)
     var scale := AuthoredLineOne.track_offset(stop) if authored else 3.75
+    if citywide_mode and stop == "725": scale = TIMES_FLUSHING_OFFSET
     if citywide_mode and stop == "902": scale = StationKit.TIMES_SQUARE_SHUTTLE_TRACK_OFFSET
     if authored: half = float(AuthoredLineOne.HALF_RAIL_RENDER[stop])
     return lerpf(1.905,scale,1.0-smoothstep(half,half+65.0,absf(local.z)))
@@ -1833,6 +1833,12 @@ func _sync_street_links() -> void:
         var portal: Node3D = transfer_portals[index]
         var shared := not _has_separate_transfer(index) and _street_links.has(index) and not _street_links[index] is AuthoredStreetLink
         var opened := index in [_world_passage_from,_world_passage_to] or (index == current_index and shared)
+        if is_instance_valid(_times_upper_portal) and stops[index].id=="127":
+            var other := _world_passage_to if index==_world_passage_from else _world_passage_from
+            var above := opened and _transfer_portal_for(index,other)==_times_upper_portal
+            _times_upper_portal.visible = not above
+            _times_upper_portal.process_mode = Node.PROCESS_MODE_DISABLED if above else Node.PROCESS_MODE_INHERIT
+            opened = opened and not above
         portal.visible = not opened
         portal.process_mode = Node.PROCESS_MODE_DISABLED if opened else Node.PROCESS_MODE_INHERIT
     for index: int in _separate_exit_portals:
@@ -1961,6 +1967,8 @@ func _update_times_square_landmarks(at: Vector3) -> void:
     if not citywide_mode: return
     var center := project(40.755983,-73.986229)
     var near := Vector2(at.x-center.x,at.z-center.z).length_squared() <= pow(TIMES_SQUARE_SURFACE_RANGE,2)
+    var rock := project(40.75875,-73.97874)
+    near = near or Vector2(at.x-rock.x,at.z-rock.z).length_squared() <= 850.0*850.0
     if is_instance_valid(_times_square_landmarks):
         _times_square_landmarks.visible = near
         return
@@ -1968,13 +1976,14 @@ func _update_times_square_landmarks(at: Vector3) -> void:
     _times_square_landmarks = Node3D.new()
     _times_square_landmarks.name = "TimesSquareLandmarks"
     street_paving.add_child(_times_square_landmarks)
-    for name: String in ["West","Central","East"]:
+    for name: String in ["West","Central","East","RockefellerCenter"]:
         var group := Node3D.new()
         group.name = name
         _times_square_landmarks.add_child(group)
     TimesSquareLandmarkWest.build(_times_square_landmarks.get_node("West"),project,terrain.ground_at)
     TimesSquareLandmarkCentral.build(_times_square_landmarks.get_node("Central"),project,terrain.ground_at)
     TimesSquareLandmarkEast.build(_times_square_landmarks.get_node("East"),project,terrain.ground_at)
+    preload("res://scripts/manhattan/rockefeller.gd").build(_times_square_landmarks.get_node("RockefellerCenter"),project,terrain.ground_at)
     for group: Node3D in _times_square_landmarks.get_children():
         for building: Node3D in group.get_children():
             var outline: PackedVector2Array = building.get_meta("footprint_xz",PackedVector2Array())
@@ -2476,6 +2485,7 @@ func _make_complex(key: String) -> void:
         old.queue_free()
     station_nodes.clear()
     transfer_portals.clear()
+    _times_upper_portal = null
     _bryant_gallery_portals.clear()
     _bryant_gallery_layout.clear()
     _separate_exit_portals.clear()
@@ -2616,9 +2626,15 @@ static func _world_transfer_recipe(a: String, b: String, recipe: Dictionary) -> 
         profile["source"] = CityScope.LEXINGTON_SOURCE
         profile["title"] = "59 St · 6 ↔ 4/5"
     match _transfer_key_pair(a,b):
+        "725|A27":
+            profile["title"] = "W 41 St passage · 7 / Port Authority"
+            profile["times_square_passage"] = "flushing_west"
         "127|A27":
             profile["title"] = "W 41 St passage · Times Sq / Port Authority"
             profile["times_square_passage"] = "west_mezzanine"
+        "725|R16","902|R16","127|R16":
+            profile["times_square_passage"] = "broadway_"+("shuttle" if "902" in [a,b] else "flushing" if "725" in [a,b] else "seventh")
+            profile["title"] = "Times Sq · Broadway"
         "127|902":
             profile["title"] = "Times Sq concourse · 1/2/3 / Shuttle"
             profile["times_square_passage"] = "shuttle_concourse"
@@ -2730,8 +2746,15 @@ func _plan_world_transfers(roster: Array[int]) -> void:
                     keepouts,nearby_rails.blocked)
                 if not is_source_first: path.reverse()
             elif recipe.has("times_square_passage"):
-                path = planner.plan_times_square_passage(_landing(origin),_landing(destination),ao,bo,
+                var flip := a_id=="R16"
+                var first := destination if flip else origin
+                var last := origin if flip else destination
+                var start := _landing(first)
+                if first.has_meta("times_upper") and recipe.times_square_passage!="west_mezzanine":
+                    start = first.to_global(first.get_meta("times_upper"))
+                path = planner.plan_times_square_passage(start,_landing(last),first.global_basis.x,last.global_basis.x,
                     keepouts,recipe.times_square_passage,nearby_rails.blocked)
+                if flip: path.reverse()
             elif _is_archer_deck(index) and _is_archer_deck(target):
                 path = planner.plan_archer_flight(origin.to_global(origin.archer_transfer_landing()),
                     destination.to_global(destination.archer_transfer_landing()),a_id,b_id,recipe,rail_blocked)
@@ -2787,6 +2810,7 @@ func _finish(station: Dictionary) -> Dictionary:
             "island_coping_clearance_m":CourtSquareG.COPING_CLEARANCE_M,"island_mezzanine":true,
             "public_platform_curve":twenty_first_g.deck},true)
     if citywide_mode and id==StationKit.MidtownArt.TIMES:
+        result["style"] = "irt"
         result["running_outer_tracks"] = true
     if factual.has("color"):
         result["color"] = factual["color"]
@@ -2853,7 +2877,11 @@ func _finish(station: Dictionary) -> Dictionary:
         result["four_track_widths"] = Vector2(inner,outer)
         result["tracks"] = 4
         if id!=QueensBoulevard.ISLAND_STOP: result["platform_shift"] = outer-StationKit.TRACK_X
+    if citywide_mode and id == "725":
+        result.merge({"form":"island","tracks":2,"through_offset":TIMES_FLUSHING_OFFSET,
+            "platform_shift":TIMES_FLUSHING_OFFSET-3.75,"island_mezzanine":true},true)
     if citywide_mode and id == "902":
+        result["platform_m"] = 102.0
         result["through_offset"] = StationKit.TIMES_SQUARE_SHUTTLE_TRACK_OFFSET
         result["platform_shift"] = StationKit.TIMES_SQUARE_SHUTTLE_TRACK_OFFSET - 3.75
     if citywide_mode and StationKit.INNER_COPING_GAPS.has(id):
@@ -2923,7 +2951,16 @@ func _has_bryant_galleries(index: int) -> bool:
     return index>=0 and not _bryant_gallery_layout.is_empty() and stops[index].id==StationKit.BryantGalleries.STATION
 
 
+func _times_targets(index: int, upper: bool) -> Array[int]:
+    var targets := _walkable_transfer_targets(index)
+    if is_instance_valid(_times_upper_portal) and stops[index].id=="127":
+        targets = targets.filter(func(i: int) -> bool: return (stops[i].id in ["R16","902"])==upper)
+    return targets
+
+
 func _transfer_portal_for(index: int, target: int) -> Node3D:
+    if is_instance_valid(_times_upper_portal) and index>=0 and target>=0 and stops[index].id=="127" and stops[target].id in ["902","R16"]:
+        return _times_upper_portal
     if _has_bryant_galleries(index) and _bryant_gallery_portals.has(target):
         return _bryant_gallery_portals[target]
     return transfer_portals.get(index)
@@ -2953,7 +2990,13 @@ func _make_transfer_portal(index: int) -> void:
     var form := String(model.get_meta("station_form","side"))
     var shares_deck := not citywide_mode
     var routes: Array[String] = []
-    for target in _walkable_transfer_targets(index):
+    if model.has_meta("times_upper"):
+        _times_upper_portal = TransferPortal.new()
+        _times_upper_portal.name = "UpperConcourse"
+        model.add_child(_times_upper_portal)
+        _times_upper_portal.position = model.get_meta("times_upper")
+        _times_upper_portal.build("Broadway / Shuttle","N / Q / R / W / GS")
+    for target in _times_targets(index,false):
         if transfer_layouts.get(Vector2i(index,target),"passage") != "shared_platform":
             shares_deck = false
         for route: String in stops[target].routes:
@@ -3003,6 +3046,7 @@ func _make_transfer_portal(index: int) -> void:
         portal.build("Exit","",false,false)
         _make_bryant_gallery_portals(model,index)
     else:
+        if model.has_meta("times_upper"): sign = "41 St / Exit"
         portal.build(sign," / ".join(routes),compact,shares_deck)
     transfer_portals[index] = portal
 
@@ -3034,10 +3078,15 @@ func _walk_station_portal(a: Vector3, b: Vector3) -> bool:
         if exit.visible and _crossed_portal(a,b,exit.trigger_point(),exit.approach_direction(),exit.trigger_half_width()):
             _open_transfer_choices([])
             return true
+    if is_instance_valid(_times_upper_portal) and stops[current_index].id=="127":
+        var upper := _times_upper_portal
+        if upper.visible and _crossed_portal(a,b,upper.trigger_point(),upper.approach_direction(),upper.trigger_half_width()):
+            _open_transfer_choices(_times_targets(current_index,true),false)
+            return true
     var portal: Node3D = transfer_portals[current_index]
     if not _crossed_portal(a,b,portal.trigger_point(),portal.approach_direction(),portal.trigger_half_width()):
         return false
-    var destinations := _walkable_transfer_targets(current_index)
+    var destinations := _times_targets(current_index,false)
     if citywide_mode and not portal.visible: return false
     if _has_separate_transfer(current_index):
         return not destinations.is_empty() and start_transfer(destinations[0])
@@ -3206,6 +3255,9 @@ func _transfer_key() -> void:
     if citywide_mode:
         if not street_active and not fullscreen_passage() and transfer_portals.has(current_index):
             var gate: Node3D = transfer_portals[current_index]
+            if is_instance_valid(_times_upper_portal) and stops[current_index].id=="127" and body.global_position.distance_to(_times_upper_portal.trigger_point())<2.7:
+                _open_transfer_choices(_times_targets(current_index,true),false)
+                return
             if _has_bryant_galleries(current_index):
                 for target: int in _bryant_gallery_portals:
                     var mouth: Node3D = _bryant_gallery_portals[target]
@@ -3219,7 +3271,7 @@ func _transfer_key() -> void:
                 if is_instance_valid(exit) and exit.visible and body.global_position.distance_to(exit.trigger_point())<2.7:
                     _open_transfer_choices([])
             elif body.global_position.distance_to(gate.trigger_point()) < 2.7:
-                _open_transfer_choices(_walkable_transfer_targets(current_index))
+                _open_transfer_choices(_times_targets(current_index,false))
         return
     if street_active:
         select_station(current_index)
@@ -3242,9 +3294,9 @@ func _transfer_key() -> void:
     _open_transfer_choices(available_transfers(current_index))
 
 
-func _open_transfer_choices(destinations: Array[int]) -> void:
+func _open_transfer_choices(destinations: Array[int], include_street := true) -> void:
     _street_choices.clear()
-    if citywide_mode and not AuthoredLineOne.supports(stops[current_index].id):
+    if include_street and citywide_mode and not AuthoredLineOne.supports(stops[current_index].id):
         for entry in StreetBuilder.options(self,current_index):
             if entry.get("exit_allowed",true) and not _street_failed.has(entry.id):
                 _street_choices.append(entry)
@@ -3342,7 +3394,11 @@ func _start_world_transfer(target: int) -> bool:
         recipe["continuous_route"] = path
         recipe["platform_names"] = {a_id:String(from_stop.name),b_id:String(to_stop.name)}
         recipe["platform_routes"] = {a_id:" / ".join(from_stop.routes),b_id:" / ".join(to_stop.routes)}
-        var material := "tiled_bands" if "tiled_bands" in recipe.get("features",[]) else "schematic"
+        if a_id in TIMES_SQUARE_STOPS and b_id in TIMES_SQUARE_STOPS:
+            recipe["platform_names"] = {"127":"7 Av","725":"Flushing Line","902":"42 St Shuttle",
+                "A27":"Port Authority","R16":"Broadway"}
+            recipe["times_guides"] = true
+        var material := "tiled_bands" if recipe.has("times_guides") or "tiled_bands" in recipe.get("features",[]) else "schematic"
         var title := String(recipe.get("title","%s / %s" % [from_stop.name,to_stop.name]))
         _world_passage = Passage.new()
         _world_passage.name = "WorldPaidPassage"
@@ -3633,6 +3689,9 @@ func walk_step(delta: float, wish: Vector2, jumping: bool, sprinting := false) -
     if street_active:
         _walk_surface(delta,wish,jumping,sprinting)
         return
+    if citywide_mode and not fullscreen_passage() and station_nodes.has(current_index):
+        var deck = station_nodes[current_index]
+        if deck is StationKit and deck.ride_times_lift(body,delta): return
     if citywide_mode and street_entrance is ContinuousEntrance and not is_instance_valid(active_passage):
         if street_entrance.lift_step(body,delta): return
     var walk := body.transform.basis * Vector3(wish.x,0,wish.y).normalized()*walk_speed(3.05,sprinting)
