@@ -40,10 +40,12 @@ const Flatbush := preload("res://scripts/manhattan/flatbush_tracks.gd")
 const Brighton := preload("res://scripts/manhattan/brighton_tracks.gd")
 const RailCorridors := preload("res://scripts/manhattan/rail_corridors.gd")
 const SharedRail := preload("res://scripts/manhattan/shared_platform_rails.gd")
-# MTA LRS cross-section fits and representative service, not surveyed profiles.
+# Representative service on the station fits. Bryant Park keeps its existing shell.
 const TIMES_FOUR_TRACKS := {
-    "R16":{"routes":["N","Q","R","W"],"express":"Q","inner":2.05,"outer":11.38,"stagger":0.0},
-    "A27":{"routes":["A","C","E"],"express":"A","inner":2.16,"outer":12.55,"stagger":76.0},
+    "R16":{"routes":["N","Q","R","W"],"express":["Q"],"inner":2.05,"outer":11.38,"stagger":0.0},
+    "A27":{"routes":["A","C","E"],"express":["A"],"inner":2.16,"outer":12.55,"stagger":76.0},
+    "D16":{"routes":["B","D","F","FX","M"],"express":["B","D"],"inner":StationKit.TRACK_X,
+        "outer":StationKit.OUTER_TRACK_X,"stagger":0.0},
 }
 const TIMES_PLATFORM_M := 182.0
 const TIMES_PORTAL_HOLD_M := 24.0
@@ -1029,7 +1031,7 @@ func _local_spacing(point: Vector3, family: String, route := "", variant := "") 
             if d<188: return lerpf(StationKit.Stillwell.HALF_PAIR,1.905,smoothstep(98,188,d))
         var times := _times_rail(point,route)
         if not times.is_empty():
-            var width := float(times.inner) if route==times.express else float(times.outer)
+            var width := float(times.inner) if route in times.express else float(times.outer)
             return lerpf(StationKit.TRACK_X,width,times.weight)
         var flushing_width := flushing.spacing(point,route)
         if is_finite(flushing_width): return flushing_width
@@ -2488,8 +2490,11 @@ func _finish(station: Dictionary) -> Dictionary:
         result["platform_shift"] = StationKit.TIMES_SQUARE_SHUTTLE_TRACK_OFFSET - 3.75
     if citywide_mode and TIMES_FOUR_TRACKS.has(id):
         var deck: Dictionary = TIMES_FOUR_TRACKS[id]
-        result.merge({"form":"dual","tracks":4,"platform_m":TIMES_PLATFORM_M,
-            "four_track_widths":Vector2(deck.inner,deck.outer),"platform_stagger_m":deck.stagger},true)
+        if id=="D16":
+            result["running_outer_tracks"] = true
+        else:
+            result.merge({"form":"dual","tracks":4,"platform_m":TIMES_PLATFORM_M,
+                "four_track_widths":Vector2(deck.inner,deck.outer),"platform_stagger_m":deck.stagger},true)
     return result
 
 func _attach_station_evidence(model: Node3D, station: Dictionary) -> void:

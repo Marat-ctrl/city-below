@@ -3,8 +3,9 @@ extends SceneTree
 const StreetBuilder := preload("res://scripts/manhattan/street_builder.gd")
 const Passenger := preload("res://scripts/manhattan/passenger_ride.gd")
 const STOP_SPEC := {
-    "R16": {"routes": ["N","Q","R","W"], "express": "Q", "inner": 2.05, "outer": 11.38, "stagger": 0.0},
-    "A27": {"routes": ["A","C","E"], "express": "A", "inner": 2.16, "outer": 12.55, "stagger": 76.0},
+    "R16": {"routes": ["N","Q","R","W"], "express": ["Q"], "inner": 2.05, "outer": 11.38, "stagger": 0.0},
+    "A27": {"routes": ["A","C","E"], "express": ["A"], "inner": 2.16, "outer": 12.55, "stagger": 76.0},
+    "D16": {"routes": ["B","D","F","FX","M"], "express": ["B","D"], "inner": 1.905, "outer": 8.05, "stagger": 0.0},
 }
 const PLATFORM_Y := 1.0922
 
@@ -61,7 +62,7 @@ func train_calls(city: Node3D, id: String, deck: Dictionary, spec: Dictionary) -
             var key := "%s/%s/%d" % [corridor.route,corridor.variant,direction]
             if calls.has(key): continue
             calls[key] = true
-            var express: bool = corridor.route==spec.express
+            var express: bool = corridor.route in spec.express
             var expected_x := float(spec.inner) if express else float(spec.outer)
             var docks := 0
             var gaps := 0
@@ -131,23 +132,28 @@ func run() -> void:
     if not city.network_built: await city.network_ready
     city.set_process(false)
     city.set_physics_process(false)
-    var unloaded_mouths := {}
-    for id: String in STOP_SPEC:
-        unloaded_mouths[id] = StreetBuilder.landing(city,city.by_id[id])
     for id: String in STOP_SPEC:
         var index: int = city.by_id[id]
-        city.select_station(index)
+        var unloaded := StreetBuilder.landing(city,index)
+        var model: Node3D = city._build_station_model(index,city)
+        city.station_nodes[index] = model
         var loaded := StreetBuilder.landing(city,index)
-        expect(loaded.is_equal_approx(unloaded_mouths[id]),"%s loaded and unloaded entrances share a mouth" % id)
-        expect(loaded.y>PLATFORM_Y,"%s street mouth connects from the overhead landing" % id)
-        var deck: Dictionary = city._boarding_platform()
+        expect(loaded.is_equal_approx(unloaded),"%s loaded and unloaded entrances share a mouth" % id)
+        if id=="D16":
+            expect(loaded.is_equal_approx(Vector3(14.38,-3.2,-18.0)),"D16 retains its existing transfer mouth")
+        else:
+            expect(loaded.y>PLATFORM_Y,"%s street mouth connects from the overhead landing" % id)
+        var deck: Dictionary = model.boarding_geometry()
         var spec: Dictionary = STOP_SPEC[id]
         expect(deck.form=="dual","%s retains two public islands" % id)
         train_calls(city,id,deck,spec)
         await physics_frame
         await physics_frame
         physical_platform(city,deck,spec,id)
-    print("Times Square Broadway and Eighth Avenue: %d checks, %d failures." % [checks,failures])
+        city.station_nodes.erase(index)
+        model.queue_free()
+        await process_frame
+    print("Times Square Broadway, Sixth and Eighth Avenue: %d checks, %d failures." % [checks,failures])
     city.queue_free()
     await process_frame
     await process_frame
