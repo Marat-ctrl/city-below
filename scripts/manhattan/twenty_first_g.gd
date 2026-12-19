@@ -7,7 +7,36 @@ const MODEL_HALF_WIDTH := 1.905
 const DOCK_HOLD := 105.0
 const APPROACH_END := 158.0
 
-var deck: LocalPlatform.Section
+class Deck extends LocalPlatform.Section:
+    const EDGE_RETREAT_M := .046
+    const EDGE_BAND_M := .80
+
+    func _retreat(z: float) -> float:
+        # Gameplay coping on the +X face only. The public track source does not survey the curb.
+        return EDGE_RETREAT_M*smoothstep(34.0,37.5,z)*(1.0-smoothstep(42.5,46.0,z))
+
+    func _scaled_x(flat: float, z: float) -> float:
+        var base := super._scaled_x(flat,z)
+        var band_start := coping(z)-EDGE_BAND_M
+        return base-_retreat(z)*clampf((base-band_start)/EDGE_BAND_M,0.0,1.0)
+
+    func unbend(point: Vector3) -> Vector3:
+        var flat := super.unbend(point)
+        if flat.x <= 0.0: return flat
+        var retreat := _retreat(flat.z)
+        if retreat <= 0.0: return flat
+        var edge := coping(flat.z)
+        var band_start := edge-EDGE_BAND_M
+        var mapped := super._scaled_x(flat.x,flat.z)
+        if mapped <= band_start: return flat
+        var original := band_start+(mapped-band_start)/(1.0-retreat/EDGE_BAND_M) \
+            if mapped < edge-retreat else mapped+retreat
+        var nominal := flat_coping()
+        flat.x = original*nominal/edge if original < edge else nominal+original-edge
+        return flat
+
+
+var deck: Deck
 
 
 func configure(frame: Transform3D, project: Callable) -> void:
@@ -18,7 +47,7 @@ func configure(frame: Transform3D, project: Callable) -> void:
         values.append(Vector3(local.z,local.x,float(row[2])))
     if values[0].x>values[-1].x: values.reverse()
     if values[0].x > -150.0 or values[-1].x < 150.0: return
-    var alignment := LocalPlatform.Section.new()
+    var alignment := Deck.new()
     alignment.frame = frame
     alignment.is_island = true
     var registration := _at(values,0.0).y

@@ -53,3 +53,11 @@ turnout binding. On the current exported lanes, 512 of its 513 distinct-road
 samples meet the 3.100 m margin; the remaining sample is at 3.084 m. This
 conservative preflight remains a blocker for the dormant movement, not a
 failure of the two running rails in the passenger-service checks above.
+
+## 21 St gameplay coping
+
+The MTA centerlines and station datum stay fixed. On the island's +X face only, the outer 0.80 m of the modeled slab takes a smooth retreat of up to 46 mm. The affected strip is between station-local +34 and +46 m from the berth. The center of the island, opposite edge, and station-to-street connection coordinates stay fixed. The same transform moves the physical slab, tactile edge, and boarding geometry. The [public track archive](https://data.ny.gov/d/dyuj-5if7) does not give the as-built coping position; this is a gameplay allowance, not a measured platform width.
+
+The allowance addresses the moving mid-car R211T shell contact on the +1 road. It does not change train scale, train motion, the stopping point, the Court Sq movement guard, or the fleet assignments. Run `tests/city_twenty_first_g_coping.gd` for the low-body sweep at 0.25 m intervals and static door report, and `tests/city_twenty_first_g_access.gd` for the three existing public entrances and the physical access walk.
+
+Native checks found zero R62A or R211T moving shell contacts on either road after the change (897 samples per road and stock). Both legacy calls retain 30/30 door bays. R211T retains 20/20 usable door apertures on the −1 berth and 18/20 on the +1 berth. The same two car-5 doorway centers on +1 were blocked before and remain below the existing 25 mm crossing gap after the change. The change removes the hard shell contact; it does not mark those doors usable or remove the warning.

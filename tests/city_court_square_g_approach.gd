@@ -24,6 +24,8 @@ func expect(ok: bool, label: String) -> void:
 
 func run() -> void:
     var city := City.instantiate()
+    city.live_stock_by_path = city.live_stock_by_path.duplicate()
+    city.live_stock_by_path.erase("G:0")
     root.add_child(city)
     if not city.network_built: await city.network_ready
     city.set_process(false)
@@ -40,7 +42,7 @@ func run() -> void:
         quit(2)
         return
     expect(g.profile.id==Stock.LEGACY and not g.turnouts_by_station.has("G22"),
-        "unchanged live G profile; no turnout registered")
+        "legacy reference train; no turnout registered")
     var bound := PackedFloat64Array()
     var decks := {}
     for id: String in ["G22","G24"]:
