@@ -118,8 +118,14 @@ def test_glb(path,kind):
     assert almost(nodes['Truck_Rear']['translation'][2],TRUCK)
     assert all(PIVOT.fullmatch(name) is None for name in ('Carbody','Door_Status','Glazing'))
     assert len([n for n in nodes if PIVOT.fullmatch(n)])==16
-    for name in ('Smoked_Glazing','End_Glass'):
+    is_through='pilot_gangway_geometry' in scene['extras']
+    glazing=('Smoked_Glazing',) if is_through and kind=='B' else ('Smoked_Glazing','End_Glass')
+    for name in glazing:
         assert mats[name]['alphaMode']=='BLEND',(name,mats[name])
+    if is_through:
+        lettering=[m for n,m in mats.items() if n.startswith('Text_')]
+        assert len(lettering)>=(7 if kind=='A' else 5)
+        assert all('baseColorTexture' in m['pbrMetallicRoughness'] for m in lettering)
     assert mats['R211 LED Diffuser']['extensions']['KHR_materials_emissive_strength']['emissiveStrength']>1.0
     assert 'baseColorTexture' in mats['Saloon_Floor']['pbrMetallicRoughness']
     nodes_and_materials=[]
@@ -320,6 +326,7 @@ def test_native(path,kind):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--native',action='store_true')
+    parser.add_argument('--open-gangway',action='store_true')
     parser.add_argument('--strict',action='store_true',help='fail on degenerate geometry or broken door/skin probes')
     parser.add_argument('--require-hidden-pockets',action='store_true',help='also fail on sampled aisle-visible open trim')
     parser.add_argument('directory',type=Path,nargs='?',default=Path('/tmp/r211-qa'))
@@ -327,7 +334,8 @@ def main():
     failures=[]
     if args.require_hidden_pockets and not args.native:
         parser.error('--require-hidden-pockets needs --native')
-    for kind,stem in STEMS.items():
+    for kind,a_stem in STEMS.items():
+        stem=a_stem.replace('r211a','r211t') if args.open_gangway else a_stem
         exported=test_glb(args.directory/(stem+'.glb'),kind)
         print(json.dumps(exported,sort_keys=True),flush=True)
         if args.strict and exported['degenerate_triangles']:

@@ -17,6 +17,8 @@ Open `project.godot` in **Godot 4.7.2**, wait for the assets to import, and pres
 
 **R211A.** Open `scenes/r211_preview.tscn` and press **F6** for the [rolling stock test scene](docs/r211_preview.md). The F5 fleet is unchanged. [Blender sources and A-line fit notes](docs/handoff/2026-12-19-r211a.md).
 
+**R211T.** The [open-gangway variant with raster lettering](docs/handoff/2026-12-19-r211t.md) is available in `scenes/r211t_preview.tscn` → **F6**. The F5 fleet is unchanged.
+
 | Mode | Controls |
 | --- | --- |
 | On foot | Click to capture the mouse; **WASD** to move, **Space** to jump, **Esc** to release. **E** interacts where prompted. |
