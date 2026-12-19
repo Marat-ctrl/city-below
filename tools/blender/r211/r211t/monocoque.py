@@ -143,7 +143,7 @@ def finish(skin,exterior,interior):
     shell["structure"]="One welded outer mesh with continuous inner wall and aperture rims."
     return shell
 
-def outer_skin(kind,exterior,interior):
+def outer_skin(kind,exterior,interior,closed_ends=False):
     skin=Skin()
     crown=section()
     outline=[(-END,Z_BASE),(END,Z_BASE),(END,Z_SHOULDER),(-END,Z_SHOULDER)]
@@ -159,7 +159,13 @@ def outer_skin(kind,exterior,interior):
     skin.face([(-W,-END,Z_BASE),(-W,END,Z_BASE),(W,END,Z_BASE),(W,-END,Z_BASE)],"pan")
     end_outline=[(-W,Z_BASE),(W,Z_BASE),*reversed(crown)]
     for direction in (-1,1):
-        cut=[aperture(.501,HEAD_Z+.097)] if direction<0 or kind=="B" else [list(FASCIA_OUTLINE)]
+        if direction == 1 and kind == "A":
+            cut=[list(FASCIA_OUTLINE)]
+        elif closed_ends:
+            from r211_cab import closed_end_apertures
+            cut=closed_end_apertures()
+        else:
+            cut=[aperture(.501,HEAD_Z+.097)]
         skin.cut_face(end_outline,cut,lambda x,z:(x,direction*END,z),"end")
     return finish(skin,exterior,interior)
 

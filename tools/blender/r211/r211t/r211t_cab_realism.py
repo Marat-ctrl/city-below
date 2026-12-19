@@ -160,7 +160,7 @@ def satin_surface(skin):
     converted.free()
     skin.data.update()
 
-def build_front(kind, box, cyl, mat, sign):
+def build_front(kind, box, cyl, mat, sign, route="G", destination="COURT SQ"):
     if kind!="A":
         return
     pewter=mat("Cab_Fascia_Satin_Silver",(.52,.56,.58,1),metal=.67,rough=.34)
@@ -188,8 +188,8 @@ def build_front(kind, box, cyl, mat, sign):
     cab.sheet("Cab_Destination_Housing",cab.rounded(0,3.44,.658,.172,.030),[],
               lambda x,z:9.008,1,recess,.010)
     orientation=(math.pi/2,0,math.pi)
-    sign("Cab_Route_Disc","G",(-.945,9.010,2.87),orientation,.378,.378,"route",True)
-    sign("Cab_Destination","COURT SQ",(0,9.013,3.44),orientation,.613,.126,"led")
+    sign("Cab_Route_Disc",route,(-.945,9.010,2.87),orientation,.378,.378,"route",True)
+    sign("Cab_Destination",destination,(0,9.013,3.44),orientation,.613,.126,"led")
 
     for flank in (-1,1):
         light_cluster(flank,pewter,recess,lamp)

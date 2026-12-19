@@ -1,4 +1,4 @@
-"""Build the open-gangway R211T pilot variant without changing the R211A files."""
+"""Build the detailed R211T pilot or its closed-end R211A counterpart."""
 import math
 from pathlib import Path
 import sys
@@ -15,7 +15,7 @@ import r211t_running_optimized as running
 from monocoque import outer_skin, validate as validate_shell
 from r211t_inner_liner import build as build_inner_liner
 from r211_export import export_glb
-from r211t_sign_texture import sign
+from r211t_sign_texture import sign, use_atlas
 from r211t_cab_realism import build_front, refine_door_nosings
 from steel_finish import steel_material, atlas_leaf
 
@@ -32,9 +32,10 @@ def BOXX(name,loc,dimensions,material,bevel=0):
     return SOURCE_BOX(name,loc,dimensions,material,bevel)
 STOCK_LABEL=car.label
 FLOOR=car.FLOOR
+CLOSED_ENDS=False
 
 def texture_label(name, content, loc, rotation, size, _mat):
-    displayed=content.replace("4065","4040").replace("4066","4041").replace("A  207 ST","G  COURT SQ")
+    displayed=content if CLOSED_ENDS else content.replace("4065","4040").replace("4066","4041").replace("A  207 ST","G  COURT SQ")
     if name.startswith("Car_Number"):
         width,height,style=.365,.138,"print"
     elif name.startswith("Side_Destination"):
@@ -44,7 +45,15 @@ def texture_label(name, content, loc, rotation, size, _mat):
     return sign(name,displayed,loc,rotation,width,height,style)
 
 def cab_face(kind):
-    build_front(kind,BOXX,car.cyl,car.mat,sign)
+    build_front(kind,BOXX,car.cyl,car.mat,sign,*(
+        ("A","207 ST") if CLOSED_ENDS else ("G","COURT SQ")))
+    if CLOSED_ENDS:
+        materials=(steel_material(),None,
+                   car.mat("End_Rubber",(.018,.021,.024,1),rough=.70),
+                   car.mat("End_Glass",(.046,.070,.093,.37),rough=.15),
+                   None,None,None,None)
+        for end in (-1,1) if kind=="B" else (-1,):
+            cab.closed_end(end,BOXX,car.cyl,materials,add_steel=False)
 
 def carbody(kind):
     wall_strip=car.wall_strip
@@ -63,12 +72,14 @@ def carbody(kind):
         bpy.data.objects.remove(old_roof,do_unlink=True)
     steel=steel_material()
     lining=car.mat("Interior_Cantrail_Ivory",(.58,.609,.63,1),.05,.48)
-    outer_skin(kind,steel,lining)
+    outer_skin(kind,steel,lining,closed_ends=CLOSED_ENDS)
     build_inner_liner(kind,lining)
 
 def saloon(kind):
     from r211t_saloon_realism import build
     build(kind,car.DOORS[kind],BOXX,car.cyl,car.mat)
+    if CLOSED_ENDS:
+        closed_end_signs(kind)
     for flank in (-1,1):
         rotation=(math.pi/2,0,-flank*math.pi/2)
         for i,y in enumerate(car.DOORS[kind],1):
@@ -80,10 +91,26 @@ def saloon(kind):
             housing=BOXX("Integrated_FCSD_Valance",position-normal*.009,(.942,.239,.023),
                          car.mat("FCSD_Offwhite_Housing",(.55,.57,.60,1),.13,.46),.012)
             housing.rotation_euler=face_rotation.to_euler()
-            sign("Passenger_FCSD","COURT SQ",position+normal*.004,face_rotation.to_euler(),.917,.213,"fcsd")
+            sign("Passenger_FCSD","207 ST" if CLOSED_ENDS else "COURT SQ",position+normal*.004,face_rotation.to_euler(),.917,.213,"fcsd")
         notice_y=2.96 if kind=="B" else 4.44
         sign("Accessible_Area_Label","PRIORITY SEATING",(flank*1.393,notice_y,1.92),
              rotation,.268,.067,"yellow")
+
+def closed_end_signs(kind):
+    housing=car.mat("Passenger_Display_Frame",(.022,.031,.045,1),.18,.38)
+    for end in (-1,1) if kind=="B" else (-1,):
+        for suffix in ("_lamp","_lamp_housing"):
+            fixture=bpy.data.objects.get(f"T_Connection_{end:+d}"+suffix)
+            if fixture:
+                bpy.data.objects.remove(fixture,do_unlink=True)
+        inward=-end
+        rot=(math.pi/2,0,math.pi if inward>0 else 0)
+        end_y=end*(car.END-.156)
+        BOXX("Closed_End_Display_Housing",(0,end_y,3.257),(1.397,.102,.127),housing,.013)
+        sign("Passenger_Overhead_Destination","A 207 ST",(0,end_y+inward*.053,3.256),
+             rot,1.296,.096,"led")
+        sign("Closed_End_Passenger_Warning","DO NOT PASS BETWEEN CARS",
+             (0,end*(car.END-.044),2.574),rot,.119,.182)
 
 def details(kind):
     steel=car.mat("Machined_Edge",(.43,.48,.54,1),.77,.32)
@@ -137,18 +164,23 @@ def metal_skin():
             uv.data[loop.index].uv=((point.y+car.END)/(2*car.END),(point.z-car.SILL)/(3.6652-car.SILL))
         part.data.materials[0]=brushed
 
-def save(kind, output, is_draft):
+def save(kind, output, is_draft, closed_ends=False):
+    global CLOSED_ENDS
+    CLOSED_ENDS=closed_ends
+    variant="r211a" if CLOSED_ENDS else "r211t"
+    use_atlas(CLOSED_ENDS)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene=bpy.context.scene
     scene.unit_settings.system="METRIC"
     scene.unit_settings.scale_length=1
-    scene.name=f"R211T pilot open gangway {kind}"
+    scene.name=f"R211A closed ends {kind}" if CLOSED_ENDS else f"R211T pilot open gangway {kind}"
     scene["coupling_pitch_m"]=18.4404
     scene["truck_centers_m"]=13.589
     scene["rail_to_floor_m"]=FLOOR
     scene["rail_to_crown_m"]=3.6652
     scene["body_skin_topology"]="One connected, manifold steel shell with structural apertures."
-    scene["pilot_gangway_geometry"]="OG1 visual reconstruction; approximate public aperture."
+    if not CLOSED_ENDS:
+        scene["pilot_gangway_geometry"]="OG1 visual reconstruction; approximate public aperture."
     car.section("Carbody and passenger doors",lambda: carbody(kind))
     car.section("Cab exterior",lambda: cab_face(kind))
     if kind=="A":
@@ -160,7 +192,8 @@ def save(kind, output, is_draft):
             for part in list(bpy.context.scene.objects):
                 if part.name.startswith("R211T_Gangway_") and "_Open_Steel_End" in part.name:
                     bpy.data.objects.remove(part,do_unlink=True)
-        car.section("Through gangways",gangways)
+        if not CLOSED_ENDS:
+            car.section("Through gangways",gangways)
         car.section("Passenger saloon",lambda: saloon(kind))
     car.section("Trucks and underfloor",lambda: running.build(kind,BOXX,car.cyl,car.mat))
     car.section("Mouldings and fasteners",lambda: details(kind))
@@ -173,7 +206,7 @@ def save(kind, output, is_draft):
     car.validate_model(kind,parts)
     scene["rail_to_crown_m"]=3.6652
     scene.render.fps=30
-    stem="r211t-cab" if kind=="A" else "r211t-intermediate"
+    stem=variant+("-cab" if kind=="A" else "-intermediate")
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(output/(stem+".blend")),compress=True)
     export_glb(output/(stem+".glb"),parts,leaf_filter=atlas_leaf,separate_serials=True,canonical_uv=True)
@@ -182,4 +215,4 @@ if __name__=="__main__":
     arguments=sys.argv[sys.argv.index("--")+1:]
     destination=Path(arguments[1])
     destination.mkdir(parents=True,exist_ok=True)
-    save(arguments[0],destination,"--draft" in arguments)
+    save(arguments[0],destination,"--draft" in arguments,"--closed-ends" in arguments)

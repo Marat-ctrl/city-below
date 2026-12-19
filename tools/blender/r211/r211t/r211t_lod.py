@@ -1,4 +1,4 @@
-"""Export a static R211T OG1 distance mesh from the current native Blender car."""
+"""Export a static distance mesh from a welded R211A or R211T car."""
 import argparse
 import json
 from itertools import chain
@@ -13,6 +13,7 @@ from mathutils import Vector
 
 
 EXTERIOR_PREFIXES = (
+    "Closed_End_",
     "Welded_Outer_Shell", "Crowned_Roof", "Roof_Longitudinal_Seam", "Flush_Roof_Panel",
     "Underbody_Sill", "Stainless_Pillar", "Stainless_Below_Aperture",
     "Stainless_Above_Aperture", "End_Pillar", "Sill_Top_Rail", "Brushed_Belt_Seam",
@@ -196,6 +197,8 @@ def build_lod(kind):
     window_count = 0
     for part in source:
         name = source_name(part.name)
+        if name=="Closed_End_Passenger_Warning":
+            continue
         if name.startswith(SIDE_GASKETS):
             side_window(packs,part,seals)
             window_count += 1
@@ -231,11 +234,18 @@ def build_lod(kind):
     for span in signals.values():
         strip_box(packs,span,sill)
 
-    expected_gangways = {-1} if kind=="A" else {-1,1}
+    is_closed = bpy.context.scene.name.startswith("R211A")
+    expected_gangways = set() if is_closed else ({-1} if kind=="A" else {-1,1})
+    if is_closed:
+        expected_ends = {-1} if kind=="A" else {-1,1}
+        physical_ends = {int(source_name(part.name).split("_")[2]) for part in source
+                         if re.fullmatch(r"Closed_End_-?1_Door", source_name(part.name))}
+        if physical_ends != expected_ends:
+            raise ValueError(f"Closed storm doors: expected {expected_ends}, got {physical_ends}")
     expected_cab = {1} if kind=="A" else set()
     if ends!=expected_cab or set(seams)!=expected_gangways or treads!=expected_gangways:
         raise ValueError(f"Incorrect R211T end configuration: cab {ends}, casing {set(seams)}, treads {treads}")
-    if kind=="B" and seams[-1]!=seams[1]:
+    if kind=="B" and not is_closed and seams[-1]!=seams[1]:
         raise ValueError("The two intermediate-car gangway seams do not match")
     if wheel_count!=8 or window_count<24:
         raise ValueError(f"Incomplete exterior: wheels {wheel_count}, window frames {window_count}")
@@ -243,7 +253,7 @@ def build_lod(kind):
     obj["lod_mode"] = "static_distance"
     obj["car_kind"] = kind
     obj["coupling_pitch_m"] = PITCH
-    obj["gangway_type"] = "OG1 hard-shell"
+    obj["gangway_type"] = "Closed storm doors" if is_closed else "OG1 hard-shell"
     obj["trucks_centers_m"] = 13.589
     if obj.data.validate(verbose=False):
         raise ValueError("Distance mesh needed repair during Blender mesh validation")
@@ -256,8 +266,8 @@ def build_lod(kind):
     stats = {
         "kind":kind,
         "gangway_ends":sorted(seams),
-        "gangway_ring_vertices":len(seams[-1]),
-        "gangway_profile_xz":seams[-1],
+        "gangway_ring_vertices":len(seams.get(-1,())),
+        "gangway_profile_xz":seams.get(-1,[]),
         "triangles":len(obj.data.loop_triangles),
         "materials":len(obj.data.materials),
         "window_frames":window_count,

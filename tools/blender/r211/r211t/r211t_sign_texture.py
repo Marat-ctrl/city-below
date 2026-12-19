@@ -14,12 +14,25 @@ ATLAS_WIDTH = 1024
 ATLAS_HEIGHT = 512
 
 
+def use_atlas(closed_ends):
+    global ART, TILES
+    ART = HERE / ("r211a-signtiles" if closed_ends else "r211t-signtiles")
+    TILES = json.loads((ART / "tiles.json").read_text(encoding="utf-8"))
+
+
 def _tile(line, aspect, style, name=""):
     line = " ".join(line.upper().split())
     if line.isdigit() and f"serial-{line}" in TILES:
         return f"serial-{line}"
-    if style == "route" and line == "G":
-        return "cab-route-g"
+    if style == "route" and line in {"A", "G"}:
+        return "cab-route-" + line.lower()
+    if style == "fcsd" and line == "207 ST":
+        return "fcsd-207-st"
+    if style in {"led", "front_led", "side_led"} and line in {"207 ST", "A 207 ST"}:
+        face = "side" if line.startswith("A ") or style == "side_led" else "cab"
+        if face == "side" and (aspect > 8.0 or name.startswith("Passenger_")):
+            face = "saloon"
+        return face + "-207-st"
     if style == "fcsd" and line in {"COURT SQ", "COURT SQUARE", "G COURT SQ"}:
         return "fcsd-court-sq"
     if style in {"led", "front_led", "side_led"}:
@@ -30,6 +43,8 @@ def _tile(line, aspect, style, name=""):
             if place == "COURT SQ" and has_bullet and (aspect > 8.0 or name.startswith("Passenger_")):
                 face = "saloon"
             return f"{face}-{place.lower().replace(' ','-')}"
+    if line == "DO NOT PASS BETWEEN CARS":
+        return "closed-end-warning"
     if line in {"STAND CLEAR", "STAND CLEAR OF THE CLOSING DOORS", "DO NOT HOLD DOORS"}:
         return "door-hold"
     if line in {"DO NOT LEAN ON DOOR", "DO NOT LEAN ON DOORS"}:
@@ -42,7 +57,8 @@ def _tile(line, aspect, style, name=""):
 
 
 def _material(texture_name, lit):
-    key = f"R211T_Sign_{texture_name}"
+    fleet = "R211A" if ART.name.startswith("r211a") else "R211T"
+    key = f"{fleet}_Sign_{texture_name}"
     material = bpy.data.materials.get(key)
     if material:
         return material

@@ -209,18 +209,24 @@ def bumper(box, side, steel, rubber):
             (2.75,.024,.012),steel,.003)
 
 
-def closed_end(side, box, cyl, materials):
-    steel, navy, rubber, glass, black, light, route, sign = materials
-    depth = lambda x, z: SHELL_END
+def closed_end_apertures():
     door_frame = rounded(0,2.237,.871,2.130,.092)
-    leaf = scaled(door_frame,.965)
     windows = [
         rounded(-.749,2.674,.235,.760,.098),
         rounded(.749,2.674,.235,.760,.098),
     ]
+    return [door_frame, *windows]
+
+
+def closed_end(side, box, cyl, materials, add_steel=True):
+    steel, navy, rubber, glass, black, light, route, sign = materials
+    depth = lambda x, z: SHELL_END
+    door_frame, *windows = closed_end_apertures()
+    leaf = scaled(door_frame,.965)
     door_glass = rounded(0,2.681,.306,.805,.11)
     prefix = f"Closed_End_{side}"
-    sheet(prefix+"_Steel", OUTLINE, [door_frame,*windows], depth, side, steel,.061)
+    if add_steel:
+        sheet(prefix+"_Steel", OUTLINE, [door_frame,*windows], depth, side, steel,.061)
     sheet(prefix+"_Door_Gasket",door_frame,[leaf],inset(depth,-.004),side,rubber,.035)
     sheet(prefix+"_Door",leaf,[door_glass],inset(depth,-.015),side,steel,.033)
     glaze(prefix+"_Door_Window", door_glass,inset(depth,-.015),side,rubber,glass)

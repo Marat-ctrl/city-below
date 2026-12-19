@@ -41,7 +41,27 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	_probe(view, test, true)
-	print("Rendered shell door apertures: %d/%d checked" % [_checks - _hits, _checks])
+	_check_closed_end(view, cab, 1)
+	_check_closed_end(view, middle, -1)
+	_check_closed_end(view, middle, 1)
+	for spec: Array in [[view.get_node("CabLOD"), [1]], [view.get_node("IntermediateLOD"), [-1, 1]]]:
+		var proxy := spec[0] as Node3D
+		proxy.position.y = 10.0
+		for child in proxy.find_children("*", "MeshInstance3D", true, false):
+			var mesh := child as MeshInstance3D
+			var block := StaticBody3D.new()
+			var shape := CollisionShape3D.new()
+			block.collision_layer = 16
+			block.collision_mask = 0
+			shape.shape = mesh.mesh.create_trimesh_shape()
+			(shape.shape as ConcavePolygonShape3D).backface_collision = true
+			block.add_child(shape)
+			mesh.add_child(block)
+		await physics_frame
+		await physics_frame
+		for end: int in spec[1]:
+			_check_closed_end(view, proxy, end)
+	print("Rendered shell: %d/%d side aperture and closed-end probes" % [_checks - _hits, _checks])
 	quit(1 if _hits else 0)
 
 
@@ -61,3 +81,16 @@ func _probe(view: Node3D, tests: Array, is_open: bool) -> void:
 							_hits += 1
 							print("Unexpected triangle contact? %s %s %.2f %.2f %.2f %s" % [
 								car.name, is_open, along, leaf_offset, y, str(contact.get("position"))])
+
+
+func _check_closed_end(view: Node3D, car: Node3D, end: int) -> void:
+	for x: float in [-0.24, 0.0, 0.24]:
+		for height: float in [1.50, 1.90, 2.45, 2.70]:
+			var ray := PhysicsRayQueryParameters3D.create(
+				car.to_global(Vector3(x, height, end * 8.73)),
+				car.to_global(Vector3(x, height, end * 9.16)), 16)
+			var hit := view.get_world_3d().direct_space_state.intersect_ray(ray)
+			_checks += 1
+			if hit.is_empty():
+				_hits += 1
+				push_error("%s: open end at %d, x=%.2f, y=%.2f" % [car.name, end, x, height])

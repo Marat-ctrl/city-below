@@ -30,7 +30,8 @@ MATERIAL_ALIASES = {
     "Cab_Black_Seal": "Window_Seal",
     "R211T Cab Partition Smoke": "Window_Seal",
 }
-SIGN_NAMES = {"Cab_Route_Disc", "Cab_Destination", "Passenger_Route_Display", "Passenger_FCSD"}
+SIGN_NAMES = {"Cab_Route_Disc", "Cab_Destination", "Passenger_Route_Display", "Passenger_FCSD",
+              "Passenger_Overhead_Destination", "Closed_End_Passenger_Warning"}
 GLB_TRIANGLE_LIMIT = 24_000
 GLB_SURFACE_LIMIT = 30
 
