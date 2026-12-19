@@ -2659,7 +2659,7 @@ func _transfer_portal_for(index: int, target: int) -> Node3D:
     return transfer_portals.get(index)
 
 
-func _make_bryant_gallery_portals(model: Node3D) -> void:
+func _make_bryant_gallery_portals(model: Node3D, index: int) -> void:
     for id: String in StationKit.BryantGalleries.TARGETS:
         var gallery: Dictionary = _bryant_gallery_layout[id]
         var mouth := TransferPortal.new()
@@ -2670,8 +2670,12 @@ func _make_bryant_gallery_portals(model: Node3D) -> void:
         var is_shuttle := id==StationKit.BryantGalleries.SHUTTLE
         var title := StationKit.BryantGalleries.TIMES_SQ_TITLE if is_shuttle else "5 Av"
         var labels := " / ".join(StationKit.BryantGalleries.TIMES_SQ_ROUTES) if is_shuttle else "7 / 7X"
-        mouth.build(title,labels)
-        _bryant_gallery_portals[by_id[id]] = mouth
+        var target := int(by_id[id])
+        var path: PackedVector3Array = _world_transfer_paths.get(Vector2i(index,target),PackedVector3Array()) if is_shuttle \
+            else PackedVector3Array()
+        var opening := Vector2(StationKit.BryantGalleries.GALLERY_HALF,StationKit.BryantGalleries.GALLERY_HEADROOM)
+        mouth.build(title,labels,false,false,path,opening)
+        _bryant_gallery_portals[target] = mouth
 
 
 func _make_transfer_portal(index: int) -> void:
@@ -2727,7 +2731,7 @@ func _make_transfer_portal(index: int) -> void:
             _east_53_side_exit.build("3 Av / Exit","",false,false)
     if _has_bryant_galleries(index):
         portal.build("Exit","",false,false)
-        _make_bryant_gallery_portals(model)
+        _make_bryant_gallery_portals(model,index)
     else:
         portal.build(sign," / ".join(routes),compact,shares_deck)
     transfer_portals[index] = portal

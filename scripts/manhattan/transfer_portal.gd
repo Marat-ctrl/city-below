@@ -6,6 +6,7 @@ const StationSigns := preload("res://scripts/manhattan/station_kit.gd")
 const TRIGGER_X := 1.08
 const SHELL_LENGTH := 3.84
 const HEIGHT := 2.39
+const GLIMPSE_LIMIT := 14.0
 const SLAB := Color("#858178")
 const TILE := Color("#c9c7be")
 const SOCKET := Color("#747b75")
@@ -21,7 +22,8 @@ var _materials: Dictionary = {}
 var _collision: StaticBody3D
 
 
-func build(title: String, route_labels: String, compact := false, shared := false) -> void:
+func build(title: String, route_labels: String, compact := false, shared := false,
+        glimpse_path := PackedVector3Array(), gallery_opening := Vector2.ZERO) -> void:
     _half_width = .79 if compact else 1.16
     _shared = shared
     if shared:
@@ -32,7 +34,9 @@ func build(title: String, route_labels: String, compact := false, shared := fals
     _collision.collision_layer = 1
     _collision.collision_mask = 0
     add_child(_collision)
-    _shell(compact)
+    var glimpse := _glimpse_points(glimpse_path)
+    _shell(compact,not glimpse.is_empty())
+    if not glimpse.is_empty(): _glimpse_mesh(glimpse,gallery_opening)
     _mouth(title,_routes(route_labels))
     _lighting()
 
@@ -49,7 +53,7 @@ func approach_direction() -> Vector3:
     return global_basis.x.normalized()
 
 
-func _shell(compact: bool) -> void:
+func _shell(compact: bool, has_glimpse: bool) -> void:
     var width := _half_width*2.0
     var slab_mid := SHELL_LENGTH*.5-.017
     _box(Vector3(slab_mid,-.087,0),Vector3(SHELL_LENGTH+.042,.174,width+.029),SLAB,true)
@@ -65,12 +69,87 @@ func _shell(compact: bool) -> void:
             _box(Vector3(x,.898,inner-side*.046),Vector3(.048,.052,.109),STEEL)
     # A lit return around the bend keeps the sightline in the public corridor.
     # The walking handoff takes place before either branch of the turn.
-    _box(Vector3(SHELL_LENGTH,HEIGHT*.5,0),Vector3(.16,HEIGHT,width+.24),TILE,true)
+    _box(Vector3(SHELL_LENGTH,HEIGHT*.5,0),Vector3(.16,HEIGHT,width+.24),TILE,true,false,not has_glimpse)
     var lip := .26 if compact else .49
-    _box(Vector3(SHELL_LENGTH-.37,-.087,_half_width+lip*.48),Vector3(.84,.174,lip+.015),SLAB,true)
-    _box(Vector3(SHELL_LENGTH-.37,HEIGHT+.064,_half_width+lip*.48),Vector3(.84,.128,lip+.015),TILE,true)
-    _box(Vector3(SHELL_LENGTH-.37,.47,_half_width+lip),Vector3(.84,.94,.13),SOCKET,true)
+    _box(Vector3(SHELL_LENGTH-.37,-.087,_half_width+lip*.48),Vector3(.84,.174,lip+.015),SLAB,true,false,not has_glimpse)
+    _box(Vector3(SHELL_LENGTH-.37,HEIGHT+.064,_half_width+lip*.48),Vector3(.84,.128,lip+.015),TILE,true,false,not has_glimpse)
+    _box(Vector3(SHELL_LENGTH-.37,.47,_half_width+lip),Vector3(.84,.94,.13),SOCKET,true,false,not has_glimpse)
     _box(Vector3(.10,.003,0),Vector3(.223,.008,width-.085),SOCKET)
+
+
+func _glimpse_points(path: PackedVector3Array) -> PackedVector3Array:
+    if path.size()<3 or to_local(path[0]).length()>.02: return PackedVector3Array()
+    var bend := to_local(path[1])
+    if bend.x<SHELL_LENGTH+.12 or bend.x>GLIMPSE_LIMIT-2.0 or absf(bend.y)>.02 or absf(bend.z)>.02:
+        return PackedVector3Array()
+    var next := to_local(path[2])
+    var run := next-bend
+    if absf(run.y)>.02 or run.length()<2.0 or run.normalized().x<.8: return PackedVector3Array()
+    var reach := minf(GLIMPSE_LIMIT-bend.x,run.length())
+    return PackedVector3Array([Vector3(SHELL_LENGTH,0,0),bend,bend+run.normalized()*reach])
+
+
+# Preview only the known first bend. The original stub keeps every collision shape;
+# its invisible cap is removed with the rest of the portal when the passage loads.
+func _glimpse_mesh(points: PackedVector3Array, gallery_opening: Vector2) -> void:
+    var surface := SurfaceTool.new()
+    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    if gallery_opening.x>_half_width and gallery_opening.y>HEIGHT:
+        _glimpse_jambs(surface,gallery_opening)
+    var height := Vector3.UP*HEIGHT
+    var edge := Vector3.BACK*_half_width
+    var socket := Vector3(SHELL_LENGTH-.65,0,0)+edge
+    _glimpse_quad(surface,socket,points[0]+edge,points[0]+edge+height,socket+height,TILE)
+    var far := (points[2]-points[1]).normalized().cross(Vector3.UP)
+    var across := Vector3.BACK+far
+    across *= _half_width/across.z
+    var rings := PackedVector3Array([edge,across,far*_half_width])
+    for i in range(2):
+        var a := points[i]-rings[i]
+        var b := points[i]+rings[i]
+        var c := points[i+1]+rings[i+1]
+        var d := points[i+1]-rings[i+1]
+        _glimpse_quad(surface,a,d,c,b,SLAB.lerp(Color("#292f34"),.55*float(i)))
+        _glimpse_quad(surface,a+height,b+height,c+height,d+height,TILE.darkened(.16+.27*float(i)))
+        _glimpse_quad(surface,a,a+height,d+height,d,TILE.darkened(.28*float(i)))
+        _glimpse_quad(surface,b,c,c+height,b+height,TILE.darkened(.28*float(i)))
+    var end := points[2]
+    var end_side := rings[2]
+    _glimpse_quad(surface,end-end_side,end-end_side+height,end+end_side+height,end+end_side,Color("#2d3237"))
+    var material := StandardMaterial3D.new()
+    material.vertex_color_use_as_albedo = true
+    material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    material.roughness = .86
+    surface.set_material(material)
+    var glimpse := MeshInstance3D.new()
+    glimpse.name = "RouteGlimpse"
+    glimpse.mesh = surface.commit()
+    glimpse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    glimpse.set_meta("centerline",points)
+    add_child(glimpse)
+
+
+func _glimpse_jambs(surface: SurfaceTool, opening: Vector2) -> void:
+    # The upper gallery is wider than the existing stub. Close the exposed seam
+    # behind its frame without adding a wall to the walking collision.
+    const FACE := .014
+    for side: float in [-1,1]:
+        var inner := Vector3(FACE,0,side*_half_width)
+        var outer := Vector3(FACE,0,side*opening.x)
+        var height := Vector3.UP*opening.y
+        _glimpse_quad(surface,inner,outer,outer+height,inner+height,TILE)
+    var left := Vector3(FACE,HEIGHT,-_half_width)
+    var right := Vector3(FACE,HEIGHT,_half_width)
+    var lip := Vector3.UP*(opening.y-HEIGHT)
+    _glimpse_quad(surface,left,right,right+lip,left+lip,TILE)
+
+
+static func _glimpse_quad(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color) -> void:
+    var normal := (c-a).cross(b-a).normalized()
+    for vertex: Vector3 in [a,b,c,a,c,d]:
+        surface.set_color(tint)
+        surface.set_normal(normal)
+        surface.add_vertex(vertex)
 
 
 func _mouth(title: String, routes: Array[String]) -> void:
@@ -171,15 +250,16 @@ func _label(words: String, at: Vector3, height: float, width: float,
     return label
 
 
-func _box(at: Vector3, size: Vector3, tint: Color, solid := false, glow := false) -> void:
-    var mesh := BoxMesh.new()
-    mesh.size = size
-    mesh.material = _material(tint,glow)
-    var visual := MeshInstance3D.new()
-    visual.position = at
-    visual.mesh = mesh
-    visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    add_child(visual)
+func _box(at: Vector3, size: Vector3, tint: Color, solid := false, glow := false, render := true) -> void:
+    if render:
+        var mesh := BoxMesh.new()
+        mesh.size = size
+        mesh.material = _material(tint,glow)
+        var visual := MeshInstance3D.new()
+        visual.position = at
+        visual.mesh = mesh
+        visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        add_child(visual)
     if not solid: return
     var collision := CollisionShape3D.new()
     collision.position = at
