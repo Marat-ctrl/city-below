@@ -2,6 +2,7 @@ extends SceneTree
 
 const Scene := preload("res://scenes/city_preview.tscn")
 const Galleries := preload("res://scripts/manhattan/bryant_park_galleries.gd")
+const WEST_BADGES := ["1","2","3","A","C","E","N","Q","R","S","W"]
 
 var failures := 0
 var walks := 0
@@ -44,6 +45,11 @@ func run() -> void:
     expect(city.transfer_portals[bryant]!=north and city.transfer_portals[bryant]!=south,
         "the existing street exit uses neither paid mouth")
     expect(shuttle not in city.available_transfers(fifth),"5 Av must reach Shuttle through Bryant Park")
+    var street: Node3D = city.transfer_portals[bryant]
+    expect(route_codes(street.find_children("*","Label3D",true,false),"route_code").is_empty()
+            and street.find_children("*","Label3D",true,false).any(func(label: Label3D) -> bool: return label.text=="Exit"),
+        "street exit advertises no paid transfers")
+    check_times_stairs(kit,city._bryant_gallery_layout["902"])
     for pair in [[north,fifth],[south,shuttle]]:
         city.body.global_position = pair[0].trigger_point()+Vector3.UP*.025
         var feet: Vector3 = city.body.global_position
@@ -59,9 +65,16 @@ func run() -> void:
         var gallery: Dictionary = city._bryant_gallery_layout[target]
         var portal: Node3D = city._transfer_portal_for(bryant,city.by_id[target])
         expect(portal.global_position.y>roof_y, target+" floor clears the modeled station roof")
-        expect(portal.find_children("*","Label3D",true,false).any(
-            func(label: Node) -> bool: return label.get_meta("route_code","")==("S" if target=="902" else "7")),
-            target+" shows its own service badge")
+        var labels := portal.find_children("*","Label3D",true,false)
+        var routes := route_codes(labels,"route_code")
+        expect(routes==(WEST_BADGES if target=="902" else ["7","7X"]),
+            target+" signs the correct trains at its own paid mouth")
+        if target=="902":
+            expect(labels.any(func(label: Label3D) -> bool: return label.text=="To Times Sq"),
+                "west landing advertises continuing to Times Square")
+            expect(labels.filter(func(label: Label3D) -> bool: return label.has_meta("route_code")).all(
+                func(label: Label3D) -> bool: return readable_at(label,5.0)),
+                "west landing badges meet the 720p and 1080p text-size budget")
         for stair: PackedVector3Array in gallery.stairs:
             var x := absf(stair[0].x)
             var outer_rail := float(deck.outer)+1.42
@@ -95,6 +108,39 @@ func run() -> void:
     print("Bryant Park gallery mouths: %d staircase walks, through-walk=%s, %d failures." % [
         stair_walks,has_chain,failures])
     quit(failures)
+
+
+func route_codes(labels: Array, key: String) -> Array[String]:
+    var routes: Array[String] = []
+    for label: Label3D in labels:
+        if label.has_meta(key): routes.append(String(label.get_meta(key)))
+    routes.sort()
+    return routes
+
+
+func readable_at(label: Label3D, metres: float) -> bool:
+    var letter_height := label.font.get_ascent(label.font_size)*label.pixel_size
+    var field_height := 2.0*tan(deg_to_rad(32.0))*metres
+    return 720.0*letter_height/field_height>=9.0 and 1080.0*letter_height/field_height>=13.5
+
+
+func check_times_stairs(kit: Node3D, gallery: Dictionary) -> void:
+    var titles := kit.find_children("PlatformMarker*","Label3D",true,false).filter(
+        func(label: Label3D) -> bool: return label.get_meta("station_text","")=="To Times Sq")
+    expect(titles.size()==2,"both Bryant Park islands show the west transfer before the stair")
+    var all_badges := kit.find_children("RouteBadge*","Label3D",true,false)
+    var toward := kit.global_basis.z*float(gallery.north)
+    for title: Label3D in titles:
+        expect(title.global_basis.z.dot(toward)<-.99,"west sign faces the platform approach")
+        var badges := all_badges.filter(func(label: Label3D) -> bool:
+            var offset := title.to_local(label.global_position)
+            return absf(offset.x)<.99 and absf(offset.z)<.06 and offset.y<0.0 and offset.y>-.6)
+        var rows := {}
+        for label: Label3D in badges: rows[roundi(title.to_local(label.global_position).y*100)] = true
+        expect(route_codes(badges,"route_id")==WEST_BADGES and rows.size()==2,
+            "each north staircase lists all onward trains on two rows")
+        expect(readable_at(title,6.0) and badges.all(func(label: Label3D) -> bool: return readable_at(label,6.0)),
+            "stair sign meets the 720p and 1080p text-size budget")
 
 
 func floor_is_continuous(city: Node3D, space: PhysicsDirectSpaceState3D, route: PackedVector3Array) -> bool:

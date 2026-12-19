@@ -55,6 +55,7 @@ const DETAIL_CELL := 32.0
 const DETAIL_CULL_DISTANCE := 59.0
 const BOARD_CULL_DISTANCE := 94.0
 const BOARD_FONT_SIZE := 48
+const BADGE_ROW_PITCH := .205
 const EXPRESS_MARKERS := ["6X", "7X", "FX"]
 const SHADOW_BATCHES := ["column", "metal_column", "furniture", EarlyIrtArt.IRON]
 const ROUTE_COLORS := {
@@ -1837,15 +1838,16 @@ func _sign(center: Vector3, side: int, text: String, bullets: Array, historic: b
     _board_face(center, face, text, bullets, board, false)
 
 
-func _board_size(text: String, routes: int, limit: float, overhead: bool) -> Vector2:
+func _board_size(text: String, routes: int, limit: float, overhead: bool, rows := 1) -> Vector2:
     var target_scale := .0053 if overhead else .0046
     var name_width := _board_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, BOARD_FONT_SIZE).x * target_scale
     var wants_wrap := name_width > limit - .22 and text.contains(" ")
     var height := .46 if routes == 0 else .63
     if wants_wrap:
         height += .17
-    var width := clampf(maxf(name_width + .23, float(routes) * .245 + .19), 1.05, limit)
-    return Vector2(width, height)
+    var columns := ceili(float(routes)/rows)
+    var width := clampf(maxf(name_width + .23, columns * .245 + .19), 1.05, limit)
+    return Vector2(width,height+(rows-1)*BADGE_ROW_PITCH)
 
 
 func _place_board(center: Vector3, face: Basis, board: Vector2, historic: bool) -> void:
@@ -1857,7 +1859,7 @@ func _place_board(center: Vector3, face: Basis, board: Vector2, historic: bool) 
                 face.scaled_local(Vector3(board.x - .035, .023, .019)), _tint.lightened(.39))
 
 
-func _board_face(center: Vector3, face: Basis, text: String, routes: Array, board: Vector2, overhead: bool) -> void:
+func _board_face(center: Vector3, face: Basis, text: String, routes: Array, board: Vector2, overhead: bool, rows := 1) -> void:
     var glyph_scale := .0053 if overhead else .0046
     var usable := board.x - .23
     var size := _board_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, BOARD_FONT_SIZE).x
@@ -1869,18 +1871,22 @@ func _board_face(center: Vector3, face: Basis, text: String, routes: Array, boar
     if "\n" in wrapped:
         glyph_scale = minf(glyph_scale, .00465)
     glyph_scale = minf(glyph_scale, usable / widest)
-    var title_y := .104 if not routes.is_empty() else 0.0
+    var title_y := (.152 if rows>1 else .104) if not routes.is_empty() else 0.0
     var label := _label(center + face * Vector3(0, title_y, .043), face, wrapped, glyph_scale,
         Color("#fffdf8"), BOARD_FONT_SIZE, "PlatformMarker" if overhead else "StationBoard")
     label.set_meta("station_text", text)
     if routes.is_empty():
         return
-    var step := minf(.246, (board.x - .17) / float(routes.size()))
-    var marker := minf(.196, step - .025)
+    var columns := ceili(float(routes.size())/rows)
     for i in routes.size():
+        var row := floori(float(i)/columns)
+        var count := mini(columns,routes.size()-row*columns)
+        var step := minf(.246,(board.x-.17)/count)
+        var marker := minf(.196,step-.025)
         var code: String = routes[i]
-        var offset := (float(i) - float(routes.size() - 1) * .5) * step
-        var location := center + face * Vector3(offset, -.5 * board.y + .137, .047)
+        var offset := (i-row*columns-(count-1)*.5)*step
+        var y := -.5*board.y+.137+(rows-1-row)*BADGE_ROW_PITCH
+        var location := center+face*Vector3(offset,y,.047)
         var word := "SIR" if code == "SI" else code
         var shape := face * Basis(Vector3.RIGHT, PI * .5)
         var dimensions := Vector3(marker, .020, marker)

@@ -4,6 +4,8 @@ const STATION := "D16"
 const SHUTTLE := "902"
 const FIFTH_AVENUE := "724"
 const TARGETS := [SHUTTLE,FIFTH_AVENUE]
+const TIMES_SQ_TITLE := "To Times Sq"
+const TIMES_SQ_ROUTES := ["1","2","3","A","C","E","N","Q","R","W","S"]
 const NORTH_STREET_PIN := "row-prqj-f3ey_uaer"
 const SOUTH_STREET_PIN := "row-7tmz-yy5n.sk54"
 const GALLERY_HALF := 1.68
@@ -124,14 +126,16 @@ static func build(kit: Node3D, galleries: Dictionary) -> void:
             var upper := stair[1]
             kit._mezzanine_stair(foot,upper,2.0*STAIR_HALF)
             _line_flight_roof(kit,foot,upper)
-            var title := "Times Sq" if target==SHUTTLE else "5 Av"
-            var routes := ["S"] if target==SHUTTLE else ["7"]
+            var to_times := target==SHUTTLE
+            var title := TIMES_SQ_TITLE if to_times else "5 Av"
+            var routes := TIMES_SQ_ROUTES if to_times else ["7"]
+            var rows := 2 if to_times else 1
             var sign_at := foot+Vector3(0,2.24,-north*.51)
             var face := Basis(Vector3.UP,PI if north>0 else 0.0)
-            var size: Vector2 = kit._board_size(title,routes.size(),1.96,true)
+            var size: Vector2 = kit._board_size(title,routes.size(),1.96,true,rows)
             size.x = minf(1.96,size.x+.08)
             kit._place_board(sign_at,face,size,false)
-            kit._board_face(sign_at,face,title,routes,size,true)
+            kit._board_face(sign_at,face,title,routes,size,true,rows)
 
 
 static func _hall_wall(kit: Node3D, left: float, right: float, floor_y: float, z: float) -> void:

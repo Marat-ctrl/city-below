@@ -2668,7 +2668,9 @@ func _make_bryant_gallery_portals(model: Node3D) -> void:
         mouth.position = gallery.mouth
         mouth.rotation.y = 0.0 if float(gallery.out.x)>0.0 else PI
         var is_shuttle := id==StationKit.BryantGalleries.SHUTTLE
-        mouth.build("Times Sq" if is_shuttle else "5 Av","S" if is_shuttle else "7 / 7X")
+        var title := StationKit.BryantGalleries.TIMES_SQ_TITLE if is_shuttle else "5 Av"
+        var labels := " / ".join(StationKit.BryantGalleries.TIMES_SQ_ROUTES) if is_shuttle else "7 / 7X"
+        mouth.build(title,labels)
         _bryant_gallery_portals[by_id[id]] = mouth
 
 

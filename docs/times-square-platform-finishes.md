@@ -23,3 +23,10 @@ Run the in-game smoke test with `godot --headless --path . --script res://tests/
 | `902`, 42 St Shuttle | Dark steel runs beneath a low flat soffit, with short fixture hangers and braces at the center-column heads. This replaces the generic vaulted ceiling in the public platform view. | [Post-rebuild platform, D. Benjamin Miller](https://commons.wikimedia.org/wiki/File:Shuttle_platform,_Times_Square-42nd_St.,_December_30,_2023.jpg); [2021 opening platform photo, MTA](https://www.flickr.com/photos/61135621@N03/51443955809/). |
 
 These are finishes on the existing play space. They do not model artwork, platform barriers, work zones or new passage geometry.
+
+
+## Bryant Park transfer signs
+
+The north stair signs on both Bryant Park islands and the paid mouth above them say "To Times Sq." Two rows list the Shuttle and onward 1/2/3, A/C/E and N/Q/R/W trains. The east gallery keeps its separate 5 Av signs for the 7, and the street mouth still says "Exit." The west sign advertises onward walking connections, not direct platform access to every listed train.
+
+[The MTA environmental assessment, p. 8](https://www.mta.info/document/110781#page=8) records the free connections across the combined complex. [MTA's project overview, p. 2](https://www.mta.info/document/163616#page=2) identifies the existing Times Square Shuttle Passageway 011, and [the architect's project page](https://ddp-ny.com/projects/42nd-street-connector/) documents the connector and its stair access from the Sixth Avenue platforms. The game sign copy, grouping and placement are modeled guidance, not a replica of the photographed signs. No portal, collision or train path changed.
