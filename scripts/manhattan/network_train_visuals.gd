@@ -243,7 +243,7 @@ func blocks_walking_step(from: Vector3, to: Vector3, radius := .26, allow_open_d
 
 func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callable(),
         platform_center := Vector3.INF, platform_id := "", door_side: Callable = Callable(), delta := -1.0,
-        door_slots: Callable = Callable()) -> void:
+        door_slots: Callable = Callable(), visual_side: Callable = Callable()) -> void:
     if _batches.is_empty():
         return
     var pinned_key := _key(_passenger_id,_passenger_car)
@@ -261,7 +261,7 @@ func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callabl
             var key := String(car.id)
             _poses[key] = car.pose
             _pose_profiles[key] = car.profile
-            car.detail_door = _platform_door(car,platform_center,platform_id,door_side,door_slots) \
+            car.detail_door = _platform_door(car,platform_center,platform_id,door_side,door_slots,visual_side) \
                 if key == pinned_key or float(car.distance) < DETAIL_METERS + LOD_MARGIN else {}
             visible.append(car)
         visible_consists.append(candidate.id)
@@ -427,29 +427,44 @@ func _saloon_selection(visible: Array[Dictionary], detail_slots: Dictionary, pin
 
 
 func _platform_door(car: Dictionary, platform_center: Vector3, platform_id: String,
-        door_side: Callable, door_slots: Callable) -> Dictionary:
+        door_side: Callable, door_slots: Callable, visual_side: Callable) -> Dictionary:
     var row: Dictionary = car.train
-    if platform_id.is_empty() or String(row.get("station_id","")) != platform_id \
-            or not bool(row.get("dwell",false)) or bool(row.get("turnaround",false)) \
+    var station := String(row.get("station_id",""))
+    if station.is_empty() or not bool(row.get("dwell",false)) or bool(row.get("turnaround",false)) \
             or absf(float(row.get("speed",0.0))) >= .05 or float(row.get("departs_in",2.0)) <= .95:
         return {}
+    var interactive := station == platform_id
     var pose: Transform3D = car.pose
     var side := 0
-    if door_side.is_valid():
+    if interactive and door_side.is_valid():
         var args := [row,pose]
         if door_side.get_argument_count() >= 3: args.append(car.physical_index)
         side = clampi(int(door_side.callv(args)),-1,1)
-    elif platform_center.is_finite():
+    elif interactive and platform_center.is_finite():
         side = int(signf(pose.basis.x.dot(platform_center-pose.origin)))
+    var interactive_side := side
+    if side == 0 and visual_side.is_valid():
+        side = clampi(int(visual_side.call(row,pose)),-1,1)
     if side == 0:
         return {}
     var type := "B" if int(car.kind) == Wagon.B else "A"
-    var slots: Array[float] = Stock.door_slots(car.model_id,type,int(car.kind) == Wagon.A_REVERSED,side)
-    if door_slots.is_valid():
-        var args := [row,pose,side]
-        if door_slots.get_argument_count() >= 4: args.append(car.physical_index)
-        slots.assign(door_slots.callv(args))
-    return {"side":side,"slots":slots} if not slots.is_empty() else {}
+    var visible_slots: Array[float] = Stock.door_slots(car.model_id,type,int(car.kind) == Wagon.A_REVERSED,side)
+    var safe_slots: Array[float] = []
+    if interactive and (interactive_side == side or door_slots.is_valid()):
+        if door_slots.is_valid():
+            var args := [row,pose,side]
+            if door_slots.get_argument_count() >= 4: args.append(car.physical_index)
+            safe_slots.assign(door_slots.callv(args))
+        else:
+            safe_slots = visible_slots.duplicate()
+    if visible_slots.is_empty():
+        return {}
+    # Some callers only provide the strict boarding gate (existing fixtures and
+    # walkthroughs). A visual provider is the opt-in to show the full door cycle.
+    if not visual_side.is_valid():
+        if safe_slots.is_empty(): return {}
+        visible_slots = safe_slots
+    return {"side":side,"slots":safe_slots,"visible_slots":visible_slots}
 
 
 func reset_after_time_warp() -> void:
@@ -514,7 +529,7 @@ func _update_detail(car: Dictionary, delta: float, lit: bool, sample_pose: Calla
         if not state.has("display_key") or String(state.display_key) != display_key:
             detail.set_display_materials(display.get("materials",{}))
             state["display_key"] = display_key
-        detail.position_car(pose,float(car.lamp),side,side != 0,open_delta,door.get("slots",[]))
+        detail.position_car(pose,float(car.lamp),side,side != 0,open_delta,door.get("visible_slots",[]))
     else:
         detail.position_car(pose,float(car.lamp),side,side != 0,open_delta)
     var train_id := String(row.id)
@@ -539,7 +554,7 @@ func _update_detail(car: Dictionary, delta: float, lit: bool, sample_pose: Calla
         var following := _coupler_anchor(train_id,index+1,-DetailCar.HALF_LINK_SPACING)
         detail.follow_couplers(preceding,following)
     detail.set_saloon_lit(lit)
-    if side != 0 and detail.opening >= .9:
+    if side != 0 and detail.opening >= .9 and not door.get("slots",[]).is_empty():
         if bool(row.get("boards",true)):
             _open_sides[key] = door
         _door_cars.append({"id":String(row.id),"route":String(row.route),"car_index":index,

@@ -753,7 +753,12 @@ func sample_near(world_position: Vector3, radius: float = 420.0, height_range: f
         # Keep a visible consist when two schedules briefly use the same rendered track.
         var a_id := String(a.run.id)
         var b_id := String(b.run.id)
-        if preferred.has(a_id) != preferred.has(b_id): return preferred.has(a_id)
+        var a_drawn := preferred.has(a_id)
+        var b_drawn := preferred.has(b_id)
+        if a_drawn != b_drawn: return a_drawn
+        # A visible dweller must not lose its berth to another previously
+        # drawn train that still has the temporary departure priority.
+        if a_drawn and bool(a.dwell) != bool(b.dwell): return bool(a.dwell)
         if a.station_priority != b.station_priority: return a.station_priority
         return a_id < b_id)
     var rows: Array[Dictionary] = []

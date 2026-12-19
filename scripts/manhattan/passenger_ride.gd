@@ -179,6 +179,36 @@ static func platform_side(pose: Transform3D, platform: Dictionary, model_id := L
     return -1 if left >= right else 1
 
 
+# The platform-facing side can be visible even when no doorway is safe to walk
+# through. Keep this separate from landing, boarding and capsule collision.
+static func platform_visual_side(pose: Transform3D, platform: Dictionary, model_id := LEGACY_STOCK) -> int:
+    var stock := Stock.get_profile(model_id)
+    if platform.is_empty() or stock.is_empty(): return 0
+    var best_gap := 1.25
+    var best_side := 0
+    var deck_y := float(platform.get("floor_y",PLATFORM_Y))
+    for side: int in [-1,1]:
+        var sill := platform_coordinates(pose*Vector3(side*_sill_x(model_id,stock),_floor_height(model_id,stock),0),platform)
+        if absf(sill.y-deck_y) > .72: continue
+        if absf(sill.z+signf(sill.x)*float(platform.get("stagger_m",0.0))) > float(platform.half_length)+3.0: continue
+        var outward := _platform_basis(sill.z,platform).inverse()*(pose.basis.x*side)
+        if absf(outward.x) < .64: continue
+        var nearest := INF
+        if platform.has("platform_spans"):
+            for span: Vector2 in platform.platform_spans:
+                var edge := span.x if outward.x > 0 else span.y
+                nearest = minf(nearest,absf(edge-sill.x))
+        else:
+            var flank := signf(sill.x)
+            for face: Vector2 in _boardable_edges(platform):
+                if outward.x*flank*face.y < .64: continue
+                nearest = minf(nearest,absf(face.x-absf(sill.x)))
+        if nearest >= best_gap: continue
+        best_gap = nearest
+        best_side = side
+    return best_side
+
+
 static func platform_door_slots(pose: Transform3D, side: int, platform: Dictionary,
         model_id := LEGACY_STOCK, kind := "B", reversed := false) -> Array[float]:
     var slots: Array[float] = []

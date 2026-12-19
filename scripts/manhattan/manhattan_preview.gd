@@ -153,6 +153,7 @@ var fly_camera := Camera3D.new()
 var _fly_stations := Node3D.new()
 var _fly_fill := OmniLight3D.new()
 var _fly_models: Dictionary[int,Node3D] = {}
+var _visual_platform_previews: Dictionary = {}
 var _fly_refresh := 0.0
 var _fly_land_requested := false
 var _fly_notice_until := 0
@@ -527,7 +528,23 @@ func _render_station_trains(delta: float) -> void:
         return PassengerRide.platform_door_slots(pose,open_side,platform,model_id,Stock.car_kind(model_id,index),
             Stock.cab_reversed(model_id,index))
     train_draw.update_trains(visible_trains,view.global_position,traffic.pose_at,Vector3.INF,
-        String(stop.id),side,minf(.075,delta),slots)
+        String(stop.id),side,minf(.075,delta),slots,_visual_station_door_side)
+
+
+func _visual_station_door_side(row: Dictionary, pose: Transform3D) -> int:
+    var station := String(row.get("station_id",""))
+    var index := int(by_id.get(station,-1))
+    if index < 0: return 0
+    var model: Node3D = station_nodes.get(index,_fly_models.get(index))
+    var deck: Dictionary = {}
+    if is_instance_valid(model) and model.has_method("boarding_geometry"):
+        deck = model.boarding_geometry()
+    if deck.is_empty():
+        if not _visual_platform_previews.has(station):
+            if _visual_platform_previews.size() >= 96: _visual_platform_previews.clear()
+            _visual_platform_previews[station] = _preview_stock_deck(station)
+        deck = _visual_platform_previews[station]
+    return PassengerRide.platform_visual_side(pose,deck,String(row.get("model_id",Stock.LEGACY)))
 
 
 func _boarding_platform() -> Dictionary:
@@ -1428,7 +1445,8 @@ func _update_flight_view(delta: float) -> void:
     _fly_fill.light_energy = .72*(1.0-above)
     if not borough_map.opened:
         var trains := traffic.sample_near(eye,920.0,95.0,[],train_draw.visible_consist_ids())
-        train_draw.update_trains(trains,eye,traffic.pose_at)
+        train_draw.update_trains(trains,eye,traffic.pose_at,Vector3.INF,"",Callable(),
+            minf(.075,delta),Callable(),_visual_station_door_side)
         last_fleet_view = true
     _update_transfer_hint()
 
