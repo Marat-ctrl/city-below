@@ -1,5 +1,6 @@
 extends Node3D
 
+const TrainFinish := preload("res://scripts/manhattan/network_train_finish.gd")
 const R211TSerial := preload("res://scripts/trains/r211t_serial.gd")
 const DOOR_SECONDS := 0.9
 const SLOT_TOLERANCE := 0.075
@@ -37,6 +38,11 @@ func configure(source: PackedScene, profile: Dictionary, cab: bool) -> void:
 			part.layers |= SALOON_LIGHT_LAYER
 		if part.mesh != null:
 			_sign_meshes.append(part)
+			for surface: int in part.mesh.get_surface_count():
+				var original := part.mesh.surface_get_material(surface)
+				var finish := TrainFinish.city_material(original)
+				if finish != original:
+					part.set_surface_override_material(surface,finish)
 	_guard = model.find_child("Door_Status", true, false) as MeshInstance3D
 	_serial_plate = model.find_child("Serial_Plates", true, false) as MeshInstance3D
 	if _serial_plate != null and _serial_plate.mesh != null and _serial_plate.mesh.get_surface_count() == 1:

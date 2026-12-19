@@ -1,5 +1,7 @@
 extends RefCounted
 
+const TrainFinish := preload("res://scripts/manhattan/network_train_finish.gd")
+
 
 static func bake(source: PackedScene, display_materials: Dictionary = {}) -> ArrayMesh:
 	var car := source.instantiate() as Node3D
@@ -12,7 +14,7 @@ static func bake(source: PackedScene, display_materials: Dictionary = {}) -> Arr
 		for surface: int in part.mesh.get_surface_count():
 			var material := part.get_active_material(surface)
 			if material != null:
-				material = display_materials.get(material.resource_name,material)
+				material = display_materials.get(material.resource_name,TrainFinish.city_material(material))
 			var group: SurfaceTool = by_material.get(material)
 			if group == null:
 				group = SurfaceTool.new()
