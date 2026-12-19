@@ -71,7 +71,7 @@ func _render_boardable_r142(city: Node3D) -> bool:
 		break
 	if run == null:
 		return false
-	service._clock = run.start_times[segment] - run.shift + 3.0
+	service._clock = run.start_times[segment] - run.shift + run.delay + 3.0
 	service._stale = true
 	var row: Dictionary = service.ride_row(run.id)
 	if row.get("model_id") != "R142" or row.get("station_id") != station or row.get("destination_id","") not in ["201","247"]:
