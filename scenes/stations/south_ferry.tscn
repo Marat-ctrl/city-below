@@ -1,0 +1,16 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/stations/south_ferry.glb" id="1"]
+
+[node name="SouthFerry" type="Node3D"]
+metadata/gtfs_stop_id = "142"
+metadata/latitude = 40.702068
+metadata/longitude = -74.013664
+
+[node name="Model" parent="." instance=ExtResource("1")]
+
+[node name="EastTrack" type="Marker3D" parent="."]
+position = Vector3(5.2133, 0, 0)
+
+[node name="WestTrack" type="Marker3D" parent="."]
+position = Vector3(-5.2133, 0, 0)

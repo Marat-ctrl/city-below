@@ -1,0 +1,30 @@
+{
+  "source": "https://future.mta.info/next-twenty-years/bottleneck-report",
+  "junctions": [
+    {
+      "name": "DeKalb Av",
+      "routes": ["B", "D", "N", "Q", "R"],
+      "summary_ru": "После Манхэттенского моста маршруты D и N идут в сторону 4 Av, B и Q — в сторону Brighton."
+    },
+    {
+      "name": "36 St — 4 Av",
+      "routes": ["D", "N", "R"],
+      "summary_ru": "В сторону Манхэттена D и N сходятся на общем экспрессном участке Fourth Avenue; R обслуживает местные остановки."
+    },
+    {
+      "name": "Prospect Park",
+      "routes": ["B", "Q"],
+      "summary_ru": "К северу от Prospect Park B и Q продолжают по общему участку к DeKalb Av."
+    },
+    {
+      "name": "Nostrand Junction",
+      "routes": ["2", "3", "4", "5"],
+      "summary_ru": "В типовом дневном движении 2 и 5 поворачивают к Flatbush Av, а 3 и 4 продолжают по Eastern Parkway. Схема зависит от времени суток."
+    },
+    {
+      "name": "Coney Island–Stillwell Av",
+      "routes": ["D", "F", "FX", "N", "Q"],
+      "summary_ru": "Общая пассажирская конечная D, F, N и Q, куда линии подходят с разных направлений."
+    }
+  ]
+}

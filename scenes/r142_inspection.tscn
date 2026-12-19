@@ -1,0 +1,26 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/trains/r211_preview.gd" id="1"]
+
+[node name="R142Inspection" type="Node3D"]
+script = ExtResource("1")
+inspection_title = "R142"
+asset_prefix = "res://assets/trains/r142/r142"
+car_pitch = 15.6464
+floor_y = 1.13665
+body_half_width = 1.34
+body_half_length = 7.635
+roof_y = 3.622675
+platform_edge = 1.46775
+door_width = 1.3716
+door_height = 1.905
+leaf_travel = 0.699
+cab_partition_z = -6.28
+first_car_number = 6301
+has_red_guard_light = true
+cab_left_bays = PackedFloat32Array(-4.55, 0.42, 5.37)
+cab_right_bays = PackedFloat32Array(-4.55, 0.42, 5.37)
+intermediate_left_bays = PackedFloat32Array(-5.37, -0.42, 4.55)
+intermediate_right_bays = PackedFloat32Array(-4.55, 0.42, 5.37)
+cab_medium_path = "res://assets/trains/r142/r142-cab-mid.glb"
+intermediate_medium_path = "res://assets/trains/r142/r142-intermediate-mid.glb"

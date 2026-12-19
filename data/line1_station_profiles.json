@@ -1,0 +1,254 @@
+{
+  "138": {
+    "form": "side",
+    "tracks": 2,
+    "landmark": "White marble wall panels and raised-letter artwork",
+    "color": "#d9d8d1",
+    "environment": "tunnel"
+  },
+  "137": {
+    "form": "dual",
+    "tracks": 4,
+    "landmark": "Kings College mosaic and split south platform ends",
+    "color": "#9d8f74",
+    "environment": "tunnel"
+  },
+  "136": {
+    "form": "side",
+    "tracks": 4,
+    "landmark": "Brown-beige F frieze and southbound display windows",
+    "color": "#998366",
+    "environment": "tunnel"
+  },
+  "135": {
+    "form": "side",
+    "tracks": 4,
+    "landmark": "St. John's Chapel plaques and staggered platforms",
+    "color": "#917b60",
+    "environment": "tunnel"
+  },
+  "134": {
+    "form": "side",
+    "tracks": 4,
+    "landmark": "Blue-green H mosaic frieze",
+    "color": "#71938b",
+    "environment": "tunnel"
+  },
+  "133": {
+    "form": "side",
+    "tracks": 4,
+    "landmark": "Christopher St / Sheridan Sq mosaic tablets",
+    "color": "#92795f",
+    "environment": "tunnel"
+  },
+  "132": {
+    "form": "dual",
+    "tracks": 4,
+    "landmark": "High ceilings and 14 inset numerals",
+    "color": "#ac9a7e",
+    "environment": "tunnel"
+  },
+  "131": {
+    "form": "side",
+    "tracks": 4,
+    "landmark": "18th Street and 19th Street directional mosaics",
+    "color": "#a58b6a",
+    "environment": "tunnel"
+  },
+  "130": {
+    "form": "side",
+    "tracks": 4,
+    "landmark": "Original 23rd Street tablets beside plain white extensions",
+    "color": "#9d8f78",
+    "environment": "tunnel"
+  },
+  "129": {
+    "form": "side",
+    "tracks": 4,
+    "landmark": "Diamond accents at fare control and 28 numerals",
+    "color": "#947d67",
+    "environment": "tunnel"
+  },
+  "128": {
+    "form": "mixed",
+    "tracks": 4,
+    "landmark": "Pennsylvania mosaics; express island and local side platforms",
+    "color": "#9e9078",
+    "environment": "tunnel"
+  },
+  "127": {
+    "form": "dual",
+    "tracks": 4,
+    "landmark": "Broad express islands and stairs to multiple mezzanines",
+    "color": "#b2a898",
+    "environment": "tunnel"
+  },
+  "126": {
+    "form": "side",
+    "tracks": 4,
+    "landmark": "Alice-themed wall mosaics on pale tile",
+    "color": "#b5ae9f",
+    "environment": "tunnel"
+  },
+  "125": {
+    "form": "side",
+    "tracks": 4,
+    "landmark": "Sailing-ship plaques and restored name tablets",
+    "color": "#9e8766",
+    "environment": "tunnel"
+  },
+  "124": {
+    "form": "side",
+    "tracks": 4,
+    "landmark": "Lincoln Center plaques, soft white panels and tan brick",
+    "color": "#b1a184",
+    "environment": "tunnel"
+  },
+  "123": {
+    "form": "dual",
+    "tracks": 4,
+    "landmark": "Narrow islands under the historic Sherman Square control house",
+    "color": "#a88a6e",
+    "environment": "tunnel"
+  },
+  "122": {
+    "form": "side",
+    "tracks": 4,
+    "landmark": "Raised ornamental border at the ceiling",
+    "color": "#a39886",
+    "environment": "tunnel"
+  },
+  "121": {
+    "form": "side",
+    "tracks": 4,
+    "landmark": "Westside Views pictorial mosaic panels",
+    "color": "#a49b88",
+    "environment": "tunnel"
+  },
+  "120": {
+    "form": "dual",
+    "tracks": 4,
+    "landmark": "Broadway median headhouse and disused side platforms",
+    "color": "#a39d90",
+    "environment": "tunnel"
+  },
+  "119": {
+    "form": "side",
+    "tracks": 3,
+    "landmark": "Three-tone beige and brown tile with original 103 plaques",
+    "color": "#ac9271",
+    "environment": "tunnel"
+  },
+  "118": {
+    "form": "side",
+    "tracks": 3,
+    "landmark": "Green-and-white Cathedral Parkway tablets",
+    "color": "#71816c",
+    "environment": "tunnel"
+  },
+  "117": {
+    "form": "side",
+    "tracks": 3,
+    "landmark": "Columbia University pictorial frieze and crossover",
+    "color": "#9e8e74",
+    "environment": "tunnel"
+  },
+  "116": {
+    "form": "side",
+    "tracks": 3,
+    "landmark": "Manhattan Valley steel arch and open railings",
+    "color": "#575e50",
+    "environment": "elevated"
+  },
+  "115": {
+    "form": "side",
+    "tracks": 3,
+    "landmark": "Plain modern wall tile and Fossils installation",
+    "color": "#b3aca0",
+    "environment": "tunnel"
+  },
+  "114": {
+    "form": "side",
+    "tracks": 3,
+    "landmark": "Offset platforms, blue-gray 145 tablets and center-track merge",
+    "color": "#7d8b96",
+    "environment": "tunnel"
+  },
+  "113": {
+    "form": "side",
+    "tracks": 2,
+    "landmark": "Narrow platforms and brown-green mosaic cartouches",
+    "color": "#7d7963",
+    "environment": "tunnel"
+  },
+  "112": {
+    "form": "side",
+    "tracks": 2,
+    "landmark": "High brick vault, crossover bridges and elevator landing",
+    "color": "#a18a70",
+    "environment": "tunnel"
+  },
+  "111": {
+    "form": "side",
+    "tracks": 2,
+    "landmark": "Arched vault and George Washington Bridge tablets",
+    "color": "#a59680",
+    "environment": "tunnel"
+  },
+  "110": {
+    "form": "side",
+    "tracks": 2,
+    "landmark": "Deep station with original tablets and Broadway pedestrian tunnel",
+    "color": "#a69985",
+    "environment": "tunnel"
+  },
+  "109": {
+    "form": "side",
+    "tracks": 2,
+    "landmark": "Tunnel mouth, open railings and cast-iron lamps",
+    "color": "#63695b",
+    "environment": "open"
+  },
+  "108": {
+    "form": "side",
+    "tracks": 3,
+    "landmark": "Elevated canopies and eastern yard views",
+    "color": "#656c61",
+    "environment": "elevated"
+  },
+  "107": {
+    "form": "side",
+    "tracks": 3,
+    "landmark": "Elevated platform canopies and former northbound station house",
+    "color": "#656c61",
+    "environment": "elevated"
+  },
+  "106": {
+    "form": "side",
+    "tracks": 3,
+    "landmark": "Platforms abut the Broadway Bridge above the ship canal",
+    "color": "#656c61",
+    "environment": "elevated"
+  },
+  "104": {
+    "form": "side",
+    "tracks": 3,
+    "landmark": "Canopy windscreen panels with Kingsbridge artwork",
+    "color": "#686d61",
+    "environment": "elevated"
+  },
+  "103": {
+    "form": "side",
+    "tracks": 3,
+    "landmark": "240th Street Yard views and yard-side footbridge",
+    "color": "#656c61",
+    "environment": "elevated"
+  },
+  "101": {
+    "form": "mixed",
+    "tracks": 2,
+    "landmark": "Island terminal with unused side platforms and end headhouse",
+    "color": "#646a5b",
+    "environment": "elevated"
+  }
+}

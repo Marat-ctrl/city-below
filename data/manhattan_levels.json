@@ -1,0 +1,3388 @@
+{
+  "stations": {
+    "109": {
+      "environment": "open",
+      "source": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/04001011.pdf",
+      "reference": "Dyckman Street is at the portal where the line meets a viaduct.",
+      "vertical_class": "portal_transition",
+      "public_platform_levels": 1,
+      "relationship": "Open passenger platforms: the south (uptown-boarding) platform end meets the tunnel mouth; at the other end the viaduct passes above local street grade. The headhouse is below the platform deck.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/04001021.pdf#page=4",
+          "label": "NPS registration, historic public section and circulation"
+        },
+        {
+          "url": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/04001021.pdf#page=5",
+          "label": "NPS description of public platform adjoining tunnel mouth"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Dyckman_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "110": {
+      "model_street_from_platform_m": 53.8,
+      "source": "https://www.nyc.gov/html/dot/html/pr2023/dot-search-artists-beautify-street.shtml",
+      "reference": "NYC DOT places the station about 180 feet below street level. Model gap is rounded at St. Nicholas Avenue, not an absolute track elevation.",
+      "vertical_class": "deep_subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Station sits deep below the St. Nicholas Avenue side. The public Broadway pedestrian corridor reaches the station approach from the lower side of the hill; neither entrance establishes an absolute rail elevation.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://www.nyc.gov/html/dot/html/pr2023/dot-search-artists-beautify-street.shtml",
+          "label": "NYC DOT 191st Street public pedestrian connection"
+        },
+        {
+          "url": "https://www.laguardiawagnerarchive.lagcc.cuny.edu/FILES_DOC/WAGNER_FILES/06.021.0058.060284.11.PDF#page=62",
+          "label": "Municipal archive guide, station depth table"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#191st_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": [
+        {
+          "feature": "base_of_track",
+          "offset_ft": -180,
+          "datum": "street level at St. Nicholas Avenue at 191st Street",
+          "source_url": "https://www.laguardiawagnerarchive.lagcc.cuny.edu/FILES_DOC/WAGNER_FILES/06.021.0058.060284.11.PDF#page=62",
+          "qualifiers": "Published street-to-base-of-track distance. DOT rounds the station depth to about the same amount."
+        }
+      ]
+    },
+    "111": {
+      "model_street_from_platform_m": 36.9,
+      "source": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/05000224.pdf#page=10",
+      "reference": "NPS cites 121 feet to the station space; platform datum not specified.",
+      "vertical_class": "deep_subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One passenger platform deck deep under the Washington Heights ridge in a rock-cut vaulted chamber.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/05000224.pdf#page=10",
+          "label": "NPS 181st Street IRT physical description, not the separate IND station"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#181st_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": [
+        {
+          "feature": "barrel_vaulted_station_space",
+          "offset_ft": -121,
+          "datum": "local ground surface above the IRT station",
+          "source_url": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/05000224.pdf#page=10",
+          "qualifiers": "NPS describes the overall station space; no railhead or platform point is identified."
+        }
+      ]
+    },
+    "112": {
+      "model_street_from_platform_m": 32.0,
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=605",
+      "reference": "1 is below A/C. Street gap is a playable estimate, not the escalator/elevator rise.",
+      "vertical_class": "deep_subsurface",
+      "public_platform_levels": 1,
+      "relationship": "IRT platforms occupy a deep rock-cut vault with upper pedestrian crossover bridges, below the IND station and street. Published depth figures do not resolve to a common measured surface/feature; no numeric track elevation assigned.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/05000232",
+          "label": "NPS 168th Street IRT registration"
+        },
+        {
+          "url": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=11",
+          "label": "NY Transit Museum overview of IRT/IND level relationship"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#168th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "142": {
+      "model_street_from_platform_m": 14.15,
+      "source": "https://www.govinfo.gov/content/pkg/GOVPUB-HS5_100-PURL-gpo110213/pdf/GOVPUB-HS5_100-PURL-gpo110213.pdf#page=152",
+      "reference": "FEMA states approximately 50 feet to tracks. The model adds the platform offset before computing street gap.",
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Modern South Ferry terminal below Peter Minuit Plaza; the public entrance/mezzanine sequence reaches the island platform below street.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://www.govinfo.gov/content/pkg/GOVPUB-HS5_100-PURL-gpo110213/pdf/GOVPUB-HS5_100-PURL-gpo110213.pdf#page=152",
+          "label": "FEMA Sandy Mitigation Assessment Team, modern station track depth"
+        },
+        {
+          "url": "https://www.gzconsultants.com/projects/south-ferry-terminal-project/",
+          "label": "MTA project consultant, station under Peter Minuit Plaza"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#South_Ferry",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": [
+        {
+          "feature": "rail_track",
+          "offset_ft": -50,
+          "datum": "local grade at modern South Ferry station, Peter Minuit Plaza",
+          "source_url": "https://www.govinfo.gov/content/pkg/GOVPUB-HS5_100-PURL-gpo110213/pdf/GOVPUB-HS5_100-PURL-gpo110213.pdf#page=152",
+          "qualifiers": "Approximate track depth before Sandy; not a NAVD88 measurement and not the former loop station."
+        }
+      ]
+    },
+    "301": {
+      "environment": "open",
+      "source": "https://www.nycsubway.org/wiki/IRT_Lenox_Avenue_Line",
+      "reference": "The operating passenger platform at Harlem 148 St is near street level and under a building deck, not on a viaduct.",
+      "vertical_class": "surface_covered",
+      "public_platform_levels": 1,
+      "relationship": "Passenger platforms at local terrain grade beside the covered rail property, under a housing deck, with the public headhouse above the platform. Not a buried station box.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://www.nucorskyline.com/file%20library/document%20library/english/case%20studies/cs_148th-street-station.pdf#page=2",
+          "label": "Project supplier case study describes station at grade"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_White_Plains_Road_Line#148th_Street-Lenox_Terminal",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "D20": {
+      "source": "https://data.ny.gov/resource/94fv-bak7.json?station_complex_mrn=167",
+      "reference": "Lower Sixth Avenue level to upper Eighth Avenue: asset ES231 rises 7,417 mm; a specific escalator, not a network survey.",
+      "ind_public_levels": {
+        "name": "W 4 St-Wash Sq",
+        "complex_id": "167",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One lower B/D/F/M deck below the shared mezzanine and upper A/C/E deck, keyed A32.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#West_4th_Street-Washington_Square",
+            "label": "NYC Subway archive, West 4th Street-Washington Square (IND 6th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "escalator_design_rise",
+            "published": "7417 mm (24'-4in)",
+            "datum": "uptown B/D/F/M platform",
+            "subject": "uptown A/C/E platform",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES325",
+              "label": "MTA active escalator asset inventory: ES325",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "millimetres": 7417
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "24' 11in",
+            "datum": "downtown B/D/F/M platform",
+            "subject": "downtown A/C/E platform",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES326",
+              "label": "MTA active escalator asset inventory: ES326",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 24,
+              "inches": 11
+            }
+          }
+        ]
+      }
+    },
+    "D13": {
+      "source": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line",
+      "reference": "B/D platforms at 145 St are below A/C.",
+      "ind_public_levels": {
+        "name": "145 St",
+        "complex_id": "151",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One lower Concourse deck keyed to D13, below the separate A12 Eight Avenue deck.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#145th_Street",
+            "label": "NYC Subway archive, 145th Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "escalator_design_rise",
+            "published": "27'",
+            "datum": "uptown B/D platform",
+            "subject": "mezzanine for 145 St/St Nicholas Avenue",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES116",
+              "label": "MTA active escalator asset inventory: ES116",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 27
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "39'",
+            "datum": "uptown B/D platform",
+            "subject": "mezzanine for 147 St/St Nicholas Avenue",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES115",
+              "label": "MTA active escalator asset inventory: ES115",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 39
+            }
+          }
+        ]
+      }
+    },
+    "106": {
+      "vertical_class": "elevated",
+      "public_platform_levels": 1,
+      "relationship": "Elevated platforms continue from the north end of the Broadway Bridge, whose rail deck lies above the road deck.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://www.nyc.gov/html/dot/html/infrastructure/bridges-harlem.shtml#bway",
+          "label": "NYC DOT Broadway Bridge upper/lower deck description"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#225th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "107": {
+      "vertical_class": "elevated",
+      "public_platform_levels": 1,
+      "relationship": "Elevated side platforms over the street corridor, on the south approach to the Broadway Bridge.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#215th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "108": {
+      "vertical_class": "elevated",
+      "public_platform_levels": 1,
+      "relationship": "Elevated side platforms over the street corridor, north of the Dyckman surface transition.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://commons.wikimedia.org/wiki/File:MTA_NYC_Subway_207th_St._(1)_train_station_view.JPG",
+          "label": "Station photograph"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#207th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "113": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#157th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "114": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#145th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "115": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#137th_Street-City_College",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "116": {
+      "vertical_class": "elevated",
+      "public_platform_levels": 1,
+      "relationship": "Isolated Broadway elevated station centered above the Manhattan Valley arch; subway approaches return underground on both sides. Public mezzanine is under the platforms.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://s-media.nyc.gov/agencies/lpc/lp/1094.pdf#page=3",
+          "label": "NYC Landmarks designation; arch/viaduct geometry"
+        },
+        {
+          "url": "https://tile.loc.gov/storage-services/master/pnp/habshaer/ny/ny0300/ny0387/data/ny0387data.pdf#page=259",
+          "label": "Library of Congress HAER section 12; viaduct approaches"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#125th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": [
+        {
+          "feature": "viaduct_maximum_height",
+          "offset_ft": 54,
+          "datum": "roadway of West 125th Street beneath the arch",
+          "source_url": "https://s-media.nyc.gov/agencies/lpc/lp/1094.pdf#page=3",
+          "qualifiers": "Published maximum height of the viaduct, not an independently surveyed rail or platform level."
+        }
+      ]
+    },
+    "117": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#116th_Street-Columbia_University",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "118": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Cathedral_Parkway/110th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "119": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#103rd_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "120": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One current passenger platform level below the Broadway median headhouse. The historical pedestrian crossunder is below the track deck, not a second passenger platform level.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://www.nyc.gov/assets/planning/download/pdf/about/cpc/100122.pdf#page=2",
+          "label": "NYC Planning Commission, Broadway median station house"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#96th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "121": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#86th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "122": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#79th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "123": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One island-platform level reached from the headhouses in the Broadway median.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://npgallery.nps.gov/AssetDetail/NRIS/04001017",
+          "label": "NPS 72nd Street IRT historic registration"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#72nd_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "124": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#66th_Street-Lincoln_Center",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "125": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One IRT platform level above the IND platform level; public transfer levels differ from the separate train decks.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://www.dattner.com/projects/view/columbus-circle-station/",
+          "label": "Renovation architect archive; common concourse and below-street transfer"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#59th_Street-Columbus_Circle",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "126": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#50th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "127": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Broadway–Seventh Avenue platform deck lies below the Shuttle and above the Flushing line at Times Square.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/04001016.pdf#page=3",
+          "label": "NPS Times Square historic registration; existing station levels"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#42nd_Street/Times_Square",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": [
+        {
+          "feature": "broadway_seventh_avenue_station_level",
+          "offset_ft": -40,
+          "datum": "local street level at the Times Square station complex",
+          "source_url": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/04001016.pdf#page=3",
+          "qualifiers": "NPS physical description (2004 inspection), a station-level reference and not a rail elevation."
+        }
+      ],
+      "model_street_from_platform_m": 12.192
+    },
+    "128": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One combined IRT deck; public connection into Penn Station is through a lower mezzanine.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://esd.ny.gov/sites/default/files/ESC-14-Transportation.pdf#page=110",
+          "label": "Empire State Development, existing Penn Station transit access"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#34th_Street-Penn_Station",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "129": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#28th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "130": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#23rd_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "131": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#18th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "132": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#14th_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "133": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Christopher_Street-Sheridan_Square",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "134": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Houston_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "135": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Canal_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "136": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below street on one passenger platform level; vertical distance not established.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Franklin_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "137": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One public platform deck below the mezzanine and street.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Chambers_Street",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": []
+    },
+    "138": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Platforms below Greenwich Street; two public mezzanines are lower than the platform deck.",
+      "confidence": "published_opening_report",
+      "sources": [
+        {
+          "url": "https://www.georesources.net/cms.php/en/archive/8045/mta-opens-new-subway-station-at-world-trade-center-in-new-york",
+          "label": "Reproduction of opening announcement, 2018"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Cortlandt_Street-World_Trade_Center",
+          "label": "NYCSubway.org station description and photo archive (source for existing Line 1 profile)"
+        }
+      ],
+      "vertical_values": [
+        {
+          "feature": "passenger_platform_deck",
+          "offset_ft": -20,
+          "datum": "local street level at Greenwich Street",
+          "source_url": "https://www.georesources.net/cms.php/en/archive/8045/mta-opens-new-subway-station-at-world-trade-center-in-new-york",
+          "qualifiers": "Opening announcement; street-relative platform depth, not rail elevation."
+        }
+      ],
+      "model_street_from_platform_m": 6.1,
+      "reference": "MTA platform is 20 ft below Greenwich Street."
+    },
+    "139": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Two side platforms on one below-grade passenger deck, with direction-specific access. The engineering survey establishes below-grade but does not publish an elevation or street-to-platform rise.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://www.mta.info/document/73241#page=73",
+          "label": "NYCT public Line 1 station survey, Rector Street (below-grade)"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Rector_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "224": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-grade passenger deck with fare control at the platform level.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_White_Plains_Road_Line#135th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "225": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-grade passenger deck with fare control at the platform level.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_White_Plains_Road_Line#125th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "226": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-grade passenger deck with fare control at the platform level.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_White_Plains_Road_Line#116th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "227": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-grade passenger deck with fare control at the platform level.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_White_Plains_Road_Line#110th_Street-Central_Park_North",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "228": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Deep below-grade IRT passenger platform, below the IND Eighth Avenue lines at the complex. Public approach climbs from platform toward the Broadway/Church Street accesses.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Park_Place",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "229": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below-ground island under William Street; mezzanine access above the platform. This IRT deck lies deeper than the separate Lexington Avenue IRT deck under Broadway.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Fulton_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "230": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below-ground island under William Street, with the public mezzanine above it.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_West_Side_Line#Wall_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "302": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-grade passenger deck with fare control at the platform level.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_White_Plains_Road_Line#145th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "418": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One passenger deck under Broadway; shallower than the separate Broadway–Seventh Avenue IRT deck under William Street.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://grimshaw.global/projects/rail-and-mass-transit/fulton-center/",
+          "label": "Fulton Center architect project reference"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Fulton_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "419": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Two staggered side platforms at the same below-street level, with public pedestrian crossing beneath.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Wall_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "420": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Below-street passenger platforms on one deck; mezzanine and station approaches above.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Bowling_Green",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "621": {
+      "vertical_class": "stacked_subsurface",
+      "public_platform_levels": 2,
+      "relationship": "Two stacked island decks: upper carries northbound platforms, lower southbound platforms. Local and express use the same deck within each direction.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://www.mta.info/document/22126#page=7",
+          "label": "MTA Second Avenue Subway FEIS 5B, existing Lexington Avenue geometry"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#125th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "622": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One public local platform deck below street; the vertical position of other tracks does not create another passenger platform at this stop.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#116th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "623": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One public local platform deck below street; the vertical position of other tracks does not create another passenger platform at this stop.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#110th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "624": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-street level with local and through tracks side by side at the station.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#103rd_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "625": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One passenger deck below the connecting mezzanine; the mezzanine overlooks the tracks.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#96th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "626": {
+      "vertical_class": "stacked_subsurface",
+      "public_platform_levels": 2,
+      "relationship": "Two passenger decks with side platforms: upper local, lower express.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://www.mta.info/document/22126#page=7",
+          "label": "MTA Second Avenue Subway FEIS 5B, existing Lexington Avenue geometry"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#86th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "627": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-street local passenger deck with short stairs up to fare control.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#77th_Street/Lenox_Hill_Hospital",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "628": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-street local platform deck beneath a mezzanine at the south end.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#68th_Street_-_Hunter_College",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "629": {
+      "vertical_class": "stacked_subsurface",
+      "public_platform_levels": 2,
+      "relationship": "IRT local side platforms on the upper deck; IRT express side platforms on the lower deck. The BMT Broadway platform lies between the IRT decks.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://www.mta.info/document/22126#page=8",
+          "label": "MTA Second Avenue Subway FEIS 5B, existing 59th Street station levels"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#59th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "630": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One Lexington local passenger deck below street and fare control; the non-stopping express track level is not a second station platform.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://www.mta.info/document/22126#page=8",
+          "label": "MTA Second Avenue Subway FEIS 5B 51st Street station"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#51st_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "631": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Lexington Avenue islands share a passenger deck below the Shuttle and above the Flushing island at Grand Central.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Grand_Central",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "632": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-street local platform level; local tracks and their platforms are higher than the non-stopping express tracks beside them.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#33rd_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "633": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-street local passenger deck; station fare control at platform level.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#28th_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "634": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-street local passenger deck; station fare control at platform level.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#23rd_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "635": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One curved Lexington Avenue passenger deck under Park Avenue South; public transfer to other line levels does not create a second Lexington platform deck.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#14th_Street/Union_Square",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "636": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-street local passenger deck; station fare control at platform level.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Astor_Place",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "637": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-street local passenger deck; station fare control at platform level.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Bleecker_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "638": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-street local passenger deck; station fare control at platform level.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Spring_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "639": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-street Lexington local platform deck. Other tracks at the interchange belong to separate BMT station components.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Canal_Street",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "640": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-street passenger deck with two active islands.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_East_Side_Line#Brooklyn_Bridge/City_Hall",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "723": {
+      "vertical_class": "deep_subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Deep Flushing Line island inside a rock cavern, below the Lexington Avenue and Shuttle passenger levels. Public mezzanine-to-platform stairs enter through the arch.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://www.gzconsultants.com/projects/grand-central-station-no-7-line-access-improvements-construction-management/",
+          "label": "Project consultant, Flushing Line cavern and public vertical circulation"
+        },
+        {
+          "url": "https://www.governor.ny.gov/news/governor-hochul-announces-opening-new-flushing-line-passageway-grand-central-terminal",
+          "label": "State opening notice for passenger stair and passage"
+        },
+        {
+          "url": "https://www.mta.info/document/192116#page=22",
+          "label": "MTA program report confirms stairs descend from Lexington platforms to Flushing"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_Flushing_Line#Grand_Central",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "724": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "One below-street island deck beneath its own longitudinal mezzanine.",
+      "confidence": "archive",
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_Flushing_Line#5th_Avenue",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "725": {
+      "vertical_class": "deep_subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Flushing island on the deep passenger deck, beneath the IRT Broadway–Seventh Avenue and BMT Broadway station decks and the Shuttle.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/04001016.pdf#page=3",
+          "label": "NPS Times Square historic registration; existing station levels"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_Flushing_Line#Times_Square",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": [
+        {
+          "feature": "flushing_station_level",
+          "offset_ft": -60,
+          "datum": "local street level at the Times Square station complex",
+          "source_url": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/04001016.pdf#page=3",
+          "qualifiers": "NPS physical description (2004 inspection), a station-level reference and not a rail elevation."
+        }
+      ],
+      "model_street_from_platform_m": 18.288
+    },
+    "726": {
+      "vertical_class": "deep_subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Street to upper mezzanine to lower mezzanine to one column-free island-platform deck.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://assets1.cbsnewsstatic.com/i/cbslocal/wp-content/uploads/sites/14578484/2015/09/no-7-extension-fact-sheet.pdf#page=1",
+          "label": "MTA 7 Line Extension opening fact sheet, September 2015 (archived copy)"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_Flushing_Line#34th_Street-Hudson_Yards_(Javits_Center)",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": [
+        {
+          "feature": "upper_mezzanine",
+          "offset_ft": -27.6,
+          "datum": "local street level in MTA opening fact sheet",
+          "source_url": "https://assets1.cbsnewsstatic.com/i/cbslocal/wp-content/uploads/sites/14578484/2015/09/no-7-extension-fact-sheet.pdf#page=1",
+          "qualifiers": "MTA published street-relative value; not an absolute surveyed elevation."
+        },
+        {
+          "feature": "lower_mezzanine",
+          "offset_ft": -109,
+          "datum": "local street level in MTA opening fact sheet",
+          "source_url": "https://assets1.cbsnewsstatic.com/i/cbslocal/wp-content/uploads/sites/14578484/2015/09/no-7-extension-fact-sheet.pdf#page=1",
+          "qualifiers": "MTA published street-relative value; not an absolute surveyed elevation."
+        },
+        {
+          "feature": "passenger_platform_deck",
+          "offset_ft": -125,
+          "datum": "local street level in MTA opening fact sheet",
+          "source_url": "https://assets1.cbsnewsstatic.com/i/cbslocal/wp-content/uploads/sites/14578484/2015/09/no-7-extension-fact-sheet.pdf#page=1",
+          "qualifiers": "MTA published street-relative value; not an absolute surveyed elevation."
+        }
+      ],
+      "model_street_from_platform_m": 38.1,
+      "reference": "MTA opening fact sheet specifies platform deck at 125 ft below street."
+    },
+    "901": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Grand Central Shuttle public deck lies above the Lexington Avenue and Flushing line platforms.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://www.mta.info/document/85841#page=5",
+          "label": "MTA Capital Program report, Shuttle reconstruction"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_Times_Square-Grand_Central_Shuttle#2021_Updates",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": []
+    },
+    "902": {
+      "vertical_class": "subsurface",
+      "public_platform_levels": 1,
+      "relationship": "Times Square Shuttle public deck over the Broadway–Seventh Avenue and Flushing platform levels.",
+      "confidence": "primary",
+      "sources": [
+        {
+          "url": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/04001016.pdf#page=3",
+          "label": "NPS Times Square historic registration; existing station levels"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IRT_Times_Square-Grand_Central_Shuttle#2021_Updates",
+          "label": "NYCSubway.org station description and photo archive"
+        }
+      ],
+      "vertical_values": [
+        {
+          "feature": "shuttle_station_level",
+          "offset_ft": -20,
+          "datum": "local street level at the Times Square station complex",
+          "source_url": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/04001016.pdf#page=3",
+          "qualifiers": "NPS physical description (2004 inspection), a station-level reference and not a rail elevation."
+        }
+      ],
+      "model_street_from_platform_m": 6.096
+    },
+    "A02": {
+      "ind_public_levels": {
+        "name": "Inwood-207 St",
+        "complex_id": "143",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#207th_Street",
+            "label": "NYC Subway archive, 207th Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A03": {
+      "ind_public_levels": {
+        "name": "Dyckman St",
+        "complex_id": "144",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Dyckman_Street-200th_Street",
+            "label": "NYC Subway archive, Dyckman Street-200th Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A05": {
+      "ind_public_levels": {
+        "name": "190 St",
+        "complex_id": "145",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One deep-bore public deck; separate upper Fort Washington Avenue and lower Bennett Avenue approaches mean ground level is not one universal entrance datum.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#190th_Street-Overlook_Terrace",
+            "label": "NYC Subway archive, 190th Street-Overlook Terrace (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/05000225.pdf#page=5",
+            "label": "National Register inventory and NYCT Historic Properties Survey: approximately 140 feet below street surface",
+            "authority": "primary"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "reported_station_depth",
+            "published": "approximately 140 ft",
+            "datum": "street surface above IND 190 St; Fort Washington Avenue corridor",
+            "subject": "IND station in the deep bore",
+            "source": {
+              "url": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/05000225.pdf#page=5",
+              "label": "National Register inventory and NYCT Historic Properties Survey: approximately 140 feet below street surface",
+              "authority": "primary"
+            },
+            "approximate": true,
+            "notes": "NRHP write-up describes the station as a whole, not surveyed top of rail or the lower east entrance.",
+            "components": {
+              "feet": 140
+            }
+          }
+        ]
+      },
+      "model_street_from_platform_m": 42.7,
+      "reference": "MTA describes an upper Fort Washington Avenue entrance served by elevators, and a passage ramped down to Bennett Avenue. The roughly 140 ft figure refers to the upper entrance, not Bennett.",
+      "source": "https://www.mta.info/document/116356#page=2",
+      "keep_street_difference": true
+    },
+    "A06": {
+      "ind_public_levels": {
+        "name": "181 St",
+        "complex_id": "146",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One deep public deck beneath a suspended full-length pedestrian concourse; the measured escalator is between mezzanines only.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#181st_Street",
+            "label": "NYC Subway archive, 181st Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://s3.amazonaws.com/NARAprodstorage/lz/electronic-records/rg-079/NPS_NY/05000233.pdf#page=4",
+            "label": "National Register: steel pedestrian concourse suspended above the IND platforms",
+            "authority": "primary"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "escalator_design_rise",
+            "published": "15824 mm (51'-11in)",
+            "datum": "lower 181 St IND mezzanine",
+            "subject": "upper mezzanine for 181 St/Fort Washington Avenue",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES118",
+              "label": "MTA active escalator asset inventory: ES118",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "millimetres": 15824
+            }
+          }
+        ]
+      }
+    },
+    "A07": {
+      "ind_public_levels": {
+        "name": "175 St",
+        "complex_id": "147",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#175th_Street-George_Washington_Bridge_Bus_Terminal",
+            "label": "NYC Subway archive, 175th Street-George Washington Bridge Bus Terminal (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A09": {
+      "ind_public_levels": {
+        "name": "168 St",
+        "complex_id": "605",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "IND A/C islands occupy a public deck above the old IRT 1 station; no exact surveyed deck difference established.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#168th_Street",
+            "label": "NYC Subway archive, 168th Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=11",
+            "label": "New York Transit Museum: IND platform level above old Line 1 station",
+            "authority": "primary"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "reported_station_depth",
+            "published": "approximately 80 ft",
+            "datum": "street surface above IND 168 St",
+            "subject": "IND A/C island platforms",
+            "source": {
+              "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#168th_Street",
+              "label": "NYC Subway archive, 168th Street (IND 8th Avenue Line)",
+              "authority": "secondary_station_archive"
+            },
+            "approximate": true,
+            "notes": "Not an absolute vertical datum and not the deeper IRT Line 1 deck.",
+            "components": {
+              "feet": 80
+            }
+          }
+        ]
+      }
+    },
+    "A10": {
+      "ind_public_levels": {
+        "name": "163 St-Amsterdam Av",
+        "complex_id": "149",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#163rd_Street-Amsterdam_Avenue",
+            "label": "NYC Subway archive, 163rd Street-Amsterdam Avenue (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A11": {
+      "ind_public_levels": {
+        "name": "155 St",
+        "complex_id": "150",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#155th_Street",
+            "label": "NYC Subway archive, 155th Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A12": {
+      "ind_public_levels": {
+        "name": "145 St",
+        "complex_id": "151",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One upper IND deck keyed to A12, over the separate lower Concourse deck keyed to D13.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#145th_Street",
+            "label": "NYC Subway archive, 145th Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "D12": {
+      "ind_public_levels": {
+        "name": "155 St",
+        "complex_id": "220",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_Concourse_Line#155th_Street-8th_Avenue",
+            "label": "NYC Subway archive, 155th Street-8th Avenue (IND Concourse Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A14": {
+      "ind_public_levels": {
+        "name": "135 St",
+        "complex_id": "152",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#135th_Street",
+            "label": "NYC Subway archive, 135th Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A15": {
+      "ind_public_levels": {
+        "name": "125 St",
+        "complex_id": "153",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#125th_Street",
+            "label": "NYC Subway archive, 125th Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A16": {
+      "ind_public_levels": {
+        "name": "116 St",
+        "complex_id": "154",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#116th_Street",
+            "label": "NYC Subway archive, 116th Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A17": {
+      "ind_public_levels": {
+        "name": "Cathedral Pkwy (110 St)",
+        "complex_id": "155",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#110th_Street-Cathedral_Parkway",
+            "label": "NYC Subway archive, 110th Street-Cathedral Parkway (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A18": {
+      "ind_public_levels": {
+        "name": "103 St",
+        "complex_id": "156",
+        "environment": "underground",
+        "station_platform_levels": "stacked",
+        "platform_level_notes": "Uptown on upper deck; downtown on lower deck; each public side platform lies to the west of its local and express tracks.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#103rd_Street",
+            "label": "NYC Subway archive, 103rd Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=6",
+            "label": "New York Transit Museum: Central Park West stacked cross-section",
+            "authority": "primary"
+          }
+        ],
+        "published_measurements": []
+      },
+      "public_platform_levels": 2
+    },
+    "A19": {
+      "ind_public_levels": {
+        "name": "96 St",
+        "complex_id": "157",
+        "environment": "underground",
+        "station_platform_levels": "stacked",
+        "platform_level_notes": "Uptown on upper deck; downtown on lower deck; each public side platform lies to the west of its local and express tracks.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#96th_Street",
+            "label": "NYC Subway archive, 96th Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#103rd_Street",
+            "label": "NYC Subway archive, 103rd Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=6",
+            "label": "New York Transit Museum: Central Park West stacked cross-section",
+            "authority": "primary"
+          }
+        ],
+        "published_measurements": []
+      },
+      "public_platform_levels": 2
+    },
+    "A20": {
+      "ind_public_levels": {
+        "name": "86 St",
+        "complex_id": "158",
+        "environment": "underground",
+        "station_platform_levels": "stacked",
+        "platform_level_notes": "Uptown on upper deck; downtown on lower deck; each public side platform lies to the west of its local and express tracks.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#86th_Street",
+            "label": "NYC Subway archive, 86th Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#103rd_Street",
+            "label": "NYC Subway archive, 103rd Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=6",
+            "label": "New York Transit Museum: Central Park West stacked cross-section",
+            "authority": "primary"
+          }
+        ],
+        "published_measurements": []
+      },
+      "public_platform_levels": 2
+    },
+    "A21": {
+      "ind_public_levels": {
+        "name": "81 St-Museum of Natural History",
+        "complex_id": "159",
+        "environment": "underground",
+        "station_platform_levels": "stacked",
+        "platform_level_notes": "Uptown on upper deck; downtown on lower deck; each public side platform lies to the west of its local and express tracks.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#81st_Street-Museum_of_Natural_History",
+            "label": "NYC Subway archive, 81st Street-Museum of Natural History (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#103rd_Street",
+            "label": "NYC Subway archive, 103rd Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=6",
+            "label": "New York Transit Museum: Central Park West stacked cross-section",
+            "authority": "primary"
+          }
+        ],
+        "published_measurements": []
+      },
+      "public_platform_levels": 2
+    },
+    "A22": {
+      "ind_public_levels": {
+        "name": "72 St",
+        "complex_id": "160",
+        "environment": "underground",
+        "station_platform_levels": "stacked",
+        "platform_level_notes": "Uptown on upper deck; downtown on lower deck; each public side platform lies to the west of its local and express tracks.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#72nd_Street",
+            "label": "NYC Subway archive, 72nd Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#103rd_Street",
+            "label": "NYC Subway archive, 103rd Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=6",
+            "label": "New York Transit Museum: Central Park West stacked cross-section",
+            "authority": "primary"
+          }
+        ],
+        "published_measurements": []
+      },
+      "public_platform_levels": 2
+    },
+    "A24": {
+      "ind_public_levels": {
+        "name": "59 St-Columbus Circle",
+        "complex_id": "614",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "Two in-service passenger islands on one IND deck below the IRT 1/2 platform level. Exclude the disused center island as a normal boarding platform.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#59th_Street-Columbus_Circle",
+            "label": "NYC Subway archive, 59th Street-Columbus Circle (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A25": {
+      "ind_public_levels": {
+        "name": "50 St",
+        "complex_id": "162",
+        "environment": "underground",
+        "station_platform_levels": "stacked",
+        "platform_level_notes": "Upper Eighth Avenue platforms; lower Queens Boulevard platforms. Longitudinally staggered.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#50th_Street",
+            "label": "NYC Subway archive, 50th Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES264X",
+            "label": "MTA inventory: downtown E deck connects upward to the C deck; no rise listed",
+            "authority": "primary"
+          }
+        ],
+        "published_measurements": []
+      },
+      "public_platform_levels": 2
+    },
+    "A27": {
+      "ind_public_levels": {
+        "name": "42 St-Port Authority Bus Terminal",
+        "complex_id": "611",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service IND deck. Historically separate lower platform is permanently closed, not a public deck.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#42nd_Street-Port_Authority_Bus_Terminal",
+            "label": "NYC Subway archive, 42nd Street-Port Authority Bus Terminal (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=12",
+            "label": "New York Transit Museum: active station and closed former lower deck",
+            "authority": "primary"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "reported_station_depth",
+            "published": "approximately 30 ft",
+            "datum": "local street level for the Eighth Avenue IND station",
+            "subject": "in-service Eighth Avenue IND station",
+            "source": {
+              "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#42nd_Street-Port_Authority_Bus_Terminal",
+              "label": "NYC Subway archive, 42nd Street-Port Authority Bus Terminal (IND 8th Avenue Line)",
+              "authority": "secondary_station_archive"
+            },
+            "approximate": true,
+            "notes": "Archive lists ±10 ft; do not compare zeroes with entrances across the Times Square complex.",
+            "components": {
+              "feet": 30
+            }
+          }
+        ]
+      }
+    },
+    "A28": {
+      "ind_public_levels": {
+        "name": "34 St-Penn Station",
+        "complex_id": "164",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#34th_Street-Penn_Station",
+            "label": "NYC Subway archive, 34th Street-Penn Station (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A30": {
+      "ind_public_levels": {
+        "name": "23 St",
+        "complex_id": "165",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#23rd_Street",
+            "label": "NYC Subway archive, 23rd Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A31": {
+      "ind_public_levels": {
+        "name": "14 St",
+        "complex_id": "618",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One public IND deck adjacent to the separate L01 terminus; known paid links do not by themselves prove relative track levels.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#14th_Street",
+            "label": "NYC Subway archive, 14th Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "reported_station_depth",
+            "published": "approximately 20 ft",
+            "datum": "14 St street level, exact corner not named",
+            "subject": "Eighth Avenue IND station",
+            "source": {
+              "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#14th_Street",
+              "label": "NYC Subway archive, 14th Street (IND 8th Avenue Line)",
+              "authority": "secondary_station_archive"
+            },
+            "approximate": true,
+            "notes": "Secondary estimate for the station, not a surveyed platform slab.",
+            "components": {
+              "feet": 20
+            }
+          }
+        ]
+      }
+    },
+    "A32": {
+      "ind_public_levels": {
+        "name": "W 4 St-Wash Sq",
+        "complex_id": "167",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One upper A/C/E deck, then shared mezzanine, then lower B/D/F/M D20 deck.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#West_4th_Street-Washington_Square",
+            "label": "NYC Subway archive, West 4th Street-Washington Square (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A33": {
+      "ind_public_levels": {
+        "name": "Spring St",
+        "complex_id": "168",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Spring_Street",
+            "label": "NYC Subway archive, Spring Street (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A34": {
+      "ind_public_levels": {
+        "name": "Canal St",
+        "complex_id": "169",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Canal_Street-Holland_Tunnel",
+            "label": "NYC Subway archive, Canal Street-Holland Tunnel (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "A36": {
+      "ind_public_levels": {
+        "name": "Chambers St",
+        "complex_id": "624",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One A/C deck in Chambers–WTC complex; public E terminal E01 is a separate station deck geometrically.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Chambers_Street-World_Trade_Center",
+            "label": "NYC Subway archive, Chambers Street-World Trade Center (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "reported_station_depth",
+            "published": "approximately 20 ft",
+            "datum": "street above Chambers–World Trade Center complex",
+            "subject": "Chambers Street A/C platform",
+            "source": {
+              "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Chambers_Street-World_Trade_Center",
+              "label": "NYC Subway archive, Chambers Street-World Trade Center (IND 8th Avenue Line)",
+              "authority": "secondary_station_archive"
+            },
+            "approximate": true,
+            "notes": "Archive lists values as approximate within ±10 ft.",
+            "components": {
+              "feet": 20
+            }
+          }
+        ]
+      }
+    },
+    "E01": {
+      "ind_public_levels": {
+        "name": "World Trade Center",
+        "complex_id": "624",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One E terminal deck, separately identified within the Chambers–WTC complex; not WTC Cortlandt line 1.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Chambers_Street-World_Trade_Center",
+            "label": "NYC Subway archive, Chambers Street-World Trade Center (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "reported_station_depth",
+            "published": "approximately 20 ft",
+            "datum": "street above Chambers–World Trade Center complex; same small-area depth table as Chambers A/C",
+            "subject": "E terminal platform",
+            "source": {
+              "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Chambers_Street-World_Trade_Center",
+              "label": "NYC Subway archive, Chambers Street-World Trade Center (IND 8th Avenue Line)",
+              "authority": "secondary_station_archive"
+            },
+            "approximate": true,
+            "notes": "Archive values ±10 ft; this is not proof of an equal surveyed slab elevation.",
+            "components": {
+              "feet": 20
+            }
+          }
+        ]
+      }
+    },
+    "A38": {
+      "ind_public_levels": {
+        "name": "Fulton St",
+        "complex_id": "628",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One A/C island; transfer mezzanine and lower Dey Street public concourse are separate levels and not A/C rail-floor elevation.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Broadway%2FNassau_Street_(Fulton_Street)",
+            "label": "NYC Subway archive, Broadway/Nassau Street (Fulton Street) (IND 8th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "escalator_design_rise",
+            "published": "17' 2in",
+            "datum": "A/C/J/Z transfer mezzanine",
+            "subject": "2/3 mezzanine at William St/Fulton St",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES368",
+              "label": "MTA active escalator asset inventory: ES368",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 17,
+              "inches": 2
+            }
+          }
+        ]
+      }
+    },
+    "F16": {
+      "ind_public_levels": {
+        "name": "East Broadway",
+        "complex_id": "234",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#East_Broadway",
+            "label": "NYC Subway archive, East Broadway (IND 6th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "escalator_design_rise",
+            "published": "29' 8 3/4in",
+            "datum": "F island platform",
+            "subject": "mezzanine for East Broadway/Rutgers Street exit",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES329",
+              "label": "MTA active escalator asset inventory: ES329",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 29,
+              "inches": 8.75
+            }
+          }
+        ]
+      }
+    },
+    "D22": {
+      "ind_public_levels": {
+        "name": "Grand St",
+        "complex_id": "231",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#Grand_Street",
+            "label": "NYC Subway archive, Grand Street (IND 6th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "M18": {
+      "ind_public_levels": {
+        "name": "Delancey St-Essex St",
+        "complex_id": "625",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "BMT deck above F15 IND, connected through IND passenger mezzanine.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/BMT_Nassau_Street-Jamaica_Line#Essex_Street",
+            "label": "NYC Subway archive, Essex Street (BMT Nassau Street-Jamaica Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "F15": {
+      "ind_public_levels": {
+        "name": "Delancey St-Essex St",
+        "complex_id": "625",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "IND F passenger deck below Essex Street BMT M18; public intermediate mezzanine connects them. See separate southeast direct escalator and northeast mezzanine escalator.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#Delancey_Street",
+            "label": "NYC Subway archive, Delancey Street (IND 6th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "escalator_design_rise",
+            "published": "38'",
+            "datum": "uptown F platform",
+            "subject": "Delancey Street/Essex Street southeast street corner",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES328",
+              "label": "MTA active escalator asset inventory: ES328",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 38
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "27'",
+            "datum": "IND-assigned mezzanine",
+            "subject": "Delancey Street/Essex Street northeast street corner",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES327",
+              "label": "MTA active escalator asset inventory: ES327",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 27
+            }
+          }
+        ]
+      }
+    },
+    "F14": {
+      "ind_public_levels": {
+        "name": "2 Av",
+        "complex_id": "232",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#2nd_Avenue",
+            "label": "NYC Subway archive, 2nd Avenue (IND 6th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "D21": {
+      "ind_public_levels": {
+        "name": "Broadway-Lafayette St",
+        "complex_id": "619",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One Sixth Avenue deck; the uptown 6 deck at Bleecker Street is above it, joined by a specifically measured escalator.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#Broadway-Lafayette",
+            "label": "NYC Subway archive, Broadway-Lafayette (IND 6th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "escalator_design_rise",
+            "published": "23' 7 3/4in",
+            "datum": "uptown B/D/F/M island",
+            "subject": "uptown 6 platform",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES300",
+              "label": "MTA active escalator asset inventory: ES300",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 23,
+              "inches": 7.75
+            }
+          }
+        ]
+      }
+    },
+    "D19": {
+      "ind_public_levels": {
+        "name": "14 St",
+        "complex_id": "601",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One Sixth Avenue local passenger deck; Canarsie L platform L02 is below it, and the non-stopping Sixth Avenue express tracks are not a public station deck here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#14th_Street",
+            "label": "NYC Subway archive, 14th Street (IND 6th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "D18": {
+      "ind_public_levels": {
+        "name": "23 St",
+        "complex_id": "228",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One local passenger deck. The PATH infrastructure between the two local roads and the lower non-stopping IND express tunnels do not create additional public IND decks.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#23rd_Street",
+            "label": "NYC Subway archive, 23rd Street (IND 6th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "D17": {
+      "ind_public_levels": {
+        "name": "34 St-Herald Sq",
+        "complex_id": "607",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "Public IND below BMT Broadway and PATH at the Herald Square crossing; IND approaches dip in the middle. Escalator elevations vary by landing, not a single flat station datum.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#34th_Street-Herald_Square",
+            "label": "NYC Subway archive, 34th Street-Herald Square (IND 6th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "reported_station_depth",
+            "published": "approximately 40 ft",
+            "datum": "street level over 34 St/Sixth Avenue complex",
+            "subject": "IND Sixth Avenue platforms",
+            "source": {
+              "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#34th_Street-Herald_Square",
+              "label": "NYC Subway archive, 34th Street-Herald Square (IND 6th Avenue Line)",
+              "authority": "secondary_station_archive"
+            },
+            "approximate": true,
+            "notes": "Archive estimates ±10 ft; station profile dips across Broadway.",
+            "components": {
+              "feet": 40
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "30'",
+            "datum": "uptown B/D/F/M platform",
+            "subject": "Broadway-line mezzanine served by this escalator",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES229",
+              "label": "MTA active escalator asset inventory: ES229",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 30
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "29'",
+            "datum": "uptown B/D/F/M platform",
+            "subject": "Broadway-line mezzanine served by this escalator",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES233",
+              "label": "MTA active escalator asset inventory: ES233",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 29
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "30'",
+            "datum": "downtown B/D/F/M platform",
+            "subject": "mezzanine to street and Broadway-line service",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES232",
+              "label": "MTA active escalator asset inventory: ES232",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 30
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "28'",
+            "datum": "downtown B/D/F/M platform",
+            "subject": "Broadway-line mezzanine served by this escalator",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES235",
+              "label": "MTA active escalator asset inventory: ES235",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 28
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "12'",
+            "datum": "PATH mezzanine",
+            "subject": "32 St/Sixth Avenue intermediate mezzanine",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES223",
+              "label": "MTA active escalator asset inventory: ES223",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 12
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "13'",
+            "datum": "32 St/Sixth Avenue intermediate mezzanine",
+            "subject": "32 St/Sixth Avenue northwest street corner",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES221",
+              "label": "MTA active escalator asset inventory: ES221",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 13
+            }
+          }
+        ]
+      }
+    },
+    "D16": {
+      "ind_public_levels": {
+        "name": "42 St-Bryant Pk",
+        "complex_id": "609",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "IND station deck lies below the 42 St Shuttle and above the Flushing Line 7. Do not interpret the public passage from the Shuttle as an IND rail level.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#42nd_Street-Bryant_Park",
+            "label": "NYC Subway archive, 42nd Street-Bryant Park (IND 6th Avenue Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=4",
+            "label": "New York Transit Museum: 42 Street cross-section and relative deck order",
+            "authority": "primary"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "D15": {
+      "ind_public_levels": {
+        "name": "47-50 Sts-Rockefeller Ctr",
+        "complex_id": "225",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#47-50th_Street-Rockefeller_Center",
+            "label": "NYC Subway archive, 47-50th Street-Rockefeller Center (IND 6th Avenue Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "D14": {
+      "ind_public_levels": {
+        "name": "7 Av",
+        "complex_id": "277",
+        "environment": "underground",
+        "station_platform_levels": "stacked",
+        "platform_level_notes": "Two island decks: downtown-train island above uptown-train island; no verified whole-station depth for lower deck.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_Queens_Boulevard_Line#7th_Avenue-53rd_Street",
+            "label": "NYC Subway archive, 7th Avenue-53rd Street (IND Queens Boulevard Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "reported_station_depth",
+            "published": "approximately 30 ft",
+            "datum": "street level over Seventh Avenue–53 St, exact corner not named",
+            "subject": "upper downtown platform",
+            "source": {
+              "url": "https://www.nycsubway.org/wiki/IND_Queens_Boulevard_Line#7th_Avenue-53rd_Street",
+              "label": "NYC Subway archive, 7th Avenue-53rd Street (IND Queens Boulevard Line)",
+              "authority": "secondary_station_archive"
+            },
+            "approximate": true,
+            "notes": "No lower-deck measurement inferred.",
+            "components": {
+              "feet": 30
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "24'",
+            "datum": "downtown/upper platform",
+            "subject": "53 St/Seventh Avenue exit mezzanine",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES237",
+              "label": "MTA active escalator asset inventory: ES237",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 24
+            }
+          }
+        ]
+      },
+      "public_platform_levels": 2
+    },
+    "F11": {
+      "ind_public_levels": {
+        "name": "Lexington Av/53 St",
+        "complex_id": "612",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One deep E/F island below the Lexington Avenue local transfer mezzanine. No numeric depth shared with the 51 St IRT platform.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_Queens_Boulevard_Line#Lexington_Avenue-53rd_Street",
+            "label": "NYC Subway archive, Lexington Avenue-53rd Street (IND Queens Boulevard Line)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "reported_station_depth",
+            "published": "approximately 80 ft",
+            "datum": "street level over Lexington Avenue–53 St, exact corner not named",
+            "subject": "E/F station",
+            "source": {
+              "url": "https://www.nycsubway.org/wiki/IND_Queens_Boulevard_Line#Lexington_Avenue-53rd_Street",
+              "label": "NYC Subway archive, Lexington Avenue-53rd Street (IND Queens Boulevard Line)",
+              "authority": "secondary_station_archive"
+            },
+            "approximate": true,
+            "notes": "Secondary approximate station depth, separate from official 56-ft mezzanine escalator rise.",
+            "components": {
+              "feet": 80
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "56'",
+            "datum": "E/F island",
+            "subject": "6-service mezzanine at 53 St/Lexington Avenue",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES269",
+              "label": "MTA active escalator asset inventory: ES269",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 56
+            }
+          }
+        ]
+      }
+    },
+    "F12": {
+      "ind_public_levels": {
+        "name": "5 Av/53 St",
+        "complex_id": "276",
+        "environment": "underground",
+        "station_platform_levels": "stacked",
+        "platform_level_notes": "Two single-track side-platform decks: Manhattan-bound upper, Queens-bound lower.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/IND_Queens_Boulevard_Line#5th_Avenue-53rd_Street",
+            "label": "NYC Subway archive, 5th Avenue-53rd Street (IND Queens Boulevard Line)",
+            "authority": "secondary_station_archive"
+          },
+          {
+            "url": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/gem/12_feis.pdf#page=166",
+            "label": "NYC Planning FEIS: existing Madison/Fifth Avenue mezzanines and two Fifth Avenue–53 Street platform levels",
+            "authority": "primary"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "reported_station_depth",
+            "published": "approximately 60 ft",
+            "datum": "street above East 53 St; exact reference corner not identified",
+            "subject": "upper Manhattan-bound side platform",
+            "source": {
+              "url": "https://www.nycsubway.org/wiki/IND_Queens_Boulevard_Line#5th_Avenue-53rd_Street",
+              "label": "NYC Subway archive, 5th Avenue-53rd Street (IND Queens Boulevard Line)",
+              "authority": "secondary_station_archive"
+            },
+            "approximate": true,
+            "notes": "Secondary reported platform depth; do not substitute for official individual escalator rises.",
+            "components": {
+              "feet": 60
+            }
+          },
+          {
+            "kind": "reported_station_depth",
+            "published": "approximately 80 ft",
+            "datum": "street above East 53 St; exact reference corner not identified",
+            "subject": "lower Queens-bound side platform",
+            "source": {
+              "url": "https://www.nycsubway.org/wiki/IND_Queens_Boulevard_Line#5th_Avenue-53rd_Street",
+              "label": "NYC Subway archive, 5th Avenue-53rd Street (IND Queens Boulevard Line)",
+              "authority": "secondary_station_archive"
+            },
+            "approximate": true,
+            "notes": "Secondary reported platform depth; do not substitute for official individual escalator rises.",
+            "components": {
+              "feet": 80
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "48'",
+            "datum": "downtown/upper platform",
+            "subject": "mezzanine for Fifth Avenue and 53rd Street",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES239",
+              "label": "MTA active escalator asset inventory: ES239",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 48
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "40'-9in",
+            "datum": "downtown/upper platform",
+            "subject": "Madison Avenue and 53rd Street mezzanine",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES242",
+              "label": "MTA active escalator asset inventory: ES242",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 40,
+              "inches": 9
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "41'",
+            "datum": "downtown/upper platform",
+            "subject": "Madison Avenue and 53rd Street exit mezzanine (paired asset lists a different rise)",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES241",
+              "label": "MTA active escalator asset inventory: ES241",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 41
+            }
+          }
+        ]
+      },
+      "public_platform_levels": 2
+    },
+    "B10": {
+      "ind_public_levels": {
+        "name": "57 St",
+        "complex_id": "224",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One in-service public platform deck; no numeric station depth established here.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/63rd_Street_Tunnel_and_the_Second_Avenue_Subway#57th_Street",
+            "label": "NYC Subway archive, 57th Street (63rd Street Tunnel and the Second Avenue Subway)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": []
+      }
+    },
+    "B08": {
+      "ind_public_levels": {
+        "name": "Lexington Av/63 St",
+        "complex_id": "223",
+        "environment": "underground",
+        "station_platform_levels": "stacked",
+        "platform_level_notes": "Public downtown/Manhattan-bound island above public uptown/Queens-bound island; both currently open passenger decks. See named Lexington-side escalator landings.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/63rd_Street_Tunnel_and_the_Second_Avenue_Subway#Lexington_Avenue%2F63rd_Street",
+            "label": "NYC Subway archive, Lexington Avenue/63rd Street (63rd Street Tunnel and the Second Avenue Subway)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "escalator_design_rise",
+            "published": "26'",
+            "datum": "Lexington Avenue upper mezzanine",
+            "subject": "Lexington Avenue/63 St northwest street corner",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES402",
+              "label": "MTA active escalator asset inventory: ES402",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 26
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "28'",
+            "datum": "Lexington Avenue intermediate mezzanine",
+            "subject": "Lexington Avenue upper mezzanine",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES403",
+              "label": "MTA active escalator asset inventory: ES403",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 28
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "25'11 3/4",
+            "datum": "Lexington Avenue lower mezzanine",
+            "subject": "Lexington Avenue intermediate mezzanine",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES406",
+              "label": "MTA active escalator asset inventory: ES406",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 25,
+              "inches": 11.75
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "18'10 5/8",
+            "datum": "downtown platform",
+            "subject": "Lexington Avenue lower mezzanine",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES408",
+              "label": "MTA active escalator asset inventory: ES408",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 18,
+              "inches": 10.625
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "38'6in",
+            "datum": "uptown/Queens-bound platform",
+            "subject": "Lexington Avenue lower mezzanine",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES410",
+              "label": "MTA active escalator asset inventory: ES410",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 38,
+              "inches": 6
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "9611mm (31' 6 3/8in)",
+            "datum": "Third Avenue mezzanine",
+            "subject": "Third Avenue/63 St southeast street corner",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES459",
+              "label": "MTA active escalator asset inventory: ES459",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "millimetres": 9611
+            }
+          }
+        ]
+      },
+      "public_platform_levels": 2
+    },
+    "B06": {
+      "ind_public_levels": {
+        "name": "Roosevelt Island",
+        "complex_id": "222",
+        "environment": "underground",
+        "station_platform_levels": "single",
+        "platform_level_notes": "One island-borough public deck with two side platforms at the same service level; separately named lower and intermediate mezzanines rise toward West Road.",
+        "sources": [
+          {
+            "url": "https://www.nycsubway.org/wiki/63rd_Street_Tunnel_and_the_Second_Avenue_Subway#Roosevelt_Island",
+            "label": "NYC Subway archive, Roosevelt Island (63rd Street Tunnel and the Second Avenue Subway)",
+            "authority": "secondary_station_archive"
+          }
+        ],
+        "published_measurements": [
+          {
+            "kind": "reported_station_depth",
+            "published": "approximately 100 ft",
+            "datum": "ground level above Roosevelt Island station; no spot-grade benchmark",
+            "subject": "Roosevelt Island subway station",
+            "source": {
+              "url": "https://www.nycsubway.org/wiki/63rd_Street_Tunnel_and_the_Second_Avenue_Subway#Roosevelt_Island",
+              "label": "NYC Subway archive, Roosevelt Island (63rd Street Tunnel and the Second Avenue Subway)",
+              "authority": "secondary_station_archive"
+            },
+            "approximate": true,
+            "notes": "Archive describes approximate depth; official escalator segment endpoint values are distinct and not interchangeable.",
+            "components": {
+              "feet": 100
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "14'",
+            "datum": "Manhattan-bound platform",
+            "subject": "lower mezzanine",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES420",
+              "label": "MTA active escalator asset inventory: ES420",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 14
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "14'",
+            "datum": "Queens-bound platform",
+            "subject": "lower mezzanine",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES419",
+              "label": "MTA active escalator asset inventory: ES419",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 14
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "36'",
+            "datum": "lower mezzanine",
+            "subject": "intermediate mezzanine",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES416",
+              "label": "MTA active escalator asset inventory: ES416",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 36
+            }
+          },
+          {
+            "kind": "escalator_design_rise",
+            "published": "38'",
+            "datum": "intermediate mezzanine",
+            "subject": "West Road exit",
+            "source": {
+              "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES413",
+              "label": "MTA active escalator asset inventory: ES413",
+              "authority": "primary"
+            },
+            "approximate": false,
+            "notes": "vertical rise; published rise between these specific landings, not a surveyed or station-wide depth.",
+            "components": {
+              "feet": 38
+            }
+          }
+        ]
+      }
+    },
+    "R16": {
+      "model_street_from_platform_m": 15.24
+    }
+  },
+  "notes": [
+    "Measured features keep their own street, platform, or equipment datums; do not combine them into a survey profile.",
+    "Union of IRT and IND research layers; the BMT sources are maintained separately."
+  ],
+  "ind_relative_groups": [
+    {
+      "name": "Central Park West stacked locals",
+      "order_high_to_low": [
+        [
+          "A22:uptown_platform",
+          "A21:uptown_platform",
+          "A20:uptown_platform",
+          "A19:uptown_platform",
+          "A18:uptown_platform"
+        ],
+        [
+          "A22:downtown_platform",
+          "A21:downtown_platform",
+          "A20:downtown_platform",
+          "A19:downtown_platform",
+          "A18:downtown_platform"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=6",
+          "label": "Transit Museum diagram and text: the two stacked levels",
+          "authority": "primary"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#103rd_Street",
+          "label": "NYC Subway archive, 103rd Street (IND 8th Avenue Line)",
+          "authority": "secondary_station_archive"
+        }
+      ],
+      "notes": "Ordering is paired locally at each station, not an assertion that a particular deck is level along the five-station corridor."
+    },
+    {
+      "name": "145 Street IND",
+      "order_high_to_low": [
+        [
+          "A12:Eighth_Avenue_platforms"
+        ],
+        [
+          "D13:Concourse_platforms"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=10",
+          "label": "Transit Museum: upper Eighth Avenue deck and lower Concourse deck",
+          "authority": "primary"
+        }
+      ]
+    },
+    {
+      "name": "168 Street Broadway",
+      "order_high_to_low": [
+        [
+          "A09:IND_platforms"
+        ],
+        [
+          "112:IRT_Line_1_platforms"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=11",
+          "label": "Transit Museum: IND built above existing IRT",
+          "authority": "primary"
+        }
+      ]
+    },
+    {
+      "name": "50 Street Eighth Avenue",
+      "order_high_to_low": [
+        [
+          "A25:Eighth_Avenue_platforms"
+        ],
+        [
+          "A25:Queens_Boulevard_platforms"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#50th_Street",
+          "label": "NYC Subway archive, 50th Street (IND 8th Avenue Line)",
+          "authority": "secondary_station_archive"
+        },
+        {
+          "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES264X",
+          "label": "MTA inventory: downtown E deck connects upward to the C deck; no rise listed",
+          "authority": "primary"
+        }
+      ],
+      "notes": "Upper and lower platforms are longitudinally offset; do not clone identical station footprints."
+    },
+    {
+      "name": "59 Street Columbus Circle",
+      "order_high_to_low": [
+        [
+          "125:IRT_platforms"
+        ],
+        [
+          "A24:IND_platforms"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#59th_Street-Columbus_Circle",
+          "label": "NYC Subway archive, 59th Street-Columbus Circle (IND 8th Avenue Line)",
+          "authority": "secondary_station_archive"
+        },
+        {
+          "url": "https://www.dattner.com/projects/view/columbus-circle-station/",
+          "label": "Dattner Architects: existing IRT and IND platforms with public connections",
+          "authority": "primary"
+        }
+      ]
+    },
+    {
+      "name": "West 4 Street Washington Square",
+      "order_high_to_low": [
+        [
+          "A32:Eighth_Avenue_platforms"
+        ],
+        [
+          "public_mezzanine"
+        ],
+        [
+          "D20:Sixth_Avenue_platforms"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#West_4th_Street-Washington_Square",
+          "label": "NYC Subway archive, West 4th Street-Washington Square (IND 8th Avenue Line)",
+          "authority": "secondary_station_archive"
+        },
+        {
+          "url": "https://www.mta.info/document/87246#page=2",
+          "label": "MTA: escalator replacement and separate platform levels",
+          "authority": "primary"
+        },
+        {
+          "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES325",
+          "label": "MTA: uptown platform-to-platform vertical connector",
+          "authority": "primary"
+        }
+      ]
+    },
+    {
+      "name": "42 Street Bryant Park and Fifth Avenue",
+      "order_high_to_low": [
+        [
+          "Times_Square_shuttle_tracks_at_crossing"
+        ],
+        [
+          "D16:Sixth_Avenue_platforms"
+        ],
+        [
+          "724:Flushing_Line_platform"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=4",
+          "label": "Transit Museum: 42 Street cross-section—Shuttle over IND, 7 below",
+          "authority": "primary"
+        }
+      ],
+      "notes": "The shuttle passes above but has no Bryant Park platform. Its Times Square platform is elsewhere; this is a local crossing constraint."
+    },
+    {
+      "name": "Times Square and Port Authority",
+      "order_high_to_low": [
+        [
+          "street_and_paid_passage_access"
+        ],
+        [
+          "A27:active_IND_platforms"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nyc.gov/assets/planning/download/pdf/about/cpc/240353.pdf#page=13",
+          "label": "NYC Planning: existing mezzanine corridor at 42 St",
+          "authority": "primary"
+        },
+        {
+          "url": "https://www.nytransitmuseum.org/wp-content/uploads/2023/09/Deep-Dive-IND-Tour-Backgrounder.pdf#page=12",
+          "label": "Transit Museum: one active IND deck and former closed lower platform",
+          "authority": "primary"
+        }
+      ],
+      "notes": "Do not impose a survey-level equality or strict cross-complex order between the IND deck under Eighth Avenue and the IRT/BMT decks under other avenues."
+    },
+    {
+      "name": "Fifth Avenue 53 Street",
+      "order_high_to_low": [
+        [
+          "F12:Manhattan_bound_platform"
+        ],
+        [
+          "F12:Queens_bound_platform"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/gem/12_feis.pdf#page=166",
+          "label": "NYC Planning existing upper and lower side platforms",
+          "authority": "primary"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_Queens_Boulevard_Line#5th_Avenue-53rd_Street",
+          "label": "NYC Subway archive, 5th Avenue-53rd Street (IND Queens Boulevard Line)",
+          "authority": "secondary_station_archive"
+        }
+      ]
+    },
+    {
+      "name": "Seventh Avenue 53 Street",
+      "order_high_to_low": [
+        [
+          "D14:downtown_platform"
+        ],
+        [
+          "D14:uptown_platform"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_Queens_Boulevard_Line#7th_Avenue-53rd_Street",
+          "label": "NYC Subway archive, 7th Avenue-53rd Street (IND Queens Boulevard Line)",
+          "authority": "secondary_station_archive"
+        },
+        {
+          "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES237",
+          "label": "MTA: downtown platform and local mezzanine",
+          "authority": "primary"
+        }
+      ]
+    },
+    {
+      "name": "Lexington Avenue 63 Street",
+      "order_high_to_low": [
+        [
+          "B08:Lexington_upper_mezzanine"
+        ],
+        [
+          "B08:Lexington_intermediate_mezzanine"
+        ],
+        [
+          "B08:Lexington_lower_mezzanine"
+        ],
+        [
+          "B08:downtown_platform"
+        ],
+        [
+          "B08:uptown_platform"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/63rd_Street_Tunnel_and_the_Second_Avenue_Subway#Lexington_Avenue%2F63rd_Street",
+          "label": "NYC Subway archive, Lexington Avenue/63rd Street (63rd Street Tunnel and the Second Avenue Subway)",
+          "authority": "secondary_station_archive"
+        },
+        {
+          "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES408",
+          "label": "MTA: Lexington lower mezzanine to downtown platform",
+          "authority": "primary"
+        },
+        {
+          "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES410",
+          "label": "MTA: Lexington lower mezzanine to uptown platform",
+          "authority": "primary"
+        }
+      ],
+      "notes": "This refers to the named west/ Lexington landing chain. Third Avenue street and mezzanine are not a shared survey zero."
+    },
+    {
+      "name": "Lexington Avenue 53 Street and 51 Street",
+      "order_high_to_low": [
+        [
+          "630:transfer_mezzanine"
+        ],
+        [
+          "F11:E_F_island"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES269",
+          "label": "MTA: transfer from 6 mezzanine down to E/F platform",
+          "authority": "primary"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_Queens_Boulevard_Line#Lexington_Avenue-53rd_Street",
+          "label": "NYC Subway archive, Lexington Avenue-53rd Street (IND Queens Boulevard Line)",
+          "authority": "secondary_station_archive"
+        }
+      ],
+      "notes": "Constraint ties the mezzanine to the E/F platform; it does not assert an exact IRT rail ordinate."
+    },
+    {
+      "name": "14 Street Sixth Avenue",
+      "order_high_to_low": [
+        [
+          "D19:IND_local_platforms"
+        ],
+        [
+          "public_intermediate_mezzanine"
+        ],
+        [
+          "L02:Canarsie_platform"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#14th_Street",
+          "label": "NYC Subway archive, 14th Street (IND 6th Avenue Line)",
+          "authority": "secondary_station_archive"
+        },
+        {
+          "url": "https://www.mta.info/document/157731#page=21",
+          "label": "MTA: lift upgrades in the linked Sixth/Seventh Avenue complex",
+          "authority": "primary"
+        }
+      ],
+      "notes": "Does not infer IRT 132 elevation from the corridor alone."
+    },
+    {
+      "name": "34 Street Herald Square",
+      "order_high_to_low": [
+        [
+          "R17:Broadway_BMT_platforms"
+        ],
+        [
+          "PATH_public_platforms"
+        ],
+        [
+          "D17:Sixth_Avenue_IND_platforms"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#34th_Street-Herald_Square",
+          "label": "NYC Subway archive, 34th Street-Herald Square (IND 6th Avenue Line)",
+          "authority": "secondary_station_archive"
+        },
+        {
+          "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES229",
+          "label": "MTA: separate BMT-side mezzanine and Sixth Avenue platform",
+          "authority": "primary"
+        }
+      ],
+      "notes": "The order describes the crossing/south complex; multiple paid and unpaid circulation paths exist. PATH is not a subway fare connection."
+    },
+    {
+      "name": "Broadway–Lafayette and Bleecker Street",
+      "order_high_to_low": [
+        [
+          "637:uptown_6_platform"
+        ],
+        [
+          "D21:uptown_IND_platform"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES300",
+          "label": "MTA: direct platform-to-platform escalator endpoint elevations",
+          "authority": "primary"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#Broadway-Lafayette",
+          "label": "NYC Subway archive, Broadway-Lafayette (IND 6th Avenue Line)",
+          "authority": "secondary_station_archive"
+        }
+      ],
+      "notes": "The measurement applies to the uptown connection only."
+    },
+    {
+      "name": "Delancey Street and Essex Street",
+      "order_high_to_low": [
+        [
+          "M18:BMT_platforms"
+        ],
+        [
+          "IND_connecting_mezzanine"
+        ],
+        [
+          "F15:IND_platforms"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/BMT_Nassau_Street-Jamaica_Line#Essex_Street",
+          "label": "NYC Subway archive, Essex Street (BMT Nassau Street-Jamaica Line)",
+          "authority": "secondary_station_archive"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#Delancey_Street",
+          "label": "NYC Subway archive, Delancey Street (IND 6th Avenue Line)",
+          "authority": "secondary_station_archive"
+        },
+        {
+          "url": "https://en.wikipedia.org/wiki/Delancey_Street/Essex_Street_station#Station_layout",
+          "label": "Documented public deck order and intermediate mezzanine",
+          "authority": "secondary_layout_reference"
+        }
+      ]
+    },
+    {
+      "name": "Chambers Street and WTC",
+      "order_high_to_low": [
+        [
+          "A36:Chambers_AC_deck",
+          "E01:World_Trade_Center_E_deck"
+        ],
+        [
+          "228:Park_Place_IRT_deck"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Chambers_Street-World_Trade_Center",
+          "label": "NYC Subway archive, Chambers Street-World Trade Center (IND 8th Avenue Line)",
+          "authority": "secondary_station_archive"
+        },
+        {
+          "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES301",
+          "label": "MTA: Park Place IRT deck to complex mezzanine",
+          "authority": "primary"
+        }
+      ],
+      "notes": "The two IND decks are separate; table indicates similar shallow depths with broad tolerance, not one exact plane. Cortlandt R/W is a separate connected level with no absolute depth asserted here."
+    },
+    {
+      "name": "Fulton Street transfer mezzanines",
+      "order_high_to_low": [
+        [
+          "229:William_Street_IRT_mezzanine"
+        ],
+        [
+          "A38_M22:transfer_mezzanine"
+        ],
+        [
+          "A38:IND_platform"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES368",
+          "label": "MTA: A/C/J/Z transfer mezzanine up to William Street 2/3 mezzanine",
+          "authority": "primary"
+        },
+        {
+          "url": "https://www.nycsubway.org/wiki/IND_8th_Avenue_Line#Broadway%2FNassau_Street_(Fulton_Street)",
+          "label": "NYC Subway archive, Broadway/Nassau Street (Fulton Street) (IND 8th Avenue Line)",
+          "authority": "secondary_station_archive"
+        },
+        {
+          "url": "https://s-media.nyc.gov/agencies/lpc/arch_reports/1104.pdf#page=3",
+          "label": "NYC Landmarks: separately constructed Dey Street public concourse",
+          "authority": "primary"
+        }
+      ],
+      "notes": "The verified 17 ft 2 in rise is mezzanine-to-mezzanine only. J/Z upper and lower boarding levels and Dey Street corridor are not assigned an absolute platform datum here."
+    },
+    {
+      "name": "Roosevelt Island West Road public access",
+      "order_high_to_low": [
+        [
+          "West_Road_street_entrance"
+        ],
+        [
+          "intermediate_mezzanine"
+        ],
+        [
+          "lower_mezzanine"
+        ],
+        [
+          "B06:platforms"
+        ]
+      ],
+      "sources": [
+        {
+          "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES413",
+          "label": "MTA: intermediate mezzanine to West Road",
+          "authority": "primary"
+        },
+        {
+          "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES416",
+          "label": "MTA: lower-to-intermediate mezzanine",
+          "authority": "primary"
+        },
+        {
+          "url": "https://data.ny.gov/resource/94fv-bak7.json?equipment_code=ES420",
+          "label": "MTA: platform to lower mezzanine",
+          "authority": "primary"
+        }
+      ],
+      "notes": "Three segment rises are not published as a single street-to-platform survey number."
+    }
+  ],
+  "ind_unresolved_groups": [
+    {
+      "complex": "14 Street / Eighth Avenue",
+      "items": [
+        "A31",
+        "L01"
+      ],
+      "reason": "Public paid connection verified; no directly supported exact vertical relationship added here."
+    },
+    {
+      "complex": "Fulton Street",
+      "items": [
+        "A38",
+        "M22",
+        "229",
+        "418"
+      ],
+      "reason": "Precise relative ordering of all boarding surfaces and a common grade datum need a surveyed section; mezzanine order above is verified."
+    }
+  ]
+}

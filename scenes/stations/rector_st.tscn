@@ -1,0 +1,16 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/stations/rector_st.glb" id="1"]
+
+[node name="RectorSt" type="Node3D"]
+metadata/gtfs_stop_id = "139"
+metadata/latitude = 40.707513
+metadata/longitude = -74.013783
+
+[node name="Model" parent="." instance=ExtResource("1")]
+
+[node name="UptownTrack" type="Marker3D" parent="."]
+position = Vector3(1.905, 0, 0)
+
+[node name="DowntownTrack" type="Marker3D" parent="."]
+position = Vector3(-1.905, 0, 0)

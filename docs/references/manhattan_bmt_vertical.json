@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "scope": "Modern public station platforms only. A null gap is not a measurement; do not infer a 3D route profile.",
+  "profiles": {
+    "M22": {
+      "name": "Fulton St",
+      "form": "stacked_side",
+      "levels": [
+        {"id": "M22_upper", "direction": "Broad St-bound", "platforms": 1},
+        {"id": "M22_lower", "direction": "Jamaica-bound via Williamsburg Bridge", "platforms": 1}
+      ],
+      "sources": ["mta_assets", "mta_fulton", "fulton_board", "fulton_archive"]
+    },
+    "R23": {
+      "name": "Canal St",
+      "form": "side",
+      "platforms": 2,
+      "alignment": "Broadway local",
+      "sources": ["canal_feis_plan"]
+    },
+    "Q01": {
+      "name": "Canal St",
+      "form": "side",
+      "platforms": 2,
+      "alignment": "Broadway bridge service along Canal Street",
+      "sources": ["canal_feis_plan"]
+    },
+    "M20": {
+      "name": "Canal St",
+      "form": "island",
+      "public_platforms": 1,
+      "alignment": "Nassau Street Line under Centre Street",
+      "sources": ["canal_feis_plan", "canal_feis_text"]
+    },
+    "B08": {
+      "name": "Lexington Av/63 St",
+      "form": "stacked_island",
+      "levels": [
+        {"id": "B08_upper", "direction": "Downtown / Manhattan-bound", "platforms": 1},
+        {"id": "B08_lower", "direction": "Uptown / Queens-bound", "platforms": 1}
+      ],
+      "sources": ["mta_assets", "sas_feis"]
+    }
+  },
+  "vertical_pairs": [
+    {
+      "upper": "B08_upper",
+      "lower": "B08_lower",
+      "gap_m": 5.978525,
+      "confidence": "official_shared_escalator_landing_difference",
+      "basis": "Same named public lower mezzanine. ES407/408 rise 18 ft 10 5/8 in to downtown; ES409/410 rise 38 ft 6 in to the uptown/Queens-bound platform. Subtract the listed rises, not measured elevations.",
+      "sources": ["mta_assets"]
+    },
+    {
+      "upper": "M22_upper",
+      "lower": "M22_lower",
+      "gap_m": null,
+      "confidence": "order_only",
+      "sources": ["mta_assets", "mta_fulton", "fulton_board", "fulton_archive"]
+    },
+    {
+      "upper": "R23",
+      "lower": "Q01",
+      "gap_m": null,
+      "confidence": "order_only",
+      "sources": ["canal_feis_plan"]
+    },
+    {
+      "upper": "639",
+      "lower": "Q01",
+      "gap_m": null,
+      "confidence": "order_only",
+      "sources": ["canal_feis_text"]
+    },
+    {
+      "upper": "M20",
+      "lower": "Q01",
+      "gap_m": null,
+      "confidence": "order_from_public_walk_with_documented_connection",
+      "sources": ["canal_walk", "canal_feis_plan", "canal_feis_text"]
+    }
+  ],
+  "public_connections": [
+    {"a": "M22_upper", "b": "A38", "evidence": "ES/EL inventory EL719 and MTA public transfer diagrams. No cross-platform vertical gap.", "sources": ["mta_assets", "mta_fulton"]},
+    {"a": "M22_lower", "b": "A38", "evidence": "EL720 inventory connects A/C with the Brooklyn/Jamaica-bound J/Z concourse. Landing is not explicitly an A/C platform datum.", "sources": ["mta_assets", "mta_fulton"]},
+    {"a": "M20", "b": "Q01", "evidence": "NYC FEIS documents public stairs to both Q01 side platforms; no measured rise.", "sources": ["canal_feis_text", "canal_feis_plan"]}
+  ],
+  "unresolved_pairs": [
+    {"a": "M20", "b": "R23", "reason": "No verified modern platform order or metric gap in these sources."},
+    {"a": "M22", "b": "A38", "reason": "Public transfer documented, but cited civil elevations are mezzanine/concourse, not comparable platform elevations."}
+  ],
+  "reference_planes": [
+    {"id": "R23_design_local", "depth_m": 6.641592, "status": "proposed_elevator_design_reference_only", "basis": "June 2026 presentation sheets 76/77: local street-level proposed elevator floor elevation 111.62 ft versus northbound platform proposed boarding pad 89.83 ft. Not an as-built survey or measured gap.", "sources": ["canal_lpc"]},
+    {"id": "B08_upper_escalator_chain", "depth_m": 30.133925, "status": "sum_of_catalog_escalator_rises_only", "basis": "NW Lexington & 63rd public entrance through mezzanines, not surveyed floor depths.", "sources": ["mta_assets"]},
+    {"id": "B08_lower_escalator_chain", "depth_m": 36.11245, "status": "sum_of_catalog_escalator_rises_only", "basis": "NW Lexington & 63rd public entrance through mezzanines, not surveyed floor depths.", "sources": ["mta_assets"]}
+  ],
+  "sources": {
+    "mta_assets": {"label": "MTA Subway Elevator and Escalator Asset Inventory", "url": "https://data.ny.gov/Transportation/MTA-Subway-Elevator-and-Escalator-Asset-Inventory/94fv-bak7"},
+    "mta_fulton": {"label": "MTA Fulton Street public construction and transfer brochure, Jan 2010 (archived copy)", "url": "https://secondavenuesagas.com/images/Fulton%20St%20Bro.pdf#page=1"},
+    "fulton_board": {"label": "Transit Board final design as contemporaneously reported, May 25 1930", "url": "https://www.nytimes.com/1930/05/25/archives/station-of-3-levels-for-nassau-st-tube-transit-board-reveals-plans.html"},
+    "fulton_archive": {"label": "NYCSubway.org BMT Nassau station archive, corroborates directional levels", "url": "https://www.nycsubway.org/wiki/BMT_Nassau_Street-Jamaica_Line#Fulton_Street"},
+    "canal_feis_text": {"label": "NYC DCP SoHo/NoHo FEIS, ch. 14, p. 14-22", "url": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/14-feis.pdf#page=28"},
+    "canal_feis_plan": {"label": "NYC DCP SoHo/NoHo FEIS, ch. 14, Fig. 14-7", "url": "https://www.nyc.gov/assets/planning/download/pdf/applicants/env-review/soho-noho/14-feis.pdf#page=29"},
+    "canal_walk": {"label": "On-location public Canal Street walkthrough, entrance and fare-paid corridors", "url": "https://www.youtube.com/watch?v=8lyfjbgAl9s"},
+    "canal_lpc": {"label": "277 Canal Street LPC presentation, 23 June 2026, drawings 76-77", "url": "https://www.nyc.gov/assets/lpc/downloads/pdf/presentation-materials/20260623/277-Canal-Street.pdf#page=79"},
+    "sas_feis": {"label": "MTA Second Avenue Subway FEIS ch. 3, Lexington/63 St public station levels", "url": "https://www.mta.info/document/22106#page=59"}
+  }
+}

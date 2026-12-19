@@ -1,0 +1,142 @@
+{
+  "cab-207-st" : {
+    "atlas" : "display",
+    "height" : 72,
+    "width" : 320,
+    "x" : 182,
+    "y" : 265
+  },
+  "cab-route-a" : {
+    "atlas" : "display",
+    "height" : 154,
+    "width" : 154,
+    "x" : 12,
+    "y" : 265
+  },
+  "closed-end-warning" : {
+    "atlas" : "print",
+    "height" : 208,
+    "width" : 136,
+    "x" : 864,
+    "y" : 283
+  },
+  "door-hold" : {
+    "atlas" : "print",
+    "height" : 46,
+    "width" : 428,
+    "x" : 12,
+    "y" : 283
+  },
+  "door-lean" : {
+    "atlas" : "print",
+    "height" : 46,
+    "width" : 428,
+    "x" : 12,
+    "y" : 345
+  },
+  "fcsd-207-st" : {
+    "atlas" : "display",
+    "height" : 232,
+    "width" : 1000,
+    "x" : 12,
+    "y" : 12
+  },
+  "priority" : {
+    "atlas" : "print",
+    "height" : 100,
+    "width" : 384,
+    "x" : 460,
+    "y" : 283
+  },
+  "saloon-207-st" : {
+    "atlas" : "display",
+    "height" : 57,
+    "width" : 476,
+    "x" : 518,
+    "y" : 357
+  },
+  "serial-4065" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 12,
+    "y" : 12
+  },
+  "serial-4066" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 264,
+    "y" : 12
+  },
+  "serial-4067" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 516,
+    "y" : 12
+  },
+  "serial-4068" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 768,
+    "y" : 12
+  },
+  "serial-4069" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 12,
+    "y" : 101
+  },
+  "serial-4070" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 264,
+    "y" : 101
+  },
+  "serial-4071" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 516,
+    "y" : 101
+  },
+  "serial-4072" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 768,
+    "y" : 101
+  },
+  "serial-4073" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 12,
+    "y" : 190
+  },
+  "serial-4074" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 264,
+    "y" : 190
+  },
+  "side-207-st" : {
+    "atlas" : "display",
+    "height" : 76,
+    "width" : 476,
+    "x" : 518,
+    "y" : 265
+  },
+  "step" : {
+    "atlas" : "print",
+    "height" : 92,
+    "width" : 384,
+    "x" : 460,
+    "y" : 399
+  }
+}

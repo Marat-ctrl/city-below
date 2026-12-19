@@ -1,0 +1,104 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/walk_preview.gd" id="1_walk"]
+[ext_resource type="Shader" path="res://materials/preview_floor.gdshader" id="2_floor"]
+
+[ext_resource type="Script" path="res://scripts/r142_ride.gd" id="3_ride"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
+sky_top_color = Color(0.19, 0.30, 0.46, 1)
+sky_horizon_color = Color(0.62, 0.70, 0.78, 1)
+sky_curve = 0.22
+ground_bottom_color = Color(0.14, 0.17, 0.22, 1)
+ground_horizon_color = Color(0.62, 0.70, 0.78, 1)
+sun_angle_max = 18.0
+sun_curve = 0.13
+
+[sub_resource type="Sky" id="PreviewSky"]
+sky_material = SubResource("SkyMaterial")
+
+[sub_resource type="Environment" id="WorldEnvironment"]
+background_mode = 2
+sky = SubResource("PreviewSky")
+ambient_light_source = 3
+ambient_light_color = Color(0.89, 0.92, 0.97, 1)
+ambient_light_energy = 0.45
+reflected_light_source = 2
+tonemap_mode = 3
+tonemap_white = 1.0
+
+[sub_resource type="ShaderMaterial" id="GroundMaterial"]
+shader = ExtResource("2_floor")
+
+[sub_resource type="PlaneMesh" id="GroundMesh"]
+material = SubResource("GroundMaterial")
+size = Vector2(150, 150)
+
+[sub_resource type="CameraAttributesPractical" id="CameraExposure"]
+exposure_multiplier = 1.0
+
+[sub_resource type="BoxShape3D" id="GroundShape"]
+size = Vector3(150, 0.4, 150)
+
+[sub_resource type="CapsuleShape3D" id="WalkerShape"]
+radius = 0.33
+height = 1.78
+
+[node name="World" type="Node3D"]
+
+[node name="Environment" type="WorldEnvironment" parent="."]
+environment = SubResource("WorldEnvironment")
+camera_attributes = SubResource("CameraExposure")
+
+[node name="Preview" type="Node3D" parent="."]
+
+[node name="Ground" type="MeshInstance3D" parent="Preview"]
+mesh = SubResource("GroundMesh")
+
+[node name="GroundBody" type="StaticBody3D" parent="Preview"]
+position = Vector3(0, -0.2, 0)
+
+[node name="Collider" type="CollisionShape3D" parent="Preview/GroundBody"]
+shape = SubResource("GroundShape")
+
+[node name="Sun" type="DirectionalLight3D" parent="Preview"]
+rotation_degrees = Vector3(-42, -32, 0)
+light_color = Color(1, 0.89, 0.76, 1)
+light_energy = 1.05
+shadow_enabled = true
+directional_shadow_max_distance = 28.0
+
+[node name="Walker" type="CharacterBody3D" parent="Preview"]
+position = Vector3(4.10, 1.245, 26.45)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("1_walk")
+
+[node name="Collider" type="CollisionShape3D" parent="Preview/Walker"]
+position = Vector3(0, 0.89, 0)
+shape = SubResource("WalkerShape")
+
+[node name="Camera" type="Camera3D" parent="Preview/Walker"]
+position = Vector3(0, 1.65, 0)
+rotation_degrees = Vector3(-12, 0, 0)
+current = true
+fov = 70.0
+near = 0.05
+far = 165.0
+
+[node name="Controls" type="CanvasLayer" parent="Preview/Walker"]
+
+[node name="Help" type="Label" parent="Preview/Walker/Controls"]
+offset_left = 22.0
+offset_top = 18.0
+theme_override_colors/font_outline_color = Color(0.06, 0.08, 0.12, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 17
+text = "Кликни в сцену для управления"
+mouse_filter = 2
+
+[node name="Stations" type="Node3D" parent="."]
+
+[node name="Tracks" type="Node3D" parent="."]
+
+[node name="Ride" type="Node3D" parent="Tracks"]
+script = ExtResource("3_ride")

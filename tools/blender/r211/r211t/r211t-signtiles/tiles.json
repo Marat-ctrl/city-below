@@ -1,0 +1,149 @@
+{
+  "cab-church-av" : {
+    "atlas" : "display",
+    "height" : 72,
+    "width" : 320,
+    "x" : 182,
+    "y" : 353
+  },
+  "cab-court-sq" : {
+    "atlas" : "display",
+    "height" : 72,
+    "width" : 320,
+    "x" : 182,
+    "y" : 265
+  },
+  "cab-route-g" : {
+    "atlas" : "display",
+    "height" : 154,
+    "width" : 154,
+    "x" : 12,
+    "y" : 265
+  },
+  "door-hold" : {
+    "atlas" : "print",
+    "height" : 46,
+    "width" : 428,
+    "x" : 12,
+    "y" : 283
+  },
+  "door-lean" : {
+    "atlas" : "print",
+    "height" : 46,
+    "width" : 428,
+    "x" : 12,
+    "y" : 345
+  },
+  "fcsd-court-sq" : {
+    "atlas" : "display",
+    "height" : 232,
+    "width" : 1000,
+    "x" : 12,
+    "y" : 12
+  },
+  "priority" : {
+    "atlas" : "print",
+    "height" : 100,
+    "width" : 384,
+    "x" : 460,
+    "y" : 283
+  },
+  "saloon-court-sq" : {
+    "atlas" : "display",
+    "height" : 57,
+    "width" : 476,
+    "x" : 518,
+    "y" : 357
+  },
+  "serial-4040" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 12,
+    "y" : 12
+  },
+  "serial-4041" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 264,
+    "y" : 12
+  },
+  "serial-4042" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 516,
+    "y" : 12
+  },
+  "serial-4043" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 768,
+    "y" : 12
+  },
+  "serial-4044" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 12,
+    "y" : 101
+  },
+  "serial-4045" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 264,
+    "y" : 101
+  },
+  "serial-4046" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 516,
+    "y" : 101
+  },
+  "serial-4047" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 768,
+    "y" : 101
+  },
+  "serial-4048" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 12,
+    "y" : 190
+  },
+  "serial-4049" : {
+    "atlas" : "print",
+    "height" : 76,
+    "width" : 228,
+    "x" : 264,
+    "y" : 190
+  },
+  "side-church-av" : {
+    "atlas" : "display",
+    "height" : 68,
+    "width" : 476,
+    "x" : 518,
+    "y" : 430
+  },
+  "side-court-sq" : {
+    "atlas" : "display",
+    "height" : 76,
+    "width" : 476,
+    "x" : 518,
+    "y" : 265
+  },
+  "step" : {
+    "atlas" : "print",
+    "height" : 92,
+    "width" : 384,
+    "x" : 460,
+    "y" : 399
+  }
+}

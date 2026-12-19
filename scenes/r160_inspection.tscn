@@ -1,0 +1,26 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/trains/r211_preview.gd" id="1"]
+
+[node name="R160Inspection" type="Node3D"]
+script = ExtResource("1")
+inspection_title = "R160B"
+asset_prefix = "res://assets/trains/r160/r160"
+car_pitch = 18.352
+floor_y = 1.1557
+body_half_width = 1.524
+body_half_length = 9.02
+roof_y = 3.665
+platform_edge = 1.65175
+door_width = 1.27
+door_height = 1.905
+leaf_travel = 0.648
+cab_partition_z = -7.22
+first_car_number = 8843
+has_red_guard_light = true
+cab_left_bays = PackedFloat32Array(-6.00, -1.70, 2.59, 6.88)
+cab_right_bays = PackedFloat32Array(-6.00, -1.70, 2.59, 6.88)
+intermediate_left_bays = PackedFloat32Array(-6.74, -2.25, 2.25, 6.74)
+intermediate_right_bays = PackedFloat32Array(-6.74, -2.25, 2.25, 6.74)
+cab_medium_path = "res://assets/trains/r160/r160-cab-mid.glb"
+intermediate_medium_path = "res://assets/trains/r160/r160-intermediate-mid.glb"

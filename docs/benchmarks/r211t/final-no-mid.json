@@ -1,0 +1,214 @@
+{
+	"adapter": "Apple M3",
+	"captured_renderer": true,
+	"display": "macOS",
+	"godot": "4.7.2-stable (official)",
+	"interior_distance_lod": false,
+	"middle_enabled": false,
+	"samples_per_case": 12,
+	"scenarios": [
+		{
+			"forced_draw_cpu_us": {
+				"p50": 4153.0,
+				"p95": 4404.0
+			},
+			"godot_allocator_bytes": 41562510,
+			"name": "five_orbit_lead",
+			"process_rss_bytes": 305774592,
+			"rendered_draw_calls": {
+				"p50": 250.0,
+				"p95": 250.0
+			},
+			"rendered_objects": {
+				"p50": 285.0,
+				"p95": 285.0
+			},
+			"rendered_primitives": {
+				"p50": 231088.0,
+				"p95": 231088.0
+			},
+			"reported_video_memory_bytes": 82005107,
+			"script_tick_us": {
+				"p50": 10.0,
+				"p95": 18.0
+			},
+			"selected_cars": {
+				"far": 3,
+				"high": 2,
+				"mid": 0
+			},
+			"selected_train_surfaces_before_culling": 242,
+			"selected_train_triangles_before_culling": 255932
+		},
+		{
+			"forced_draw_cpu_us": {
+				"p50": 2264.0,
+				"p95": 2370.0
+			},
+			"godot_allocator_bytes": 41567378,
+			"name": "five_orbit_wide",
+			"process_rss_bytes": 304136192,
+			"rendered_draw_calls": {
+				"p50": 80.0,
+				"p95": 80.0
+			},
+			"rendered_objects": {
+				"p50": 80.0,
+				"p95": 80.0
+			},
+			"rendered_primitives": {
+				"p50": 32180.0,
+				"p95": 32180.0
+			},
+			"reported_video_memory_bytes": 82005107,
+			"script_tick_us": {
+				"p50": 6.0,
+				"p95": 10.0
+			},
+			"selected_cars": {
+				"far": 5,
+				"high": 0,
+				"mid": 0
+			},
+			"selected_train_surfaces_before_culling": 72,
+			"selected_train_triangles_before_culling": 32912
+		},
+		{
+			"forced_draw_cpu_us": {
+				"p50": 2207.0,
+				"p95": 2578.0
+			},
+			"godot_allocator_bytes": 41571806,
+			"name": "five_platform",
+			"process_rss_bytes": 304103424,
+			"rendered_draw_calls": {
+				"p50": 86.0,
+				"p95": 86.0
+			},
+			"rendered_objects": {
+				"p50": 94.0,
+				"p95": 94.0
+			},
+			"rendered_primitives": {
+				"p50": 102224.0,
+				"p95": 102224.0
+			},
+			"reported_video_memory_bytes": 82005107,
+			"script_tick_us": {
+				"p50": 5.0,
+				"p95": 6.0
+			},
+			"selected_cars": {
+				"far": 3,
+				"high": 2,
+				"mid": 0
+			},
+			"selected_train_surfaces_before_culling": 242,
+			"selected_train_triangles_before_culling": 255932
+		},
+		{
+			"forced_draw_cpu_us": {
+				"p50": 4123.0,
+				"p95": 4529.0
+			},
+			"godot_allocator_bytes": 41602566,
+			"name": "five_inside_through_aisle",
+			"process_rss_bytes": 304791552,
+			"rendered_draw_calls": {
+				"p50": 469.0,
+				"p95": 469.0
+			},
+			"rendered_objects": {
+				"p50": 543.0,
+				"p95": 543.0
+			},
+			"rendered_primitives": {
+				"p50": 481182.0,
+				"p95": 481182.0
+			},
+			"reported_video_memory_bytes": 82005107,
+			"script_tick_us": {
+				"p50": 4.0,
+				"p95": 4.0
+			},
+			"selected_cars": {
+				"far": 0,
+				"high": 5,
+				"mid": 0
+			},
+			"selected_train_surfaces_before_culling": 493,
+			"selected_train_triangles_before_culling": 592536
+		},
+		{
+			"forced_draw_cpu_us": {
+				"p50": 1607.0,
+				"p95": 2136.0
+			},
+			"godot_allocator_bytes": 43059326,
+			"name": "ten_orbit_wide",
+			"process_rss_bytes": 306675712,
+			"rendered_draw_calls": {
+				"p50": 152.0,
+				"p95": 152.0
+			},
+			"rendered_objects": {
+				"p50": 152.0,
+				"p95": 152.0
+			},
+			"rendered_primitives": {
+				"p50": 64192.0,
+				"p95": 64192.0
+			},
+			"reported_video_memory_bytes": 82011251,
+			"script_tick_us": {
+				"p50": 8.0,
+				"p95": 10.0
+			},
+			"selected_cars": {
+				"far": 10,
+				"high": 0,
+				"mid": 0
+			},
+			"selected_train_surfaces_before_culling": 144,
+			"selected_train_triangles_before_culling": 65824
+		},
+		{
+			"forced_draw_cpu_us": {
+				"p50": 3262.0,
+				"p95": 3365.0
+			},
+			"godot_allocator_bytes": 43111210,
+			"name": "ten_inside_second_unit",
+			"process_rss_bytes": 306823168,
+			"rendered_draw_calls": {
+				"p50": 469.0,
+				"p95": 469.0
+			},
+			"rendered_objects": {
+				"p50": 543.0,
+				"p95": 543.0
+			},
+			"rendered_primitives": {
+				"p50": 482718.0,
+				"p95": 482718.0
+			},
+			"reported_video_memory_bytes": 82011251,
+			"script_tick_us": {
+				"p50": 5.0,
+				"p95": 6.0
+			},
+			"selected_cars": {
+				"far": 5,
+				"high": 5,
+				"mid": 0
+			},
+			"selected_train_surfaces_before_culling": 565,
+			"selected_train_triangles_before_culling": 625448
+		}
+	],
+	"scene": "res://scenes/r211t_preview.tscn",
+	"viewport": [
+		1600,
+		900
+	]
+}

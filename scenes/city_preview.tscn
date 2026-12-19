@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/manhattan/manhattan_preview.gd" id="1_preview"]
+
+[node name="CityPreview" type="Node3D"]
+script = ExtResource("1_preview")
+citywide_mode = true
+allow_unready_live_stock = true
+live_stock_by_path = {
+"2:0": "R142",
+"4:0": "R142",
+"4:1": "R142",
+"5:0": "R142",
+"5:1": "R142",
+"5:2": "R142",
+"E:0": "R160B",
+"E:1": "R160B",
+"F:0": "R160B",
+"F:1": "R160B",
+"FX:0": "R160B",
+"R:0": "R160B",
+"R:1": "R160B",
+"A:0": "R211A",
+"A:1": "R211A",
+"A:2": "R211A",
+"B:0": "R211A",
+"C:0": "R211A",
+"D:0": "R211A",
+"H:0": "R211A",
+"G:0": "R211T",
+"J:0": "R179",
+"Z:0": "R179",
+"7:0": "R188",
+"7X:0": "R188"
+}
+
+[node name="Transit" type="Node3D" parent="."]
+
+[node name="Surface" type="Node3D" parent="."]
+
+[node name="Fleet" type="Node3D" parent="."]

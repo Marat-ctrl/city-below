@@ -1,0 +1,8 @@
+.godot/
+.DS_Store
+*.tmp
+
+/local_posters/
+
+/data/*.csv.import
+/data/*.translation

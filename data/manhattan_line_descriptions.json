@@ -1,0 +1,1544 @@
+{
+  "schema": 1,
+  "scope": "Regular MTA schedule, not live service. The 3D network overview is Manhattan-only; the three wholly outside Manhattan services in the supplemental asset are map-only. The separate Line 1 scene extends to 242 St.",
+  "as_of": "2026-12-18",
+  "gtfs_calendar": {
+    "from": "2026-11-01",
+    "to": "2027-05-15"
+  },
+  "sources": [
+    "https://www.mta.info/developers",
+    "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+    "https://www.mta.info/document/12331",
+    "https://www.mta.info/maps/subway-line-maps",
+    "https://data.ny.gov/Transportation/MTA-Subway-Stations/39hk-dx4f/about_data",
+    "https://www.mta.info/map/40511"
+  ],
+  "aliases": {
+    "S": "GS",
+    "SIR": "SI",
+    "<6>": "6X",
+    "<7>": "7X",
+    "<F>": "FX"
+  },
+  "audit": {
+    "official_subway_route_ids": 28,
+    "manhattan_game_route_ids": 25,
+    "manhattan_station_records": 153,
+    "outer_map_only_route_ids": [
+      "FS",
+      "G",
+      "H"
+    ],
+    "railway_not_in_subway_count": "SI"
+  },
+  "lines": {
+    "A": {
+      "title": "8 Avenue Express",
+      "color": "#0062CF",
+      "service_type": "local_express",
+      "public_label": "A",
+      "official_url": "https://www.mta.info/schedules/subway/a-train",
+      "service_summary": "8 Av express by day in Manhattan and Brooklyn; switches to local overnight.",
+      "variants": [
+        "Far Rockaway and Lefferts Blvd are distinct branches; some peak trains go to Rockaway Park.",
+        "An overnight Lefferts Blvd shuttle connects at Euclid Av."
+      ],
+      "real_terminals": [
+        "Inwood–207 St",
+        "Far Rockaway–Mott Av",
+        "Ozone Park–Lefferts Blvd",
+        "Rockaway Park–Beach 116 St (limited)"
+      ],
+      "game": {
+        "route_ids": [
+          "A"
+        ],
+        "scope": "29 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The 29 Manhattan records combine express and overnight local membership. A common weekday express trip makes only 16 Manhattan stops."
+        ],
+        "manhattan_stop_ids": [
+          "A02",
+          "A03",
+          "A05",
+          "A06",
+          "A07",
+          "A09",
+          "A10",
+          "A11",
+          "A12",
+          "A14",
+          "A15",
+          "A16",
+          "A17",
+          "A18",
+          "A19",
+          "A20",
+          "A21",
+          "A22",
+          "A24",
+          "A25",
+          "A27",
+          "A28",
+          "A30",
+          "A31",
+          "A32",
+          "A33",
+          "A34",
+          "A36",
+          "A38"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "Queens"
+        ],
+        "overview_only": false,
+        "scope_ru": "29 станционных записей в Манхэттене. За его пределами 3D-участки не построены.",
+        "differences_ru": [
+          "Автопоезда используют дневной экспресс. Ночные местные остановки могут оставаться в общем каталоге станций."
+        ]
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/a-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Днём экспресс по 8 Av в Манхэттене и Бруклине, ночью со всеми остановками."
+    },
+    "C": {
+      "title": "8 Avenue Local",
+      "color": "#0062CF",
+      "service_type": "local",
+      "public_label": "C",
+      "official_url": "https://www.mta.info/schedules/subway/c-train",
+      "service_summary": "Daytime and evening 8 Av local between Upper Manhattan and eastern Brooklyn.",
+      "variants": [
+        "The A generally covers C stops overnight when the C does not run."
+      ],
+      "real_terminals": [
+        "168 St",
+        "Euclid Av"
+      ],
+      "game": {
+        "route_ids": [
+          "C"
+        ],
+        "scope": "24 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The Manhattan station list is complete, but the Brooklyn continuation is not a built 3D C line."
+        ],
+        "manhattan_stop_ids": [
+          "A09",
+          "A10",
+          "A11",
+          "A12",
+          "A14",
+          "A15",
+          "A16",
+          "A17",
+          "A18",
+          "A19",
+          "A20",
+          "A21",
+          "A22",
+          "A24",
+          "A25",
+          "A27",
+          "A28",
+          "A30",
+          "A31",
+          "A32",
+          "A33",
+          "A34",
+          "A36",
+          "A38"
+        ],
+        "outside_manhattan": [
+          "Brooklyn"
+        ],
+        "overview_only": false,
+        "scope_ru": "24 станционные записи в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/c-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Дневной и вечерний маршрут со всеми остановками по 8 Av, от Верхнего Манхэттена до восточного Бруклина."
+    },
+    "E": {
+      "title": "8 Avenue Local",
+      "color": "#0062CF",
+      "service_type": "local_express",
+      "public_label": "E",
+      "official_url": "https://www.mta.info/schedules/subway/e-train",
+      "service_summary": "8 Av local in Manhattan and usually express on Queens Boulevard.",
+      "variants": [
+        "Queens service is local late at night."
+      ],
+      "real_terminals": [
+        "World Trade Center",
+        "Jamaica Center–York College",
+        "Jamaica–179 St (selected peak trips)"
+      ],
+      "game": {
+        "route_ids": [
+          "E"
+        ],
+        "scope": "12 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The station at World Trade Center is E01, not the Line 1 WTC Cortlandt platform."
+        ],
+        "manhattan_stop_ids": [
+          "A25",
+          "A27",
+          "A28",
+          "A30",
+          "A31",
+          "A32",
+          "A33",
+          "A34",
+          "D14",
+          "E01",
+          "F11",
+          "F12"
+        ],
+        "outside_manhattan": [
+          "Queens"
+        ],
+        "overview_only": false,
+        "scope_ru": "12 станционных записей в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/e-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "В Манхэттене останавливается на всех станциях 8 Av, в Куинсе обычно идёт экспрессом по Queens Boulevard."
+    },
+    "B": {
+      "title": "6 Avenue Express",
+      "color": "#EB6800",
+      "service_type": "local_express",
+      "public_label": "B",
+      "official_url": "https://www.mta.info/schedules/subway/b-train",
+      "service_summary": "Weekday Central Park West local, then 6 Av and Brighton express.",
+      "variants": [
+        "No regular B service overnight or on weekends."
+      ],
+      "real_terminals": [
+        "145 St",
+        "Bedford Park Blvd (selected daytime trips)",
+        "Brighton Beach"
+      ],
+      "game": {
+        "route_ids": [
+          "B"
+        ],
+        "scope": "19 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The Bronx extension and Brooklyn Brighton express segment are outside the 3D preview."
+        ],
+        "manhattan_stop_ids": [
+          "A14",
+          "A15",
+          "A16",
+          "A17",
+          "A18",
+          "A19",
+          "A20",
+          "A21",
+          "A22",
+          "A24",
+          "D12",
+          "D13",
+          "D14",
+          "D15",
+          "D16",
+          "D17",
+          "D20",
+          "D21",
+          "D22"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "the Bronx"
+        ],
+        "overview_only": false,
+        "scope_ru": "19 станционных записей в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/b-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "По будням останавливается на всех станциях Central Park West, дальше идёт экспрессом по 6 Av и Brighton."
+    },
+    "D": {
+      "title": "6 Avenue Express",
+      "color": "#EB6800",
+      "service_type": "local_express",
+      "public_label": "D",
+      "official_url": "https://www.mta.info/schedules/subway/d-train",
+      "service_summary": "Central Park West and 6 Av express in Manhattan, via the Manhattan Bridge to Brooklyn.",
+      "variants": [
+        "Peak-direction Concourse express in the Bronx changes whether a train serves 155 St, Manhattan.",
+        "Brooklyn 4 Av is generally express except overnight; West End is local."
+      ],
+      "real_terminals": [
+        "Norwood–205 St",
+        "Coney Island–Stillwell Av"
+      ],
+      "game": {
+        "route_ids": [
+          "D"
+        ],
+        "scope": "11 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The union includes 155 St, although some D express trips skip it. No time-of-day simulation is implied."
+        ],
+        "manhattan_stop_ids": [
+          "A15",
+          "A24",
+          "D12",
+          "D13",
+          "D14",
+          "D15",
+          "D16",
+          "D17",
+          "D20",
+          "D21",
+          "D22"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "the Bronx"
+        ],
+        "overview_only": false,
+        "scope_ru": "11 станционных записей в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/d-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Экспресс по Central Park West и 6 Av, затем через Manhattan Bridge в Бруклин."
+    },
+    "F": {
+      "title": "Queens Blvd Express/6 Av Local",
+      "color": "#EB6800",
+      "service_type": "local_express",
+      "public_label": "F",
+      "official_url": "https://www.mta.info/schedules/subway/f-train",
+      "service_summary": "6 Av local in Manhattan; weekday daytime service uses 53 St, while nights and weekends use 63 St.",
+      "variants": [
+        "53 St serves 5 Av/53 St and Lexington Av/53 St; 63 St serves 57 St, Lexington Av/63 St and Roosevelt Island.",
+        "Queens express operation generally becomes local late at night. FX is a separate Brooklyn peak pattern."
+      ],
+      "real_terminals": [
+        "Jamaica–179 St",
+        "Coney Island–Stillwell Av"
+      ],
+      "game": {
+        "route_ids": [
+          "F"
+        ],
+        "scope": "15 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The game uses distinct published shapes via 53 St and 63 St. It does not switch them using a real-time clock."
+        ],
+        "manhattan_stop_ids": [
+          "B06",
+          "B08",
+          "B10",
+          "D15",
+          "D16",
+          "D17",
+          "D18",
+          "D19",
+          "D20",
+          "D21",
+          "F11",
+          "F12",
+          "F14",
+          "F15",
+          "F16"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "Queens"
+        ],
+        "overview_only": false,
+        "scope_ru": "15 станционных записей в Манхэттене. За его пределами 3D-участки не построены.",
+        "differences_ru": [
+          "В 3D используются две отдельные трассы открытого расписания: через 53 St и через 63 St. Игра не переключает их по реальному времени."
+        ]
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/f-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331",
+        "https://www.mta.info/map/40511"
+      ],
+      "service_summary_ru": "Со всеми остановками по 6 Av. Днём по будням через 53 St; ночью и в выходные через 63 St."
+    },
+    "FX": {
+      "title": "Brooklyn F Express",
+      "color": "#EB6800",
+      "service_type": "express",
+      "public_label": "<F>",
+      "official_url": "https://www.mta.info/schedules/subway/f-train",
+      "service_summary": "Diamond F: a limited weekday Brooklyn express between Church Av and Jay St–MetroTech.",
+      "variants": [
+        "Runs in the peak direction and follows the weekday F route via 53 St in Manhattan."
+      ],
+      "real_terminals": [
+        "Jamaica–179 St",
+        "Coney Island–Stillwell Av"
+      ],
+      "game": {
+        "route_ids": [
+          "FX"
+        ],
+        "scope": "12 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "Its extra express running is in Brooklyn, not Manhattan."
+        ],
+        "manhattan_stop_ids": [
+          "D15",
+          "D16",
+          "D17",
+          "D18",
+          "D19",
+          "D20",
+          "D21",
+          "F11",
+          "F12",
+          "F14",
+          "F15",
+          "F16"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "Queens"
+        ],
+        "overview_only": false,
+        "scope_ru": "12 станционных записей в Манхэттене. За его пределами 3D-участки не построены.",
+        "differences_ru": [
+          "Экспрессный участок в Бруклине не построен в 3D."
+        ]
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/f-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331",
+        "https://www.mta.info/map/40511"
+      ],
+      "service_summary_ru": "Дневной вариант F с ромбом вместо круга. Некоторые будничные поезда идут экспрессом в Бруклине между Church Av и Jay St–MetroTech."
+    },
+    "M": {
+      "title": "Queens Blvd Local/6 Av Local",
+      "color": "#EB6800",
+      "service_type": "local",
+      "public_label": "M",
+      "official_url": "https://www.mta.info/schedules/subway/m-train",
+      "service_summary": "Weekday 6 Av local via 63 St, joining Queens Boulevard local and Myrtle Av local.",
+      "variants": [
+        "Weekend trains normally terminate at Delancey St–Essex St. Late-night trips stay outside Manhattan.",
+        "The M uses the separate Essex St platform, not the F's Delancey St platform."
+      ],
+      "real_terminals": [
+        "Forest Hills–71 Av",
+        "Middle Village–Metropolitan Av",
+        "Delancey St–Essex St (weekends)",
+        "Myrtle Av (late nights)"
+      ],
+      "game": {
+        "route_ids": [
+          "M"
+        ],
+        "scope": "11 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The overview shows the full weekday Manhattan segment as well as the weekend terminal membership; it does not choose by clock."
+        ],
+        "manhattan_stop_ids": [
+          "B06",
+          "B08",
+          "B10",
+          "D15",
+          "D16",
+          "D17",
+          "D18",
+          "D19",
+          "D20",
+          "D21",
+          "M18"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "Queens"
+        ],
+        "overview_only": false,
+        "scope_ru": "11 станционных записей в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/m-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331",
+        "https://www.mta.info/map/40511"
+      ],
+      "service_summary_ru": "Будничный маршрут со всеми остановками по 6 Av через 63 St, далее по Queens Boulevard и Myrtle Av."
+    },
+    "G": {
+      "title": "Brooklyn-Queens Crosstown",
+      "color": "#799534",
+      "service_type": "local",
+      "public_label": "G",
+      "official_url": "https://www.mta.info/schedules/subway/g-train",
+      "service_summary": "Brooklyn–Queens Crosstown local between Court Sq and Church Av.",
+      "variants": [
+        "No Manhattan stations. The Brooklyn segment south of Bergen St shares Culver tracks with F service."
+      ],
+      "real_terminals": [
+        "Court Sq",
+        "Church Av"
+      ],
+      "game": {
+        "route_ids": [
+          "G"
+        ],
+        "scope": "2D overview only; no 3D stations.",
+        "differences": [
+          "The 21-stop service is an official-shape 2D overview only. No physical G stations or drivable 3D route."
+        ],
+        "manhattan_stop_ids": [],
+        "outside_manhattan": [
+          "Brooklyn",
+          "Queens"
+        ],
+        "overview_only": true,
+        "scope_ru": "Только 2D-карта и движение маркеров. Игровых платформ и поездки в 3D нет."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/g-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Маршрут со всеми остановками между Court Sq в Куинсе и Church Av в Бруклине. В Манхэттен не заходит."
+    },
+    "J": {
+      "title": "Nassau St Local",
+      "color": "#8E5C33",
+      "service_type": "local_express",
+      "public_label": "J",
+      "official_url": "https://www.mta.info/schedules/subway/j-train",
+      "service_summary": "Nassau St and Jamaica service; local at every Manhattan stop, with peak-direction service changes farther east.",
+      "variants": [
+        "Some peak trains run express between Marcy Av and Myrtle Av; J/Z alternate stops east of Myrtle Av."
+      ],
+      "real_terminals": [
+        "Broad St",
+        "Jamaica Center–York College"
+      ],
+      "game": {
+        "route_ids": [
+          "J"
+        ],
+        "scope": "6 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The six Manhattan J stops are shared with Z. Skip-stop variations lie outside the 3D preview."
+        ],
+        "manhattan_stop_ids": [
+          "M18",
+          "M19",
+          "M20",
+          "M21",
+          "M22",
+          "M23"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "Queens"
+        ],
+        "overview_only": false,
+        "scope_ru": "6 станционных записей в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/j-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Маршрут Nassau St и Jamaica. В Манхэттене все остановки, дальше схема зависит от времени и направления."
+    },
+    "Z": {
+      "title": "Nassau St Express",
+      "color": "#8E5C33",
+      "service_type": "express",
+      "public_label": "Z",
+      "official_url": "https://www.mta.info/schedules/subway/j-train",
+      "service_summary": "Peak-direction weekday partner to J, with skip-stop service in eastern Brooklyn and Queens.",
+      "variants": [
+        "The Z still stops at every Nassau St station in Manhattan."
+      ],
+      "real_terminals": [
+        "Broad St",
+        "Jamaica Center–York College"
+      ],
+      "game": {
+        "route_ids": [
+          "Z"
+        ],
+        "scope": "6 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "Manhattan geometry overlaps the J. There is no simulated J/Z timetable or off-map skip-stop dispatcher."
+        ],
+        "manhattan_stop_ids": [
+          "M18",
+          "M19",
+          "M20",
+          "M21",
+          "M22",
+          "M23"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "Queens"
+        ],
+        "overview_only": false,
+        "scope_ru": "6 станционных записей в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/j-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Дополняет J по будням в часы пик. Поезда J и Z поочерёдно пропускают часть станций в Бруклине и Куинсе."
+    },
+    "L": {
+      "title": "14 St-Canarsie Local",
+      "color": "#7C858C",
+      "service_type": "local",
+      "public_label": "L",
+      "official_url": "https://www.mta.info/schedules/subway/l-train",
+      "service_summary": "14 St–Canarsie local from western Manhattan to Canarsie, Brooklyn.",
+      "variants": [],
+      "real_terminals": [
+        "8 Av",
+        "Canarsie–Rockaway Pkwy"
+      ],
+      "game": {
+        "route_ids": [
+          "L"
+        ],
+        "scope": "5 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The 3D station list ends at 1 Av in Manhattan; the Canarsie extension is not built."
+        ],
+        "manhattan_stop_ids": [
+          "L01",
+          "L02",
+          "L03",
+          "L05",
+          "L06"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "Queens"
+        ],
+        "overview_only": false,
+        "scope_ru": "5 станционных записей в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/l-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Все остановки от западного Манхэттена до Canarsie в Бруклине."
+    },
+    "N": {
+      "title": "Broadway Local",
+      "color": "#F6BC26",
+      "service_type": "local_express",
+      "public_label": "N",
+      "official_url": "https://www.mta.info/schedules/subway/n-train",
+      "service_summary": "Broadway express in Manhattan on weekdays, with local and Financial District routing at other times.",
+      "variants": [
+        "Normal weekday express trains serve 49 St.",
+        "Late nights use Whitehall St and the Montague St Tunnel; regular daytime service uses the Manhattan Bridge."
+      ],
+      "real_terminals": [
+        "Astoria–Ditmars Blvd",
+        "Coney Island–Stillwell Av"
+      ],
+      "game": {
+        "route_ids": [
+          "N"
+        ],
+        "scope": "21 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The game uses the regular weekday Broadway express and overnight Whitehall local patterns, without the old Second Avenue spur."
+        ],
+        "manhattan_stop_ids": [
+          "B08",
+          "Q01",
+          "Q03",
+          "Q04",
+          "Q05",
+          "R11",
+          "R13",
+          "R14",
+          "R15",
+          "R16",
+          "R17",
+          "R18",
+          "R19",
+          "R20",
+          "R21",
+          "R22",
+          "R23",
+          "R24",
+          "R25",
+          "R26",
+          "R27"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "Queens"
+        ],
+        "overview_only": false,
+        "scope_ru": "21 станционная запись в Манхэттене. За его пределами 3D-участки не построены.",
+        "differences_ru": [
+          "В 3D выбран будничный экспресс и ночной местный маршрут через Whitehall St. Нештатного захода на 2 Av нет."
+        ]
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/n-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "По будням экспресс по Broadway. В другие часы может идти со всеми остановками и через Financial District."
+    },
+    "Q": {
+      "title": "Broadway Express",
+      "color": "#F6BC26",
+      "service_type": "local_express",
+      "public_label": "Q",
+      "official_url": "https://www.mta.info/schedules/subway/q-train",
+      "service_summary": "Second Av service and Broadway express in Manhattan by day, continuing locally on Brighton in Brooklyn.",
+      "variants": [
+        "Broadway local in Manhattan late at night."
+      ],
+      "real_terminals": [
+        "96 St (2 Av)",
+        "Coney Island–Stillwell Av"
+      ],
+      "game": {
+        "route_ids": [
+          "Q"
+        ],
+        "scope": "14 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The overview covers the Manhattan trunk and overnight Broadway local stop membership, not a modeled Brooklyn segment."
+        ],
+        "manhattan_stop_ids": [
+          "B08",
+          "Q01",
+          "Q03",
+          "Q04",
+          "Q05",
+          "R14",
+          "R15",
+          "R16",
+          "R17",
+          "R18",
+          "R19",
+          "R20",
+          "R21",
+          "R22"
+        ],
+        "outside_manhattan": [
+          "Brooklyn"
+        ],
+        "overview_only": false,
+        "scope_ru": "14 станционных записей в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/q-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Днём экспресс по Broadway и линия 2 Av в Манхэттене; по Brighton в Бруклине останавливается на всех станциях."
+    },
+    "R": {
+      "title": "Broadway Local",
+      "color": "#F6BC26",
+      "service_type": "local",
+      "public_label": "R",
+      "official_url": "https://www.mta.info/schedules/subway/r-train",
+      "service_summary": "Queens Boulevard, Broadway and Brooklyn 4 Av local.",
+      "variants": [
+        "Late-night service normally runs only between Whitehall St and Bay Ridge."
+      ],
+      "real_terminals": [
+        "Forest Hills–71 Av",
+        "Bay Ridge–95 St",
+        "Whitehall St–South Ferry (late-night terminal)"
+      ],
+      "game": {
+        "route_ids": [
+          "R"
+        ],
+        "scope": "20 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The game uses the regular weekday Broadway local shape; the former Second Avenue diversion is not a standard route."
+        ],
+        "manhattan_stop_ids": [
+          "B08",
+          "Q03",
+          "Q04",
+          "Q05",
+          "R11",
+          "R13",
+          "R14",
+          "R15",
+          "R16",
+          "R17",
+          "R18",
+          "R19",
+          "R20",
+          "R21",
+          "R22",
+          "R23",
+          "R24",
+          "R25",
+          "R26",
+          "R27"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "Queens"
+        ],
+        "overview_only": false,
+        "scope_ru": "20 станционных записей в Манхэттене. За его пределами 3D-участки не построены.",
+        "differences_ru": [
+          "В 3D выбран обычный местный маршрут по Broadway. Нештатного захода на 2 Av нет."
+        ]
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/r-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Со всеми остановками по Queens Boulevard, Broadway и 4 Av в Бруклине."
+    },
+    "W": {
+      "title": "Broadway Local",
+      "color": "#F6BC26",
+      "service_type": "local",
+      "public_label": "W",
+      "official_url": "https://www.mta.info/schedules/subway/w-train",
+      "service_summary": "Weekday Broadway local between Astoria and Whitehall St.",
+      "variants": [
+        "Some scheduled early or late weekday trips continue to Brooklyn stops."
+      ],
+      "real_terminals": [
+        "Astoria–Ditmars Blvd",
+        "Whitehall St–South Ferry"
+      ],
+      "game": {
+        "route_ids": [
+          "W"
+        ],
+        "scope": "16 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The Manhattan segment is shown. Occasional weekday Brooklyn extensions are outside its 3D scope."
+        ],
+        "manhattan_stop_ids": [
+          "R11",
+          "R13",
+          "R14",
+          "R15",
+          "R16",
+          "R17",
+          "R18",
+          "R19",
+          "R20",
+          "R21",
+          "R22",
+          "R23",
+          "R24",
+          "R25",
+          "R26",
+          "R27"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "Queens"
+        ],
+        "overview_only": false,
+        "scope_ru": "16 станционных записей в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/w-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Будничный маршрут со всеми остановками по Broadway от Astoria до Whitehall St."
+    },
+    "GS": {
+      "title": "42 St Shuttle",
+      "color": "#7C858C",
+      "service_type": "shuttle",
+      "public_label": "S",
+      "official_url": "https://www.mta.info/schedules/subway/42-st-shuttle",
+      "service_summary": "The two-stop 42 St Shuttle links Times Square and Grand Central in Manhattan.",
+      "variants": [
+        "Public letter S; GTFS ID GS.",
+        "No regular overnight shuttle service; use the 7 instead."
+      ],
+      "real_terminals": [
+        "Times Sq–42 St",
+        "Grand Central–42 St"
+      ],
+      "game": {
+        "route_ids": [
+          "GS"
+        ],
+        "scope": "2 station records in the Manhattan 3D preview.",
+        "differences": [
+          "Both real endpoints are included. Station geometry and train schedules remain illustrative."
+        ],
+        "manhattan_stop_ids": [
+          "901",
+          "902"
+        ],
+        "outside_manhattan": [],
+        "overview_only": false,
+        "scope_ru": "2 станционные записи в Манхэттене. За его пределами 3D-участки не построены.",
+        "differences_ru": [
+          "Обе конечные построены. Остановки и разворот моделируются; реального ночного расписания нет."
+        ]
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/42-st-shuttle",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Шаттл из двух остановок: Times Square и Grand Central."
+    },
+    "FS": {
+      "title": "Franklin Avenue Shuttle",
+      "color": "#7C858C",
+      "service_type": "shuttle",
+      "public_label": "S",
+      "official_url": "https://www.mta.info/schedules/subway/franklin-avenue-shuttle",
+      "service_summary": "The four-stop Franklin Av Shuttle runs entirely in Brooklyn.",
+      "variants": [
+        "Public letter S; GTFS ID FS. This is not the Manhattan 42 St Shuttle."
+      ],
+      "real_terminals": [
+        "Franklin Av",
+        "Prospect Park"
+      ],
+      "game": {
+        "route_ids": [
+          "FS"
+        ],
+        "scope": "2D overview only; no 3D stations.",
+        "differences": [
+          "Official-shape 2D overview only; no physical Franklin shuttle stations or drivable 3D route."
+        ],
+        "manhattan_stop_ids": [],
+        "outside_manhattan": [
+          "Brooklyn"
+        ],
+        "overview_only": true,
+        "scope_ru": "Только 2D-карта и движение маркеров. Игровых платформ и поездки в 3D нет."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/franklin-avenue-shuttle",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Шаттл Franklin Av из четырёх остановок. Целиком в Бруклине."
+    },
+    "H": {
+      "title": "Rockaway Park Shuttle",
+      "color": "#7C858C",
+      "service_type": "shuttle",
+      "public_label": "S",
+      "official_url": "https://www.mta.info/schedules/subway/rockaway-park-shuttle",
+      "service_summary": "The five-stop Rockaway Park Shuttle runs entirely in Queens.",
+      "variants": [
+        "Public letter S; GTFS ID H. Change to the A at Broad Channel."
+      ],
+      "real_terminals": [
+        "Broad Channel",
+        "Rockaway Park–Beach 116 St"
+      ],
+      "game": {
+        "route_ids": [
+          "H"
+        ],
+        "scope": "2D overview only; no 3D stations.",
+        "differences": [
+          "Official-shape 2D overview only; no physical Rockaway shuttle stations or drivable 3D route."
+        ],
+        "manhattan_stop_ids": [],
+        "outside_manhattan": [
+          "Queens"
+        ],
+        "overview_only": true,
+        "scope_ru": "Только 2D-карта и движение маркеров. Игровых платформ и поездки в 3D нет."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/rockaway-park-shuttle",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Шаттл Rockaway Park из пяти остановок. Целиком в Куинсе."
+    },
+    "1": {
+      "title": "Broadway - 7 Avenue Local",
+      "color": "#D82233",
+      "service_type": "local",
+      "public_label": "1",
+      "official_url": "https://www.mta.info/schedules/subway/1-train",
+      "service_summary": "Broadway–7 Av local at all hours between South Ferry and Van Cortlandt Park–242 St.",
+      "variants": [
+        "Scheduled short turns do not change the usual all-stop pattern."
+      ],
+      "real_terminals": [
+        "South Ferry",
+        "Van Cortlandt Park–242 St"
+      ],
+      "game": {
+        "route_ids": [
+          "1"
+        ],
+        "scope": "35 station records in the Manhattan 3D preview. Separate Line 1 scene: all 38 stops, including three in the Bronx.",
+        "differences": [
+          "The separate Line 1 scene includes three Bronx stations beyond the 35-stop Manhattan overview; geometry and simulated operations are illustrative."
+        ],
+        "manhattan_stop_ids": [
+          "106",
+          "107",
+          "108",
+          "109",
+          "110",
+          "111",
+          "112",
+          "113",
+          "114",
+          "115",
+          "116",
+          "117",
+          "118",
+          "119",
+          "120",
+          "121",
+          "122",
+          "123",
+          "124",
+          "125",
+          "126",
+          "127",
+          "128",
+          "129",
+          "130",
+          "131",
+          "132",
+          "133",
+          "134",
+          "135",
+          "136",
+          "137",
+          "138",
+          "139",
+          "142"
+        ],
+        "outside_manhattan": [
+          "the Bronx"
+        ],
+        "overview_only": false,
+        "scope_ru": "35 станционных записей в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/1-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Со всеми остановками по Broadway–7 Av, от South Ferry до Van Cortlandt Park–242 St."
+    },
+    "2": {
+      "title": "7 Avenue Express",
+      "color": "#D82233",
+      "service_type": "local_express",
+      "public_label": "2",
+      "official_url": "https://www.mta.info/schedules/subway/2-train",
+      "service_summary": "7 Av express in Manhattan by day, local there late at night. Usually local in the Bronx and Brooklyn.",
+      "variants": [
+        "The daytime Manhattan run skips local stations between 96 St and Chambers St.",
+        "Some scheduled trips short-turn or use Brooklyn alternatives."
+      ],
+      "real_terminals": [
+        "Wakefield–241 St",
+        "Flatbush Av–Brooklyn College"
+      ],
+      "game": {
+        "route_ids": [
+          "2"
+        ],
+        "scope": "25 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The map shows both local and express stop memberships; a single simulated train is not all of those patterns."
+        ],
+        "manhattan_stop_ids": [
+          "120",
+          "121",
+          "122",
+          "123",
+          "124",
+          "125",
+          "126",
+          "127",
+          "128",
+          "129",
+          "130",
+          "131",
+          "132",
+          "133",
+          "134",
+          "135",
+          "136",
+          "137",
+          "224",
+          "225",
+          "226",
+          "227",
+          "228",
+          "229",
+          "230"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "the Bronx"
+        ],
+        "overview_only": false,
+        "scope_ru": "25 станционных записей в Манхэттене. За его пределами 3D-участки не построены.",
+        "differences_ru": [
+          "Автопоезда используют дневной экспресс. Ночные местные остановки не входят в этот рейс."
+        ]
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/2-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Днём экспресс по 7 Av в Манхэттене. Поздно ночью там останавливается на всех станциях."
+    },
+    "3": {
+      "title": "7 Avenue Express",
+      "color": "#D82233",
+      "service_type": "express",
+      "public_label": "3",
+      "official_url": "https://www.mta.info/schedules/subway/3-train",
+      "service_summary": "7 Av express in Manhattan and local in Brooklyn during the day.",
+      "variants": [
+        "Late nights: Harlem–148 St to 34 St–Penn Station only."
+      ],
+      "real_terminals": [
+        "Harlem–148 St",
+        "New Lots Av"
+      ],
+      "game": {
+        "route_ids": [
+          "3"
+        ],
+        "scope": "15 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "Full Manhattan stop membership includes the daytime Lower Manhattan leg, not an overnight operating guarantee."
+        ],
+        "manhattan_stop_ids": [
+          "120",
+          "123",
+          "127",
+          "128",
+          "132",
+          "137",
+          "224",
+          "225",
+          "226",
+          "227",
+          "228",
+          "229",
+          "230",
+          "301",
+          "302"
+        ],
+        "outside_manhattan": [
+          "Brooklyn"
+        ],
+        "overview_only": false,
+        "scope_ru": "15 станционных записей в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/3-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Днём экспресс по 7 Av в Манхэттене, далее со всеми остановками в Бруклине."
+    },
+    "4": {
+      "title": "Lexington Avenue Express",
+      "color": "#009952",
+      "service_type": "local_express",
+      "public_label": "4",
+      "official_url": "https://www.mta.info/schedules/subway/4-train",
+      "service_summary": "Lexington Av express by day; operates local in Manhattan and Brooklyn overnight.",
+      "variants": [
+        "Late-night trips extend to New Lots Av.",
+        "Some peak-direction trains skip 138 St–Grand Concourse in the Bronx."
+      ],
+      "real_terminals": [
+        "Woodlawn",
+        "Crown Hts–Utica Av",
+        "New Lots Av (late nights)"
+      ],
+      "game": {
+        "route_ids": [
+          "4"
+        ],
+        "scope": "23 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The full Manhattan catalogue includes Lexington local stops served only overnight."
+        ],
+        "manhattan_stop_ids": [
+          "418",
+          "419",
+          "420",
+          "621",
+          "622",
+          "623",
+          "624",
+          "625",
+          "626",
+          "627",
+          "628",
+          "629",
+          "630",
+          "631",
+          "632",
+          "633",
+          "634",
+          "635",
+          "636",
+          "637",
+          "638",
+          "639",
+          "640"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "the Bronx"
+        ],
+        "overview_only": false,
+        "scope_ru": "23 станционные записи в Манхэттене. За его пределами 3D-участки не построены.",
+        "differences_ru": [
+          "Автопоезда используют дневной экспресс. Ночные местные остановки не входят в этот рейс."
+        ]
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/4-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Дневной экспресс по Lexington Av. Ночью обслуживает все остановки в Манхэттене и Бруклине."
+    },
+    "5": {
+      "title": "Lexington Avenue Express",
+      "color": "#009952",
+      "service_type": "express",
+      "public_label": "5",
+      "official_url": "https://www.mta.info/schedules/subway/5-train",
+      "service_summary": "Lexington Av express in Manhattan; the southern terminal depends on the time of day.",
+      "variants": [
+        "Weekday peak-direction express segments and alternate northern trips occur in the Bronx.",
+        "Weekends usually end at Bowling Green. Late nights are a Bronx-only Dyre Av–E 180 St shuttle."
+      ],
+      "real_terminals": [
+        "Eastchester–Dyre Av",
+        "Flatbush Av–Brooklyn College",
+        "Bowling Green",
+        "Nereid Av (selected trips)"
+      ],
+      "game": {
+        "route_ids": [
+          "5"
+        ],
+        "scope": "9 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "Manhattan service is shown without modeling alternate Bronx branches or the overnight cutoff."
+        ],
+        "manhattan_stop_ids": [
+          "418",
+          "419",
+          "420",
+          "621",
+          "626",
+          "629",
+          "631",
+          "635",
+          "640"
+        ],
+        "outside_manhattan": [
+          "Brooklyn",
+          "the Bronx"
+        ],
+        "overview_only": false,
+        "scope_ru": "9 станционных записей в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/5-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Экспресс по Lexington Av. Южная конечная зависит от времени суток."
+    },
+    "6": {
+      "title": "Lexington Avenue Local",
+      "color": "#009952",
+      "service_type": "local",
+      "public_label": "6",
+      "official_url": "https://www.mta.info/schedules/subway/6-train",
+      "service_summary": "Lexington Av local in Manhattan and Pelham local in the Bronx.",
+      "variants": [
+        "During Pelham express periods, many local 6 trains turn at Parkchester."
+      ],
+      "real_terminals": [
+        "Brooklyn Bridge–City Hall",
+        "Pelham Bay Park",
+        "Parkchester (selected service)"
+      ],
+      "game": {
+        "route_ids": [
+          "6"
+        ],
+        "scope": "20 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "The Manhattan stations are the same as 6X. The Bronx local stops and turnbacks are outside the 3D preview."
+        ],
+        "manhattan_stop_ids": [
+          "621",
+          "622",
+          "623",
+          "624",
+          "625",
+          "626",
+          "627",
+          "628",
+          "629",
+          "630",
+          "631",
+          "632",
+          "633",
+          "634",
+          "635",
+          "636",
+          "637",
+          "638",
+          "639",
+          "640"
+        ],
+        "outside_manhattan": [
+          "the Bronx"
+        ],
+        "overview_only": false,
+        "scope_ru": "20 станционных записей в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/6-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Все остановки по Lexington Av в Манхэттене и Pelham в Бронксе."
+    },
+    "6X": {
+      "title": "Pelham Bay Park Express",
+      "color": "#009952",
+      "service_type": "express",
+      "public_label": "<6>",
+      "official_url": "https://www.mta.info/schedules/subway/6-train",
+      "service_summary": "Diamond 6: peak-direction Pelham express between 3 Av–138 St and Parkchester in the Bronx.",
+      "variants": [
+        "Makes the same local stops as the 6 in Manhattan."
+      ],
+      "real_terminals": [
+        "Brooklyn Bridge–City Hall",
+        "Pelham Bay Park"
+      ],
+      "game": {
+        "route_ids": [
+          "6X"
+        ],
+        "scope": "20 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "This variant does not skip Manhattan stations. The actual Pelham express section is in the Bronx."
+        ],
+        "manhattan_stop_ids": [
+          "621",
+          "622",
+          "623",
+          "624",
+          "625",
+          "626",
+          "627",
+          "628",
+          "629",
+          "630",
+          "631",
+          "632",
+          "633",
+          "634",
+          "635",
+          "636",
+          "637",
+          "638",
+          "639",
+          "640"
+        ],
+        "outside_manhattan": [
+          "the Bronx"
+        ],
+        "overview_only": false,
+        "scope_ru": "20 станционных записей в Манхэттене. За его пределами 3D-участки не построены.",
+        "differences_ru": [
+          "Экспрессный участок в Бронксе не построен в 3D."
+        ]
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/6-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "В часы пик идёт экспрессом в Бронксе. В Манхэттене остановки те же, что у 6."
+    },
+    "7": {
+      "title": "Flushing Local",
+      "color": "#9A38A1",
+      "service_type": "local",
+      "public_label": "7",
+      "official_url": "https://www.mta.info/schedules/subway/7-train",
+      "service_summary": "Flushing local from Hudson Yards through Midtown to Flushing, Queens.",
+      "variants": [
+        "Queens work or event schedules can change individual stops."
+      ],
+      "real_terminals": [
+        "34 St–Hudson Yards",
+        "Flushing–Main St"
+      ],
+      "game": {
+        "route_ids": [
+          "7"
+        ],
+        "scope": "4 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "All four Manhattan stations are shared with 7X; the Queens continuation is outside this 3D preview."
+        ],
+        "manhattan_stop_ids": [
+          "723",
+          "724",
+          "725",
+          "726"
+        ],
+        "outside_manhattan": [
+          "Queens"
+        ],
+        "overview_only": false,
+        "scope_ru": "4 станционные записи в Манхэттене. За его пределами 3D-участки не построены."
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/7-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Все остановки от Hudson Yards через Midtown до Flushing в Куинсе."
+    },
+    "7X": {
+      "title": "Flushing Express",
+      "color": "#9A38A1",
+      "service_type": "express",
+      "public_label": "<7>",
+      "official_url": "https://www.mta.info/schedules/subway/7-train",
+      "service_summary": "Diamond 7: weekday peak-direction express in Queens with the same Manhattan stops as the 7.",
+      "variants": [
+        "Usual Queens express stops are supplemented or altered by some work and event schedules."
+      ],
+      "real_terminals": [
+        "34 St–Hudson Yards",
+        "Flushing–Main St"
+      ],
+      "game": {
+        "route_ids": [
+          "7X"
+        ],
+        "scope": "4 station records in the Manhattan 3D preview. No full out-of-borough 3D route.",
+        "differences": [
+          "This variant cannot demonstrate its stop-skipping in the four-stop Manhattan preview."
+        ],
+        "manhattan_stop_ids": [
+          "723",
+          "724",
+          "725",
+          "726"
+        ],
+        "outside_manhattan": [
+          "Queens"
+        ],
+        "overview_only": false,
+        "scope_ru": "4 станционные записи в Манхэттене. За его пределами 3D-участки не построены.",
+        "differences_ru": [
+          "Экспрессный участок в Куинсе не построен в 3D."
+        ]
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/7-train",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip",
+        "https://www.mta.info/document/12331"
+      ],
+      "service_summary_ru": "Экспресс в Куинсе по будням в часы пик. В Манхэттене остановки те же, что у 7."
+    },
+    "SI": {
+      "title": "Staten Island Railway",
+      "color": "#08179C",
+      "service_type": "railway",
+      "public_label": "SIR",
+      "official_url": "https://www.mta.info/schedules/subway/staten-island-railway",
+      "service_summary": "Staten Island Railway links St George and Tottenville. The St George ferry is a separate connection to Manhattan.",
+      "variants": [
+        "GTFS route_type 2: rail. Its inclusion in the feed does not make it an NYC Subway service ID."
+      ],
+      "real_terminals": [
+        "St George",
+        "Tottenville"
+      ],
+      "game": {
+        "route_ids": [],
+        "scope": "Outside the NYC Subway overview.",
+        "differences": [
+          "Not in the subway overview or 3D scope."
+        ],
+        "manhattan_stop_ids": [],
+        "outside_manhattan": [
+          "Staten Island"
+        ],
+        "overview_only": false
+      },
+      "sources": [
+        "https://www.mta.info/schedules/subway/staten-island-railway",
+        "https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip"
+      ]
+    }
+  }
+}

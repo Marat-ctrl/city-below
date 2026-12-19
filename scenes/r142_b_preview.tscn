@@ -1,0 +1,27 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/trains/r142_b_preview.glb" id="1_car"]
+[ext_resource type="Script" path="res://scripts/r142_preview.gd" id="2_control"]
+
+[node name="R142Intermediate" type="Node3D"]
+script = ExtResource("2_control")
+intermediate = true
+
+[node name="R142_A" parent="." instance=ExtResource("1_car")]
+position = Vector3(0, 0.09, 0)
+
+[node name="Body" type="StaticBody3D" parent="."]
+
+[node name="InteriorLight1" type="OmniLight3D" parent="."]
+position = Vector3(0, 2.67, 3.60)
+light_color = Color(0.95, 0.98, 1, 1)
+light_energy = 0.66
+shadow_enabled = false
+omni_range = 4.5
+
+[node name="InteriorLight2" type="OmniLight3D" parent="."]
+position = Vector3(0, 2.67, -3.60)
+light_color = Color(0.95, 0.98, 1, 1)
+light_energy = 0.66
+shadow_enabled = false
+omni_range = 4.5
