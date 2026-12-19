@@ -27,6 +27,14 @@ The native Blender models describe one five-car R160B Siemens unit: cab cars 884
 
 X is lateral, positive Y toward the cab in Blender, Z upward from railhead. Godot sees the cab toward negative Z and the height on Y. Roof contours, small radii, surface textures, cab furnishing and underfloor shapes are modeled estimates. Operation of drive electronics and individual authentic cab controls is outside this asset.
 
+## Close fittings
+
+The [June 2026 Herald Square photo](https://commons.wikimedia.org/wiki/File:R160B_F_train_at_34th_Street_-_Herald_Square_June_2026.jpg) shows stepped lamp bezels, the wiper below the cab window, the storm-door gasket and hinges, and the returns around the side doors. The high model adds these parts without moving the shell or changing the boarding aperture. The inspection plugs follow the side elevation; their latch sizes are visual estimates.
+
+The [early Kawasaki saloon photograph](https://commons.wikimedia.org/wiki/File:R160_Interior.jpg) shows slotted air returns, formed window surrounds, and a framed notice. The high model has these parts and the looped central grips documented by [Antenna](https://www.antennadesign.com/work/transit/r143-160-subway-car). The FIND has a framed destination screen and separate stop strip drawn for a sample Queens-bound F trip, not a live feed. The plain emergency notice and speaker perforations are original pixels, not scans; printed lettering lives in packed PNGs on sign planes.
+
+The high meshes retain the original 22 exported meshes and 40 nodes per car; additions share the existing static mesh rather than adding one runtime node per fitting. The four MID/FAR GLBs are byte-identical to the published base. The shell's exact port geometry still comes from the original builder; the detail pass changes no game routing, motion or collision code.
+
 ## Build and checks
 
     swift tools/blender/r160/build_prints.swift /tmp/r160-build/prints
@@ -37,7 +45,7 @@ The A and B Blender files contain one welded, vertex-connected manifold primary 
 
 | Asset | Editable high | Middle static | Far static |
 | --- | ---: | ---: | ---: |
-| Cab | 46,932 triangles | 17,438 | 8,048 |
-| Intermediate | 43,552 triangles | 16,532 | 7,732 |
+| Cab | 65,056 triangles | 17,438 | 8,048 |
+| Intermediate | 59,160 triangles | 16,532 | 7,732 |
 
-Only the high meshes carry animated-door pivots. The middle proxy preserves a separate number plate surface; the far proxy uses opaque glass and does not render the saloon. The Godot inspection controller is responsible for selection of the three tiers. The builder checks one connected manifold shell, actual doorway openings, wheel and envelope dimensions, 16 named near door leaves per car, and the exported geometry and sign resources.
+Only the high meshes carry animated-door pivots. The middle proxy preserves a separate number plate surface; the far proxy uses opaque glass and does not render the saloon. The Godot inspection controller is responsible for selection of the three tiers. The builder checks one connected manifold shell, actual doorway openings, wheel and envelope dimensions, 16 named near door leaves per car, and the exported geometry and sign resources. The close-asset build also checks that the FIND, notice and speaker maps are embedded PNGs. The Godot import test verifies both door pairs, full opening travel and serial/indicator surfaces (114 checks).

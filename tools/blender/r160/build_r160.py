@@ -141,6 +141,13 @@ def gltf_summary(path,quality):
         assert all(abs(n["extras"]["travel_m"]-s.DOOR_TRAVEL)<1e-6 for n in pivots)
         assert "Serial_Plates" in nodes and "Truck_Front" in nodes and "Door_Status" in nodes
         assert len(doc.get("images",[]))>=6
+        materials={m["name"]:m for m in doc["materials"]}
+        for name in ("find-f","emergency-notice","speaker-grille"):
+            material=materials["R160_Print_"+name]
+            texture=material["pbrMetallicRoughness"]["baseColorTexture"]["index"]
+            image=doc["images"][doc["textures"][texture]["source"]]
+            assert image["mimeType"]=="image/png" and "bufferView" in image, name
+        assert tri<=67000, f"High tier exceeds target: {tri} triangles"
     elif quality=="mid":
         assert len(models)==2 and len(nodes)==2 and "Serial_Plates" in nodes
     else:
