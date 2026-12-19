@@ -17,6 +17,7 @@ const TimesSquareArt := preload("res://scripts/manhattan/times_square_station_ar
 const EarlyIrtArt := preload("res://scripts/manhattan/original_irt_station_art.gd")
 const WestFourth := preload("res://scripts/manhattan/west_fourth_mezzanine.gd")
 const East53 := preload("res://scripts/manhattan/east_fifty_third.gd")
+const HoytCore := preload("res://scripts/manhattan/hoyt_public_core.gd")
 const CulverLocal := preload("res://scripts/manhattan/culver_local_platforms.gd")
 const BryantGalleries := preload("res://scripts/manhattan/bryant_park_galleries.gd")
 const City := preload("res://scripts/manhattan/city_scope.gd")
@@ -373,6 +374,10 @@ func _configure_boarding_geometry(station: Dictionary, profile: Dictionary) -> S
             _track_offset = _four_track_widths.y
             _bypass_offset = _four_track_widths.x
             _landing_x = LANDING_X+_platform_shift
+    if _hoyt_core():
+        _edge_x = HoytCore.INNER_EDGE
+        _wall_x = HoytCore.OUTER_EDGE
+        _platform_shift = (_wall_x+_edge_x)*.5-5.28
     if _pelham_tracks and _form=="dual":
         _edge_x = 1.43
         _wall_x = _track_offset-1.43
@@ -557,6 +562,8 @@ func _boarding_geometry(frame: Transform3D) -> Dictionary:
     if is_finite(_willets_center):
         geometry["platform_spans"] = [Vector2(-_wall_x,-_edge_x),_willets_edges()]
     if _stop_id=="D43": geometry["platform_spans"] = Stillwell.decks()
+    if _hoyt_core():
+        geometry["platform_spans"] = [Vector2(-_wall_x,-_edge_x),Vector2(_edge_x,_wall_x)]
     if _public_platform_curve != null:
         geometry["to_coordinates"] = _public_platform_curve.world_to_flat.bind(frame)
         geometry["from_coordinates"] = _public_platform_curve.flat_to_world.bind(frame)
@@ -1137,6 +1144,10 @@ func _platform_subway() -> void:
         _place_board(center,Basis.IDENTITY,size,false)
         _board_face(center,Basis.IDENTITY,label,[],size,true)
 
+func _hoyt_core() -> bool:
+    return _stop_id==HoytCore.STATION and _public_platform_curve is HoytCore.Deck
+
+
 func _boarding_inner_edge() -> float:
     return _inner_coping_x if is_finite(_inner_coping_x) else _edge_x
 
@@ -1155,6 +1166,11 @@ func _platform(side: int) -> void:
         floor_width = _wall_x+.024-face
         slab_x = face+slab_width*.5
         floor_x = face+floor_width*.5
+    if _hoyt_core():
+        slab_width = _wall_x-face
+        floor_width = slab_width
+        slab_x = face+slab_width*.5
+        floor_x = slab_x
     var lamp_y := 4.34 if _style == "modern" else 4.57 if _style == "vault" else 3.78
     if _stop_id == LineOneArt.WTC: lamp_y = 4.306
     var outer := _wall_x * side
@@ -1323,7 +1339,7 @@ func _outer_tracks(count: int, has_running_rails: bool) -> void:
     for i in reserve:
         var side := 1 if i == 0 else -1
         var center := (width+1.42)*side
-        var outer := (width+2.91)*side
+        var outer := (width+3.65 if _hoyt_core() else width+2.91)*side
         _box("structure",Vector3(center,-.33,0),Vector3(2.61,.146,length),Color("#57534e"),true)
         if not _subway_four_tracks and not has_running_rails:
             for lip: int in [-1,1]:
@@ -1361,7 +1377,7 @@ func _track_tray(count: int) -> void:
     const SILL := -.53
 
     var length := _shell_length()
-    var reach := _wall_x + (2.98 if _form == "dual" else .18)
+    var reach := _wall_x + (3.68 if _hoyt_core() else 2.98 if _form == "dual" else .18)
     var bed := Color("#494540")
     var liner := bed.darkened(.24)
     var portals: Array[Vector2] = [
@@ -1382,6 +1398,8 @@ func _track_tray(count: int) -> void:
         portals.insert(1,Vector2(-TRACK_X,RUNNING_HALF_WIDTH))
         portals.insert(2,Vector2(TRACK_X,RUNNING_HALF_WIDTH))
 
+    if _hoyt_core():
+        for i in portals.size(): portals[i].y = 1.71
     if _carroll_tracks:
         # The lower express pair rises beneath this deck; a full-width slab would intersect it.
         var span := length+2.0*THROAT_LENGTH
@@ -1393,7 +1411,7 @@ func _track_tray(count: int) -> void:
     else:
         _track_floor(reach, length + THROAT_LENGTH*2.0, bed)
     for side: int in [-1, 1]:
-        var wall_x := _wall_x + (2.91 if _form == "dual" and (side > 0 or count >= 4 or _pelham_tracks) else 0.0)
+        var wall_x := _wall_x + (3.65 if _hoyt_core() else 2.91 if _form == "dual" and (side > 0 or count >= 4 or _pelham_tracks) else 0.0)
         _box("structure", Vector3(side * wall_x, -.229, 0),
             Vector3(.18, .552, length + .205), bed, true)
     for end: int in [-1, 1]:
@@ -1562,7 +1580,7 @@ func _fixture_hanger(x: float, bottom: float, z: float) -> void:
 
 func _roof() -> void:
     var length := _shell_length()+1.25
-    var span_width := _wall_x+2.98 if (_pelham_tracks or _four_track_widths.x>0.0) and _form=="dual" else _wall_x
+    var span_width := _wall_x+3.68 if _hoyt_core() else _wall_x+2.98 if (_pelham_tracks or _four_track_widths.x>0.0) and _form=="dual" else _wall_x
     if _stop_id == LineOneArt.WTC:
         LineOneArt.wtc_roof(self,length,WALL_X,EDGE_X)
         return

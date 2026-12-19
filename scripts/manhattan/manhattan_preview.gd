@@ -48,6 +48,7 @@ const QueensBoulevard := preload("res://scripts/manhattan/queens_boulevard_track
 const Flatbush := preload("res://scripts/manhattan/flatbush_tracks.gd")
 const Brighton := preload("res://scripts/manhattan/brighton_tracks.gd")
 const RailCorridors := preload("res://scripts/manhattan/rail_corridors.gd")
+const HoytCore := preload("res://scripts/manhattan/hoyt_public_core.gd")
 const CrosstownNorth := preload("res://scripts/manhattan/crosstown_north.gd")
 const SharedRail := preload("res://scripts/manhattan/shared_platform_rails.gd")
 # Representative service on the station fits. Bryant Park keeps its existing shell.
@@ -138,6 +139,7 @@ var queens_boulevard := QueensBoulevard.new()
 var _brighton_north := Vector3.INF
 var rail_corridors := RailCorridors.new()
 var crosstown_north := CrosstownNorth.new()
+var hoyt_core := HoytCore.new()
 var transfer_layouts: Dictionary = {}
 var body := CharacterBody3D.new()
 var camera := Camera3D.new()
@@ -966,6 +968,7 @@ func _locate_stations() -> void:
         if citywide_mode and queens_boulevard.has_station(id): frame = queens_boulevard.station_frame(id)
         if citywide_mode and id==CourtSquareG.STATION: frame = CourtSquareG.station_frame(frame,project)
         if citywide_mode and id in CulverLocal.STATIONS: frame = culver_local.fit_frame(id,frame,project)
+        if citywide_mode and id==HoytCore.STATION: frame = hoyt_core.fit_frame(frame,project)
         placements.append(frame)
 
 func _station_forward(path: PackedVector3Array, span: int, station: Vector3, fallback: Vector3) -> Vector3:
@@ -1018,6 +1021,7 @@ func _put_widenings_in_cells() -> void:
         var families := shared_rail.ownership(station,track_mesh._family) \
             if citywide_mode else [track_mesh._family(route)]
         var id := String(station.id)
+        if citywide_mode and id==HoytCore.STATION and "G" not in families: families.append("G")
         if citywide_mode and TIMES_FOUR_TRACKS.has(id): half += float(TIMES_FOUR_TRACKS[id].stagger)
         if citywide_mode and (Brighton.four_tracks(id) or id=="D26"): families.append("Brighton")
         if citywide_mode and Fourth.has_station(id): families.append("Fourth Avenue")
@@ -1090,6 +1094,8 @@ func _line_one_right(route: String, point: Vector3, fallback: Vector3) -> Vector
 
 func _local_spacing(point: Vector3, family: String, route := "", variant := "") -> float:
     if citywide_mode:
+        var hoyt_spacing := hoyt_core.spacing(point,route)
+        if is_finite(hoyt_spacing): return hoyt_spacing
         if route in CulverLocal.ROUTES:
             var local_width := culver_local.spacing(point)
             if is_finite(local_width): return local_width
@@ -1184,6 +1190,7 @@ static func _station_axis_influence(frame: Transform3D, local: Vector3, heading:
 func _platform_axis(point: Vector3, family: String, route := "", heading := Vector3.ZERO, variant := "") -> Vector3:
     var fitted := _station_axis(point,family,route,heading)
     if not citywide_mode: return fitted
+    fitted = hoyt_core.align(point,fitted,route)
     if route in CulverLocal.ROUTES: fitted = culver_local.align(point,fitted)
     if route=="G" and by_id.has(CourtSquareG.STATION):
         fitted = CourtSquareG.align(placements[by_id[CourtSquareG.STATION]],point,fitted)
@@ -2718,6 +2725,10 @@ func _finish(station: Dictionary) -> Dictionary:
             "through_offset":section.rail_offset(0.0),"island_coping_clearance_m":CulverLocal.COPING_M,
             "inner_coping_gap_m":CulverLocal.COPING_M,"island_mezzanine":section.is_island,
             "public_mezzanine":true,"public_platform_curve":section},true)
+    if citywide_mode and id==HoytCore.STATION and hoyt_core.configured:
+        result.merge({"form":"dual","style":"ind","tracks":4,"platform_m":182.0,
+            "four_track_widths":Vector2(HoytCore.G_HALF,HoytCore.AC_HALF),
+            "inner_coping_gap_m":HoytCore.COPING_M,"public_platform_curve":hoyt_core.deck},true)
     if citywide_mode and id==CourtSquareG.STATION:
         result.merge({"form":"island","style":"ind","tracks":2,"through_offset":CourtSquareG.track_offset(),
             "island_coping_clearance_m":CourtSquareG.COPING_CLEARANCE_M,"island_mezzanine":true},true)
