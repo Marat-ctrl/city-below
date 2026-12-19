@@ -53,12 +53,15 @@ func _run() -> void:
 		if displayed != routes:
 			failures += 1
 			printerr("Fleet catalog has wrong routes for ",model_id,": ",displayed)
+	var requests := {} if "--production" in args else REQUESTED.duplicate()
+	requests.merge(configured,true)
 	for arg: String in args:
 		if arg.begins_with("--require-live=") and not configured.has(arg.trim_prefix("--require-live=")):
 			failures += 1
 			printerr("Required deployment is absent: ",arg.trim_prefix("--require-live="))
-	var requests := {} if "--production" in args else REQUESTED.duplicate()
-	requests.merge(configured,true)
+		if arg.begins_with("--require=") and not requests.has(arg.trim_prefix("--require=")):
+			failures += 1
+			printerr("Required path not included in this audit: ",arg.trim_prefix("--require="))
 	var findings := _audit_requests(city,requests)
 	var keys := findings.keys()
 	keys.sort()

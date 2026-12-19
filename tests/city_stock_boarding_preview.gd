@@ -35,8 +35,12 @@ func _run() -> void:
 		_check(quick == actual, "boarding preview mismatch for %s: %s vs %s" % [id, quick, actual])
 		rendered.free()
 	var reports: Dictionary = city.traffic.stock_path_reports()
-	_check(reports.size() == 1 and reports.get("2:0",{}).get("accepted",false),
-		"ordinary F5 has no unverified stock routes")
+	var configured: Dictionary = city.live_stock_by_path
+	var verified := reports.size() == configured.size() and configured.get("2:0") == "R142"
+	for path: String in configured:
+		var report: Dictionary = reports.get(path,{})
+		verified = verified and report.get("accepted",false) and report.get("active_model") == configured[path]
+	_check(verified,"F5 runs exactly the configured, verified stock routes")
 	patch.free()
 	city.free()
 	await process_frame

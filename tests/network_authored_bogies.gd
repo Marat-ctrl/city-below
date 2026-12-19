@@ -114,7 +114,8 @@ func _check_live() -> void:
 		city.queue_free()
 		await process_frame
 		return
-	_check(not city.traffic.stock_path_reports().has("G:0"),"production G remains gated")
+	var reports: Dictionary = traffic.stock_path_reports()
+	_check(reports.get("2:0",{}).get("accepted",false),"the Line 2 fixture uses certified stock")
 	var near_side := Callable(traffic,"bogie_pose_at")
 	var old_error := 0.0
 	var new_error := 0.0
