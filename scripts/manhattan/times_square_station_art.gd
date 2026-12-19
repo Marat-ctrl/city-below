@@ -5,6 +5,7 @@ const BROADWAY := "R16"
 const FLUSHING := "725"
 const SHUTTLE := "902"
 const PORT_AUTHORITY := "A27"
+const PORT_AUTHORITY_PICKETS := "port_authority_stair_pickets"
 const BRYANT := "D16"
 const FIFTH := "724"
 
@@ -279,6 +280,42 @@ static func _rivet_column(kit: Node3D, at: Vector3, size: Vector3, deck: float) 
                 var y := (at.y-size.y*.5)+size.y*(float(rivet)/6.0)
                 kit._detail_box("metal",Vector3(line.x+side*.013,y,line.z),
                     Vector3(.014,.032,.030),girder.darkened(.18))
+
+
+static func port_authority_downtown_sign(kit: Node3D, stair_head: Vector3, soffit: float, left_wall: float) -> void:
+    var board := Vector2(2.12,.382)
+    var sign_x := maxf(stair_head.x,left_wall+board.x*.5+.025)
+    var at := Vector3(sign_x,soffit-.31,stair_head.z-.25)
+    var face := Basis(Vector3.UP,PI)
+    kit._place_board(at,face,board,false)
+    var ink := Color("#fffdf8")
+    var title := kit._label(at+face*Vector3(-.686,.005,.043),face,"Downtown &\nBrooklyn",
+        .00315,ink,48,"PortAuthorityStair") as Label3D
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+    var width := 1.0
+    for line in title.text.split("\n"):
+        width = maxf(width,title.font.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1.0,title.font_size).x)
+    title.pixel_size = minf(title.pixel_size,.795/width)
+    kit._label(at+face*Vector3(-.866,-.006,.043),face,"↓",.0058,ink,48,"PortAuthorityDown")
+    var routes := ["A","C","E"]
+    for i in routes.size():
+        kit._route_badge(at+face*Vector3(.302+.263*i,0,.047),face,routes[i],.225)
+    var hanger := soffit-(at.y+board.y*.5)
+    for x: float in [-.60,.60]:
+        kit._box("metal",Vector3(at.x+x,soffit-hanger*.50,at.z),Vector3(.043,hanger,.051),Color("#343638"))
+
+
+static func port_authority_stair_rail(kit: Node3D, foot: Vector3, head: Vector3, incline: Basis) -> void:
+    var center := (foot+head)*.50
+    var length := foot.distance_to(head)
+    var dark := Color("#494b46")
+    kit._instance("metal",center+Vector3.UP*.963, incline.scaled_local(Vector3(.063,.048,length)),Color("#aaa9a1"))
+    kit._instance("metal",center+Vector3.UP*.19, incline.scaled_local(Vector3(.064,.071,length)),dark)
+    var posts := floori(length/.19)
+    for i in posts:
+        var at := foot.lerp(head,(i+.50)/posts)
+        var width := .06 if posmod(i,9)==0 else .024
+        kit._box(PORT_AUTHORITY_PICKETS,at+Vector3.UP*.58,Vector3(width,.758,width),dark)
 
 
 static func island_floor_marking(kit: Node3D, stop_id: String, deck: float, length: float) -> void:

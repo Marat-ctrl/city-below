@@ -738,11 +738,16 @@ func _mezzanine_over_tracks() -> void:
     _box("floor",Vector3((west+east)*.5,HIGH-.106,z),Vector3(east-west+.025,.212,hall_width),_stone,true)
     _box("floor",Vector3((exit_stair_end+landing_x)*.5,finish_y-.106,z),
         Vector3(landing_x-exit_stair_end+.023,.212,hall_width),_stone,true)
+    var top := HIGH+2.52
     for side: float in [-1.0,1.0]:
         var x := side*berth
-        _mezzanine_stair(Vector3(x,PLATFORM_Y,z+HALL_HALF+RUN),Vector3(x,HIGH,z+HALL_HALF),2.0*WELL_HALF)
+        var stair_head := Vector3(x,HIGH,z+HALL_HALF)
+        # The southbound island is the one staggered toward world south, regardless of the kit's heading.
+        var is_port_authority_downtown := _stop_id==TimesSquareArt.PORT_AUTHORITY and side*global_basis.z.z<0.0
+        _mezzanine_stair(Vector3(x,PLATFORM_Y,z+HALL_HALF+RUN),stair_head,2.0*WELL_HALF,is_port_authority_downtown)
+        if is_port_authority_downtown:
+            TimesSquareArt.port_authority_downtown_sign(self,stair_head,top,west)
     _mezzanine_stair(Vector3(exit_stair_end,finish_y,z),Vector3(east,HIGH,z),hall_width)
-    var top := HIGH+2.52
     _box("structure",Vector3((west+landing_x)*.5,top+.11,z),
         Vector3(landing_x-west+.12,.22,hall_width+.18),_stone)
     _box("tile",Vector3((west+landing_x)*.5,(HIGH+top)*.5,z-HALL_HALF-.06),
@@ -759,7 +764,7 @@ func _mezzanine_over_tracks() -> void:
     _sign(Vector3(east-.3,HIGH+1.95,z),-1,"Exit / Transfer",[],false)
 
 
-func _mezzanine_stair(low: Vector3, high: Vector3, width: float) -> void:
+func _mezzanine_stair(low: Vector3, high: Vector3, width: float, is_port_authority_downtown := false) -> void:
     var incline := high-low
     var forward := Vector3(incline.x,0.0,incline.z).normalized()
     var across := Vector3.UP.cross(forward)
@@ -780,7 +785,10 @@ func _mezzanine_stair(low: Vector3, high: Vector3, width: float) -> void:
         var at := (low+high)*.5+x+Vector3.UP*.49
         _solid(at,Vector3(.094,1.03,incline.length()))
         (_physics.get_child(-1) as CollisionShape3D).basis = ramp
-        _instance("metal",at+Vector3.UP*.47,ramp.scaled_local(Vector3(.092,.065,incline.length())),_girder)
+        if is_port_authority_downtown:
+            TimesSquareArt.port_authority_stair_rail(self,low+x,high+x,ramp)
+        else:
+            _instance("metal",at+Vector3.UP*.47,ramp.scaled_local(Vector3(.092,.065,incline.length())),_girder)
 
 
 func _normalize_routes(raw: Variant) -> Array[String]:
@@ -1891,22 +1899,25 @@ func _board_face(center: Vector3, face: Basis, text: String, routes: Array, boar
         var code: String = routes[i]
         var offset := (i-row*columns-(count-1)*.5)*step
         var y := -.5*board.y+.137+(rows-1-row)*BADGE_ROW_PITCH
-        var location := center+face*Vector3(offset,y,.047)
-        var word := "SIR" if code == "SI" else code
-        var shape := face * Basis(Vector3.RIGHT, PI * .5)
-        var dimensions := Vector3(marker, .020, marker)
-        var kind := "badge"
-        if code in EXPRESS_MARKERS:
-            kind = "express_badge"
-            shape = face * Basis(Vector3.BACK, PI * .25)
-            dimensions = Vector3(marker*.71, marker*.71, .020)
-            word = code.left(1)
-        _instance(kind, location, shape.scaled_local(dimensions), Color(ROUTE_COLORS[code]))
-        var text_size := 27 if code == "SI" else 34
-        var text_scale := marker / 54.0 if code == "SI" else marker / 42.0
-        var glyph := _label(location + face * Vector3.BACK * .017, face, word, text_scale,
-            Color("#101317") if code in DARK_TEXT else Color.WHITE, text_size, "RouteBadge")
-        glyph.set_meta("route_id", code)
+        _route_badge(center+face*Vector3(offset,y,.047),face,code,marker)
+
+
+func _route_badge(location: Vector3, face: Basis, code: String, diameter: float) -> void:
+    var word := "SIR" if code == "SI" else code
+    var shape := face * Basis(Vector3.RIGHT, PI * .5)
+    var dimensions := Vector3(diameter, .020, diameter)
+    var kind := "badge"
+    if code in EXPRESS_MARKERS:
+        kind = "express_badge"
+        shape = face * Basis(Vector3.BACK, PI * .25)
+        dimensions = Vector3(diameter*.71, diameter*.71, .020)
+        word = code.left(1)
+    _instance(kind, location, shape.scaled_local(dimensions), Color(ROUTE_COLORS[code]))
+    var text_size := 27 if code == "SI" else 34
+    var text_scale := diameter / 54.0 if code == "SI" else diameter / 42.0
+    var glyph := _label(location + face * Vector3.BACK * .017, face, word, text_scale,
+        Color("#101317") if code in DARK_TEXT else Color.WHITE, text_size, "RouteBadge")
+    glyph.set_meta("route_id", code)
 
 
 func _wrap_sign(text: String) -> String:
