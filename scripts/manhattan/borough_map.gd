@@ -5,6 +5,7 @@ signal exit_fast_travel_requested(exit_id: String)
 
 const Evidence := preload("res://scripts/manhattan/evidence.gd")
 const Glass := preload("res://scripts/ui/city_glass_theme.gd")
+const FleetCatalog := preload("res://scripts/manhattan/fleet_catalog.gd")
 const BORDER := Glass.LINE
 const TEXT := Glass.TEXT
 const MUTED := Glass.MUTED
@@ -1250,6 +1251,10 @@ var _entrances: Array = []
 var _profiles: Dictionary = {}
 var _locate: Callable
 var _overlay: PanelContainer
+var _map_page: VBoxContainer
+var _fleet_page: FleetCatalog
+var _map_tab: Button
+var _fleet_tab: Button
 var _surface: MapSurface
 var _details: Label
 var _my_location: Button
@@ -1329,6 +1334,7 @@ func focus_station(id: String) -> bool:
 		var dot := _surface.stations[i]
 		if dot.id != id: continue
 		set_open(true)
+		_show_fleet_catalog(false)
 		_surface.selected_index = i
 		_surface.selected_entrance = null
 		_selected_entrance = null
@@ -1505,6 +1511,7 @@ func _ready() -> void:
 	_place_minimap()
 
 	_overlay = PanelContainer.new()
+	_overlay.name = "FleetTabs"
 	_overlay.theme = Glass.shared()
 	_overlay.add_theme_stylebox_override("panel",Glass.card(false))
 	add_child(_overlay)
@@ -1520,16 +1527,26 @@ func _ready() -> void:
 	for edge in ["left", "top", "right", "bottom"]:
 		margins.add_theme_constant_override("margin_" + edge, 10)
 	_overlay.add_child(margins)
+	var pages := VBoxContainer.new()
+	pages.add_theme_constant_override("separation", 8)
+	margins.add_child(pages)
+	_build_map_tabs(pages)
+
 	var stack := VBoxContainer.new()
+	_map_page = stack
+	stack.name = "MapPage"
+	stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stack.add_theme_constant_override("separation", 7)
-	margins.add_child(stack)
+	pages.add_child(stack)
+	_fleet_page = FleetCatalog.new()
+	_fleet_page.name = "FleetPage"
+	_fleet_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_fleet_page.hide()
+	pages.add_child(_fleet_page)
 
 	var toolbar := HBoxContainer.new()
 	toolbar.add_theme_constant_override("separation", 5)
 	stack.add_child(toolbar)
-	var title := _label("Карта метро", 18, TEXT)
-	title.add_theme_font_override("font",Glass.title())
-	toolbar.add_child(title)
 	_total_label = _label("", 12, MUTED)
 	_total_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_total_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -1557,7 +1574,6 @@ func _ready() -> void:
 	toolbar.add_child(_button("Обзор", _fit))
 	toolbar.add_child(_button("−", _zoom_out))
 	toolbar.add_child(_button("+", _zoom_in))
-	toolbar.add_child(_button("Закрыть · M", _close))
 
 	_route_legend = HBoxContainer.new()
 	_route_legend.add_theme_constant_override("separation", 3)
@@ -1635,7 +1651,46 @@ func _place_minimap() -> void:
 	_surface.set_ui_scale(_ui_scale)
 	if is_instance_valid(_footer_help):
 		_footer_help.visible = view_size.x >= 970.0
+	_fleet_page.place(_catalog_view_size(), _ui_scale)
 	_scale_control_tree(_overlay)
+
+func _build_map_tabs(pages: VBoxContainer) -> void:
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 7)
+	pages.add_child(nav)
+	var title := _label("Карта метро", 18, TEXT)
+	title.add_theme_font_override("font", Glass.title())
+	nav.add_child(title)
+	_map_tab = _button("Карта", _show_fleet_catalog.bind(false))
+	_map_tab.name = "MapTab"
+	_map_tab.toggle_mode = true
+	_map_tab.set_pressed_no_signal(true)
+	nav.add_child(_map_tab)
+	_fleet_tab = _button("Составы", _show_fleet_catalog.bind(true))
+	_fleet_tab.name = "FleetTab"
+	_fleet_tab.toggle_mode = true
+	nav.add_child(_fleet_tab)
+	var space := Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav.add_child(space)
+	nav.add_child(_button("Закрыть · M", _close))
+
+func _show_fleet_catalog(show_catalog: bool) -> void:
+	if show_catalog:
+		_entrance_search.release_focus()
+		_fleet_page.build()
+		_fleet_page.place(_catalog_view_size(), _ui_scale)
+		_scale_control_tree(_fleet_page)
+	_fleet_page.visible = show_catalog
+	_map_page.visible = not show_catalog
+	_fleet_tab.set_pressed_no_signal(show_catalog)
+	_map_tab.set_pressed_no_signal(not show_catalog)
+
+func _catalog_view_size() -> Vector2:
+	var viewport := get_viewport()
+	if viewport is Window:
+		return Vector2((viewport as Window).size)
+	return viewport.get_visible_rect().size
 
 func _scale_control_tree(node: Node) -> void:
 	if node is Control:
@@ -2144,6 +2199,7 @@ func set_open(show_map: bool) -> void:
 	opened = show_map
 	_overlay.visible = opened
 	if opened:
+		_show_fleet_catalog(false)
 		_restore_mouse = Input.mouse_mode
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_surface.train_markers.queue_redraw()
@@ -2165,6 +2221,7 @@ func open_overview() -> void:
 	_update_evidence_card()
 	_surface.fit_network()
 	set_open(true)
+	_show_fleet_catalog(false)
 
 func _close() -> void:
 	set_open(false)
