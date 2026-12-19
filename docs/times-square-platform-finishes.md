@@ -13,3 +13,13 @@ The finish kit covers the five operating subway platform families in complex 611
 No reference photos or contemporary public art are included as game textures. Plaque forms, tile scale and paint colors are modeled approximations. Column signs identify the stop without arrows; use the game's signed public passage mouths for directions, not a generic platform sign. The wall ribbons and plate backings share station mesh batches, while the labels and smaller detail cells have distance limits. The fixture pool, shadow budget and collision shapes are unchanged by this module.
 
 Run the in-game smoke test with `godot --headless --path . --script res://tests/city_times_square_station_finishes.gd`.
+
+## Bryant Park and the Shuttle roof
+
+| Stop | Visible finish | Reference |
+| --- | --- | --- |
+| `D16`, B/D/F/M | Reddish-orange columns, cream tile with a black-bordered orange band, and black `42 St / Bryant Park` column signs. | [Southbound platform, IliketrainsR211T, August 2026](https://commons.wikimedia.org/wiki/File:42nd_Street_-_Bryant_Park_Southbound_IND_6th_Avenue_Line_Platform,_August_2026.jpg); [IND platform archive](https://www.nycsubway.org/wiki/IND_6th_Avenue_Line#42nd_Street-Bryant_Park). |
+| `724`, 5 Av | Oxblood columns, a slate stripe in the square platform tiles, track-wall braces and `5` plaques in a brown-and-gold band. The plaque spacing is a model repeat, not a measured survey. | [2025 platform view, Tdorante10](https://commons.wikimedia.org/wiki/File:5_Av%E2%80%93Bryant_Pk_IRT_td_(2025-03-13)_01_-_Platform_Barrier.jpg); [track-wall photo, 2014](https://commons.wikimedia.org/wiki/File:R188_Subway_Car,_7898,_7,_September_5th,_2014.jpg); [2018 track-wall and plaque photos, Kevin Walsh](https://forgotten-ny.com/2018/10/5th-avenue-irt-station/). |
+| `902`, 42 St Shuttle | Dark steel runs beneath a low flat soffit, with short fixture hangers and braces at the center-column heads. This replaces the generic vaulted ceiling in the public platform view. | [Post-rebuild platform, D. Benjamin Miller](https://commons.wikimedia.org/wiki/File:Shuttle_platform,_Times_Square-42nd_St.,_December_30,_2023.jpg); [2021 opening platform photo, MTA](https://www.flickr.com/photos/61135621@N03/51443955809/). |
+
+These are finishes on the existing play space. They do not model artwork, platform barriers, work zones or new passage geometry.

@@ -1129,6 +1129,7 @@ func _island(track_offset := NAN) -> void:
     _deck("structure",Vector3(0,PLATFORM_Y-.249,0),Vector3(edge*2,.498,_length),_stone.darkened(.29),true)
     _deck(TimesSquareArt.floor_kind(_stop_id,"floor"),Vector3(0,PLATFORM_Y-.011,0),
         Vector3(edge*2-.034,.028,_length-.023),_stone.lightened(.06))
+    TimesSquareArt.island_floor_marking(self,_stop_id,PLATFORM_Y,_length)
     for side: int in [-1,1]:
         _box("tactile",Vector3(side*(edge-.29),PLATFORM_Y+.008,0),Vector3(.57,.016,_length-.03),yellow)
         for j in range(-floori(_length/12.2),floori(_length/12.2)+1):
@@ -1404,6 +1405,8 @@ func _fixture_hanger(x: float, bottom: float, z: float) -> void:
     var top := 4.01
     if _stop_id == LineOneArt.WTC:
         top = LineOneArt.WTC_CEILING-.072
+    elif _stop_id == TimesSquareArt.SHUTTLE:
+        top = TimesSquareArt.shuttle_hanger_top(x)
     elif _style in ["modern", "vault"]:
         var half_span := _arc_half_span()
         var step := half_span / 7.0
@@ -1419,6 +1422,9 @@ func _roof() -> void:
     var span_width := _wall_x+2.98 if (_pelham_tracks or _four_track_widths.x>0.0) and _form=="dual" else _wall_x
     if _stop_id == LineOneArt.WTC:
         LineOneArt.wtc_roof(self,length,WALL_X,EDGE_X)
+        return
+    if _stop_id == TimesSquareArt.SHUTTLE:
+        TimesSquareArt.shuttle_roof(self,_wall_x,_track_offset-1.43,length)
         return
     if _style in ["modern", "vault"]:
         var points: Array[Vector2] = []
@@ -1796,6 +1802,7 @@ func _add_platform_markers() -> void:
     var platforms := [0.0] if _form == "island" else [-(_edge_x + _wall_x)*.5, (_edge_x + _wall_x)*.5]
     if _form=="mixed": platforms.append(0.0)
     var marker_y := 3.65 if _style in ["modern", "vault"] else 3.57
+    if _stop_id == TimesSquareArt.SHUTTLE: marker_y = 3.51
     for x: float in platforms:
         var stopping: Array = (["4","5"] if is_zero_approx(x) else ["2","3","4"]) if _form=="mixed" else _routes
         for offset: float in [-11.7,11.7]:
