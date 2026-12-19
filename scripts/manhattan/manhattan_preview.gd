@@ -114,6 +114,7 @@ var map_train_timer := 0.0
 var last_fleet_view := false
 var selector := MapSelector.new()
 var borough_map := BoroughMap.new()
+var _map_travel_pending := false
 var controls_reference := ControlsReference.new()
 var arrivals := Arrivals.new()
 var _wait_message := ""
@@ -385,6 +386,7 @@ func _load_network() -> void:
     borough_map.set_evidence(_map_entries() if citywide_mode else evidence.entries,evidence.profiles)
     if not citywide_mode: borough_map.set_entrance_travel(teleport_to_entrance)
     borough_map.map_open_changed.connect(_map_open_changed)
+    if citywide_mode: borough_map.exit_fast_travel_requested.connect(_request_exit_fast_travel)
     _city_sound = CitySound.new()
     _city_sound.name = "CitySound"
     add_child(_city_sound)
@@ -1479,6 +1481,28 @@ func _flat(color: Color) -> StandardMaterial3D:
     material.cull_mode = BaseMaterial3D.CULL_DISABLED
     return material
 
+func _request_exit_fast_travel(id: String) -> void:
+    if _map_travel_pending or not citywide_mode or not borough_map.opened: return
+    var entry: Dictionary = _street_records.get(id,{})
+    if entry.is_empty():
+        borough_map.set_fast_travel_status("У этого выхода пока нет проверенной точки на улице.")
+        return
+    if not entry.get("exit_allowed",false):
+        borough_map.set_fast_travel_status("Этот вход не обозначен как выход на улицу.")
+        return
+    _map_travel_pending = true
+    borough_map.set_fast_travel_status("Проверяю площадку у выхода…")
+    var result: Dictionary = await travel_to_public_entrance(entry)
+    _map_travel_pending = false
+    if not result.get("ok",false):
+        borough_map.set_fast_travel_status(String(result.get("reason","К этому выходу пока нельзя переместиться.")))
+        return
+    selector.set_current_station(street_entrance_index)
+    borough_map.set_fast_travel_status("")
+    borough_map.set_open(false)
+    Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
 func _map_open_changed(opened: bool) -> void:
     if opened: controls_reference.set_open(false)
     if opened and selector.has_open_panel():
@@ -1495,7 +1519,8 @@ func show_overview() -> void:
     selector.close_station_panel()
     if current_index < 0:
         select_station(_first_station())
-    selector.set_current_station(current_index)
+    var station := street_entrance_index if street_active and not last_map_entry.is_empty() else current_index
+    selector.set_current_station(station)
     borough_map.open_overview()
 
 func _focus_city_station(index: int) -> void:
