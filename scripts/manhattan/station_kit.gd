@@ -39,6 +39,8 @@ const JAMAICA_SHAFT_BOTTOM_Z := -65.0
 const TRACK_SLAB_TOP := -.48
 const TRACK_SLAB_THICKNESS := .28
 const EDGE_X := TRACK_X + 1.43
+# Model clearances for the two straight F faces, not a station or fleet-wide survey.
+const INNER_COPING_GAPS := {"D17":1.604,"D18":1.604}
 const WALL_X := 6.63
 const OUTER_TRACK_X := WALL_X + 1.42
 const PASSAGE_Z := -18.0
@@ -167,6 +169,7 @@ var _flushing_flyover_x := 0.0
 var _four_track_widths := Vector2.ZERO
 var _platform_shift := 0.0
 var _edge_x := EDGE_X
+var _inner_coping_x := NAN
 var _wall_x := WALL_X
 var _landing_x := LANDING_X
 var _track_offset := 1.905
@@ -370,6 +373,9 @@ func _configure_boarding_geometry(station: Dictionary, profile: Dictionary) -> S
         _form = "side"
     if _style == "elevated" and not (_open_four_tracks or _pelham_tracks):
         _form = "side"
+    var requested_coping := float(profile.get("inner_coping_gap_m",NAN))
+    var has_inner_coping := is_finite(requested_coping) and _form in ["side","dual"] and _style!="elevated"
+    _inner_coping_x = _track_offset+requested_coping if has_inner_coping else NAN
     set_meta("stair_bounds",[])
     _raised_passage = _subway_four_tracks and (_form=="dual" or _carroll_tracks) and _connector_open
     _west_fourth_lower = bool(profile.get("west_fourth_mezzanine",false)) and _stop_id==WestFourth.LOWER
@@ -530,8 +536,9 @@ func boarding_geometry() -> Dictionary:
 
 
 func _boarding_geometry(frame: Transform3D) -> Dictionary:
+    var edge := _track_offset-1.43 if _form=="island" else _boarding_inner_edge()
     var geometry := {"stair_bounds":get_meta("stair_bounds",[]),"frame":frame,
-        "form":_form,"edge":_track_offset-1.43 if _form=="island" else _edge_x,
+        "form":_form,"edge":edge,
         "island_edge":maxf(0.0,_bypass_offset-1.43),"outer":_wall_x,"half_length":.5*_length}
     if _stagger>0.0: geometry["stagger_m"] = _stagger
     if is_finite(_willets_center):
@@ -1107,23 +1114,41 @@ func _platform_subway() -> void:
         _place_board(center,Basis.IDENTITY,size,false)
         _board_face(center,Basis.IDENTITY,label,[],size,true)
 
+func _boarding_inner_edge() -> float:
+    return _inner_coping_x if is_finite(_inner_coping_x) else _edge_x
+
+
 func _platform(side: int) -> void:
     var center_z := _platform_center_z(side)
-    var x := (_edge_x + _wall_x) * .5 * side
-    var width := _wall_x - _edge_x + .08
+    var exact_inner := is_finite(_inner_coping_x)
+    var face := _boarding_inner_edge()
+    var slab_x := (_edge_x+_wall_x)*.5
+    var slab_width := _wall_x-_edge_x+.08
+    var floor_x := slab_x
+    var floor_width := slab_width-.032
+    if exact_inner:
+        # Keep the far edge and the established stair anchors. The rail-side face has no slab overhang.
+        slab_width = _wall_x+.04-face
+        floor_width = _wall_x+.024-face
+        slab_x = face+slab_width*.5
+        floor_x = face+floor_width*.5
     var lamp_y := 4.34 if _style == "modern" else 4.57 if _style == "vault" else 3.78
     if _stop_id == LineOneArt.WTC: lamp_y = 4.306
     var outer := _wall_x * side
-    var inside := _edge_x * side
-    _deck("structure", Vector3(x, PLATFORM_Y - .25, center_z), Vector3(width, .5, _length), _stone.darkened(.30), true)
+    var inside := face * side
+    _deck("structure", Vector3(side*slab_x,PLATFORM_Y-.25,center_z),
+        Vector3(slab_width,.5,_length),_stone.darkened(.30),true)
     var surface := "franklin_terrazzo" if _stop_id == VarickArt.FRANKLIN else "floor"
     if _stop_id == MidtownArt.PENN: surface = MidtownArt.PENN_FLOOR
     surface = TimesSquareArt.floor_kind(_stop_id,surface)
-    _deck(surface, Vector3(x, PLATFORM_Y - .015, center_z), Vector3(width - .032, .032, _length - .018), _stone.lightened(.06))
-    _box("tactile", Vector3(inside + side * .287, PLATFORM_Y + .006, center_z),
-        Vector3(.564, .017, _length - .018), Color("#d5af38"))
-    _box("structure", Vector3(inside + side * .054, PLATFORM_Y + .011, center_z),
-        Vector3(.080, .012, _length - .018), Color("#efd051"))
+    _deck(surface, Vector3(side*floor_x,PLATFORM_Y-.015,center_z),
+        Vector3(floor_width,.032,_length-.018),_stone.lightened(.06))
+    var tactile_offset := .282 if exact_inner else .287
+    var coping_offset := .040 if exact_inner else .054
+    _box("tactile",Vector3(inside+side*tactile_offset,PLATFORM_Y+.006,center_z),
+        Vector3(.564,.017,_length-.018),Color("#d5af38"))
+    _box("structure",Vector3(inside+side*coping_offset,PLATFORM_Y+.011,center_z),
+        Vector3(.080,.012,_length-.018),Color("#efd051"))
     if (_open_four_tracks or _pelham_tracks or _four_track_widths.x>0.0) and _form=="dual":
         _box("tactile",Vector3(outer-side*.287,PLATFORM_Y+.006,center_z),
             Vector3(.564,.017,_length-.018),Color("#d5af38"))

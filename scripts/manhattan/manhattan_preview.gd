@@ -2740,6 +2740,8 @@ func _finish(station: Dictionary) -> Dictionary:
     if citywide_mode and id == "902":
         result["through_offset"] = StationKit.TIMES_SQUARE_SHUTTLE_TRACK_OFFSET
         result["platform_shift"] = StationKit.TIMES_SQUARE_SHUTTLE_TRACK_OFFSET - 3.75
+    if citywide_mode and StationKit.INNER_COPING_GAPS.has(id):
+        result["inner_coping_gap_m"] = StationKit.INNER_COPING_GAPS[id]
     if citywide_mode and TIMES_FOUR_TRACKS.has(id):
         var deck: Dictionary = TIMES_FOUR_TRACKS[id]
         if id=="D16":
