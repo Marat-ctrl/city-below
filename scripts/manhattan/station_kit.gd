@@ -620,8 +620,11 @@ func _ceiling_slab(kind: String, at: Vector3, size: Vector3, tint: Color) -> voi
     if not _bryant_galleries.is_empty():
         BryantGalleries.ceiling(self,_bryant_galleries,kind,at,size,tint)
     elif _raised_passage:
-        var z := _mezzanine_z()-HALL_HALF-.13
-        _shaft_slab(kind,at,size,tint,false,Rect2(-_wall_x-.55,z,2.0*_wall_x+1.10,2.0*HALL_HALF+RUN+.26))
+        if _has_times_square_mezzanine_liner():
+            _times_square_mezzanine_soffit(kind,at,size,tint)
+        else:
+            var z := _mezzanine_z()-HALL_HALF-.13
+            _shaft_slab(kind,at,size,tint,false,Rect2(-_wall_x-.55,z,2.0*_wall_x+1.10,2.0*HALL_HALF+RUN+.26))
     elif _east_53_ind:
         East53.ceiling(self,kind,at,size,tint)
     elif _west_fourth_lower:
@@ -761,7 +764,50 @@ func _mezzanine_over_tracks() -> void:
         _box("diffuser",Vector3(x,top-.037,z),Vector3(.93,.048,.22),Color("#fff1d2"))
         _fixture_points.append(Vector3(x,top-.20,z))
     _box("tile",Vector3(west-.06,HIGH+1.15,z),Vector3(.12,2.30,hall_width),_finish,true)
+    if _has_times_square_mezzanine_liner():
+        _times_square_mezzanine_liner(west,east,z,top)
     _sign(Vector3(east-.3,HIGH+1.95,z),-1,"Exit / Transfer",[],false)
+
+
+func _has_times_square_mezzanine_liner() -> bool:
+    return _stop_id in [TimesSquareArt.PORT_AUTHORITY,TimesSquareArt.BROADWAY] and _four_track_widths.x>0.0
+
+
+func _times_square_stair_span(z: float) -> Vector2:
+    return Vector2(z+HALL_HALF-.13,z+HALL_HALF+RUN+.13)
+
+
+func _times_square_mezzanine_soffit(kind: String, at: Vector3, size: Vector3, tint: Color) -> void:
+    # The upper hall is already above this slab. Only the two flights need a hole in it.
+    var stair_span := _times_square_stair_span(_mezzanine_z())
+    var berth := (_edge_x+_wall_x)*.50
+    var cut := WELL_HALF+.15
+    for side: float in [-1,1]:
+        var aperture := Rect2(side*berth-cut,stair_span.x,cut*2.0,stair_span.y-stair_span.x)
+        _shaft_slab(kind,at+Vector3.RIGHT*side*size.x*.25,Vector3(size.x*.50,size.y,size.z),tint,false,aperture)
+
+
+func _times_square_mezzanine_liner(west: float, east: float, z: float, soffit: float) -> void:
+    # Dress the visible space over the stair run without creating a room or a new walking surface.
+    var stair_end := _times_square_stair_span(z).y
+    var roof_start := z+HALL_HALF+.09
+    var roof_end := stair_end+.12
+    var span := east-west+.24
+    var middle := (west+east)*.50
+    _box("structure",Vector3(middle,soffit+.11,(roof_start+roof_end)*.50),
+        Vector3(span,.22,roof_end-roof_start),_stone)
+    var lower_roof := 4.10
+    var lining_height := soffit-lower_roof
+    var wall_y := lower_roof+lining_height*.50
+    var wall_start := z+HALL_HALF
+    var lining := _finish.darkened(.25)
+    for x: float in [west-.06,east+.06]:
+        _box("structure",Vector3(x,wall_y,(wall_start+roof_end)*.50),
+            Vector3(.12,lining_height,roof_end-wall_start),lining)
+    _box("structure",Vector3(middle,wall_y,stair_end+.06),Vector3(span,lining_height,.12),lining)
+    _box("tile",Vector3(west-.06,soffit-.11,z),Vector3(.12,.22,2.0*HALL_HALF),_finish)
+    for offset: float in [1.50,3.98,6.45,8.92]:
+        _box("structure",Vector3(middle,soffit-.06,z+offset),Vector3(east-west,.12,.19),_finish.darkened(.16))
 
 
 func _mezzanine_stair(low: Vector3, high: Vector3, width: float, is_port_authority_downtown := false) -> void:

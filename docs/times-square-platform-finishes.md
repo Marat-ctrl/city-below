@@ -40,3 +40,7 @@ The north stair signs on both Bryant Park islands and the paid mouth above them 
 ## Port Authority downtown stair
 
 The downtown stair head in the paid 42 St–Port Authority mezzanine has the black down-arrow board for Downtown & Brooklyn (A/C/E), dark rail pickets and light handrail caps visible in [4300streetcar's January 2025 photo](https://commons.wikimedia.org/wiki/File:Stairs_to_downtown_A_C_E_platform_at_42nd_Street_Port_Authority_Bus_Terminal.jpg). The finish follows the existing modeled stair on the southbound island. The mezzanine layout, sign size and handrail spacing are not measurements. No photo, artwork, fare equipment or storefront was added; the stair and its collision are unchanged.
+
+## Port Authority and Broadway mezzanine ceilings
+
+At Port Authority and the Broadway line's Times Square station, the existing raised stair openings now keep their lower soffit between the flights. A cream-painted lining closes the space seen above the deck, in the character of the photographed Port Authority mezzanine. The enclosure follows the game's existing volumes; it is not a survey of either mezzanine. The stair slopes, walkable area, collision and rail paths are unchanged.
