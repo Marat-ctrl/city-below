@@ -4,6 +4,10 @@ extends RefCounted
 const CORTLANDT_STEPS := ["row-hfs7_e66a~57ic","row-ma73~3htz.pk28"]
 const HUDSON_STEPS := ["row-u3tn-v62t_6dzi","row-n36c.75k5_yhfb"]
 const BATTERY_DOORS := ["row-edw6_mqhr-krcs","row-fjn7.seie~xpcm"]
+const TIMES_SQUARE_PLAZA_STAIR := "row-3h8h~js4r~gixc"
+const PLAZA_CANOPY_FRONT := .39
+const PLAZA_CANOPY_OVERHANG := .40
+const PLAZA_CANOPY_TOP := 3.28
 const IRON := Color("#30493f")
 const GRANITE := Color("#918d83")
 const STAINLESS := Color("#b8c2c2")
@@ -20,6 +24,7 @@ static func style(entry: Dictionary) -> String:
     if id in CORTLANDT_STEPS: return "cortlandt_glass"
     if id in HUDSON_STEPS: return "hudson_canopy"
     if id in BATTERY_DOORS: return "battery_control_house"
+    if id == TIMES_SQUARE_PLAZA_STAIR and entry.get("kind","") == "Stair": return "times_square_plaza"
     if entry.get("stop_id","") == "137" and entry.get("kind","") == "Stair":
         return "chambers_iron"
     return ""
@@ -34,6 +39,7 @@ func build(parent: Node3D, kind: String, width: float, throat: float, primary_ho
         "chambers_iron": _chambers(width,throat)
         "battery_control_house": _battery(width,throat,primary_house)
         "hudson_canopy": _hudson(width,throat)
+        "times_square_plaza": _times_square_plaza(width,throat)
     _commit()
 
 func _cortlandt(width: float, throat: float) -> void:
@@ -124,6 +130,73 @@ func _hudson(width: float, throat: float) -> void:
     _text("34 St–Hudson Yards",Vector3(-.165,2.435,.658),2.41,49)
     _bullet("7",Vector3(1.28,2.435,.663),Color("#b933ad"),.119)
 
+static func plaza_canopy_depth(throat: float) -> float:
+    return clampf(throat,2.50,6.15)
+
+
+func _times_square_plaza(width: float, throat: float) -> void:
+    var steel := Color("#25282d")
+    var casing := Color("#14171b")
+    var half := width+PLAZA_CANOPY_OVERHANG
+    var depth := plaza_canopy_depth(throat)
+    var front := PLAZA_CANOPY_FRONT
+    _rails(width,maxf(2.2,throat),.32,Color("#484b51"),GLASS,STAINLESS)
+    for side: float in [-1,1]:
+        for z: float in [.16,-depth+.18]:
+            _box(Vector3(side*(width+.27),1.46,z),Vector3(.19,2.92,.22),steel,true)
+        _box(Vector3(side*(half-.062),3.02,(front-depth)*.5),Vector3(.124,.38,front+depth),casing)
+    _box(Vector3(0,3.015,front-.069),Vector3(half*2,.412,.138),casing)
+    _box(Vector3(0,2.83,-depth+.053),Vector3(half*2,.15,.11),steel)
+    _plaza_glass_roof(half-.084,depth-.08,front-.13,steel)
+    _text("Times Square–42 Street",Vector3(-1.04,3.084,front+.008),1.25,52)
+    _text("Subway Station",Vector3(-1.22,2.950,front+.008),.89,47)
+    var badges := "NQRWS1237"
+    for i in badges.length():
+        var color := Color("#fccc0a") if i<4 else Color("#808183") if i==4 else Color("#ee352e") if i<8 else Color("#b933ad")
+        var ink := Color("#1b1b19") if i<4 else WHITE
+        _bullet(badges[i],Vector3(-.25+i*.237,3.015,front+.018),color,.103,ink)
+
+
+func _plaza_glass_roof(half: float, depth: float, front: float, steel: Color) -> void:
+    const ACROSS := 4
+    const ALONG := 6
+    var grid: Array[PackedVector3Array] = []
+    for row in ALONG+1:
+        var points := PackedVector3Array()
+        for column in ACROSS+1:
+            points.append(Vector3(lerpf(-half,half,float(column)/ACROSS),
+                PLAZA_CANOPY_TOP-.16+.095*float((row+column)%2),lerpf(front,-depth,float(row)/ALONG)))
+        grid.append(points)
+    var panes := SurfaceTool.new()
+    panes.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for row in ALONG:
+        for column in ACROSS:
+            var a := grid[row][column]
+            var b := grid[row][column+1]
+            var c := grid[row+1][column]
+            var d := grid[row+1][column+1]
+            var diagonal := Vector2(.051,.102)
+            _beam(a,b,Vector2(.065,.13),steel)
+            _beam(a,c,Vector2(.067,.12),steel)
+            if row==ALONG-1: _beam(c,d,Vector2(.065,.13),steel)
+            if column==ACROSS-1: _beam(b,d,Vector2(.067,.12),steel)
+            var rim := Vector3.DOWN*.026
+            if (row+column)%2==0:
+                _beam(a,d,diagonal,steel)
+                for point: Vector3 in [a,b,d,a,d,c]: panes.add_vertex(point+rim)
+            else:
+                _beam(b,c,diagonal,steel)
+                for point: Vector3 in [a,b,c,b,d,c]: panes.add_vertex(point+rim)
+    panes.generate_normals()
+    var glass := MeshInstance3D.new()
+    glass.name = "CanopyGlass"
+    glass.mesh = panes.commit()
+    glass.material_override = _finish(Color(.66,.79,.84,.40))
+    glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    glass.visibility_range_end = 88.0
+    _root.add_child(glass)
+
+
 func _rails(width: float, length: float, curb: float, stone: Color, glass: Color, steel: Color) -> void:
     var span := maxf(1.0,length)
     for side: float in [-1,1]:
@@ -152,9 +225,9 @@ func _post(x: float,z: float,top: float) -> void:
     globe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     _root.add_child(globe)
 
-func _bullet(letter: String, at: Vector3, color: Color, radius: float) -> void:
+func _bullet(letter: String, at: Vector3, color: Color, radius: float, ink := WHITE) -> void:
     _disk(at,radius,color)
-    _text(letter,at+Vector3.BACK*.014,radius*1.34,58)
+    _text(letter,at+Vector3.BACK*.014,radius*1.34,58,ink)
 
 func _disk(at: Vector3, radius: float, color: Color) -> void:
     var shape := CylinderMesh.new()
@@ -170,7 +243,7 @@ func _disk(at: Vector3, radius: float, color: Color) -> void:
     disk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     _root.add_child(disk)
 
-func _text(copy: String, at: Vector3, width: float, font_size: int) -> void:
+func _text(copy: String, at: Vector3, width: float, font_size: int, ink := WHITE) -> void:
     var text := Label3D.new()
     text.text = copy
     text.font = ThemeDB.get_fallback_font()
@@ -178,7 +251,7 @@ func _text(copy: String, at: Vector3, width: float, font_size: int) -> void:
     text.pixel_size = minf(.0049,width/maxf(1.,text.font.get_string_size(copy,
         HORIZONTAL_ALIGNMENT_LEFT,-1.,font_size).x))
     text.position = at
-    text.modulate = WHITE
+    text.modulate = ink
     text.outline_size = 0
     text.double_sided = false
     text.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

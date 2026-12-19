@@ -1,5 +1,7 @@
 extends RefCounted
 
+const StreetArt := preload("res://scripts/manhattan/street_entrance_art.gd")
+const Passage := preload("res://scripts/manhattan/transfer_kit.gd")
 const WALK_GAP := .08
 
 
@@ -39,6 +41,12 @@ static func footprint(entrance: Node3D) -> Dictionary:
             depth = maxf(depth,clampf(float(hole[3])+1.35,7.1,10.0)-.63) if not hole.is_empty() else 6.47
             front = .68
             top = 4.18
+        "times_square_plaza":
+            half = maxf(half,Passage.HALF_WIDTH+StreetArt.PLAZA_CANOPY_OVERHANG)
+            var throat := float(hole[3]) if not hole.is_empty() else 0.0
+            depth = maxf(maxf(2.2,throat)+.29,StreetArt.plaza_canopy_depth(throat))
+            front = StreetArt.PLAZA_CANOPY_FRONT+.02
+            top = StreetArt.PLAZA_CANOPY_TOP
     var corners := PackedVector2Array()
     for length: float in [-depth,front]:
         for width: float in [-half,half]:
