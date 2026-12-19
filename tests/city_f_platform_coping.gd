@@ -7,7 +7,10 @@ const Stock := preload("res://scripts/manhattan/network_stock_profile.gd")
 const Service := preload("res://scripts/manhattan/network_service.gd")
 const GAP := 1.604
 const OLD_EDGE := 3.335
-const TARGETS := ["D17","D18"]
+const PILOT := ["D17","D18"]
+const CULVER := ["F22","F23"]
+const TARGETS := PILOT+CULVER
+const CULVER_TRACK_X := 5.55
 
 class CapturedStation:
     extends "res://scripts/manhattan/station_kit.gd"
@@ -24,6 +27,7 @@ class CapturedStation:
 var _checks := 0
 var _fails := 0
 var _calls := 0
+var _g_calls := 0
 var _bay_samples := 0
 var _stock_bays := 0
 var _min_sill := INF
@@ -46,8 +50,8 @@ func run() -> void:
         expect(not coping.has(id),id+" keeps its existing platform profile")
     if "--network" in OS.get_cmdline_user_args():
         await _routes(City.instantiate())
-    print("F platform coping: %d/%d, %d F calls, %d R160B measurements, %d existing R62A bays." %
-        [_checks-_fails,_checks,_calls,_bay_samples,_stock_bays])
+    print("F platform coping: %d/%d, %d F calls, %d G calls, %d R160B measurements, %d existing R62A bays." %
+        [_checks-_fails,_checks,_calls,_g_calls,_bay_samples,_stock_bays])
     if is_finite(_min_sill):
         print("Physical R160B sill gaps: %.2f–%.2f mm." % [_min_sill*1000.0,_max_sill*1000.0])
     quit(0 if _fails==0 else 1)
@@ -59,7 +63,11 @@ func _fixture(id: String, form: String) -> Dictionary:
 func _kit_case(id: String) -> void:
     var form := "dual" if id=="D17" else "side"
     var station := _fixture(id,form)
-    var profile := {"form":form,"style":"ind","city_walk":true}
+    var is_culver := id in CULVER
+    var track_x := CULVER_TRACK_X if is_culver else Kit.TRACK_X
+    var profile := {"form":form,"style":"elevated" if is_culver else "ind","city_walk":true}
+    if is_culver:
+        profile.merge({"culver_tracks":true,"platform_shift":track_x-Kit.TRACK_X,"through_offset":track_x})
     var coping: Dictionary = Kit.INNER_COPING_GAPS
     if coping.has(id): profile["inner_coping_gap_m"] = coping[id]
     var kit := CapturedStation.new()
@@ -75,9 +83,9 @@ func _kit_case(id: String) -> void:
     await physics_frame
     var deck := kit.boarding_geometry()
     var original := old.boarding_geometry()
-    var edge := Kit.TRACK_X+GAP
+    var edge := track_x+GAP
     expect(deck.form==form and is_equal_approx(float(deck.edge),edge),id+" boarding metadata uses the exact retreated face")
-    expect(is_equal_approx(float(original.edge),OLD_EDGE) and is_equal_approx(deck.outer,original.outer),
+    expect(is_equal_approx(float(original.edge),track_x+(OLD_EDGE-Kit.TRACK_X)) and is_equal_approx(deck.outer,original.outer),
         id+" the opposite edge and default profile stay where they were")
     expect(deck.stair_bounds==original.stair_bounds and kit.walk_spawn()==old.walk_spawn() and
         kit.transfer_landing()==old.transfer_landing(),id+" stair apertures, spawn and transfer landings are unchanged")
@@ -156,14 +164,14 @@ func _routes(city: Node3D) -> void:
     var seen := {}
     for trip in service._runs:
         var corridor = trip.corridor
-        if corridor.route!="F": continue
+        if corridor.route not in ["F","G"]: continue
         for leg: Dictionary in trip.legs:
             if leg.kind!=service.Leg.DWELL or not leg.station_id in TARGETS: continue
             var id := String(leg.station_id)
-            var key := "%d:%s:%d" % [corridor.index,id,leg.direction]
+            if corridor.route=="G" and id not in CULVER: continue
+            var key := "%s:%d:%s:%d" % [corridor.route,corridor.index,id,leg.direction]
             if seen.has(key): continue
             seen[key] = true
-            _calls += 1
             var station: Node3D = city._build_station_model(city.by_id[id],city)
             var deck: Dictionary = station.boarding_geometry()
             var direction := int(leg.direction)
@@ -171,17 +179,25 @@ func _routes(city: Node3D) -> void:
             var front := float(leg.distance)
             var center := front-direction*float(service.HALF_BODY_CENTRES)
             expect(service._rail_covers(corridor,center),key+" rail remains underneath the legacy consist")
+            await physics_frame
+            await physics_frame
+            if corridor.route=="G":
+                _g_calls += 1
+                _measure_legacy(service,corridor,deck,front,direction,track_side,key,station)
+                station.queue_free()
+                await process_frame
+                continue
+            _calls += 1
             var candidate := _candidate_corridor(corridor)
             var prospective_front := center+direction*candidate.half_body_centres
             var poses: Array[Transform3D] = service._physical_car_poses(candidate,prospective_front,direction,track_side)
             expect(service._rail_covers(candidate,center) and Passenger.formation_fits_platform(poses,deck,"R160B"),
                 key+" the existing stock gate accepts this isolated berth with actual R160B pitch")
-            await physics_frame
-            await physics_frame
             _measure(service,corridor,deck,center,front,direction,track_side,key,station)
             station.queue_free()
             await process_frame
-    expect(_calls==8,"both directions at D17 and D18 across both F schedule variants")
+    expect(_calls==16,"both directions at all four stations across both F schedule variants")
+    expect(_g_calls>=4,"both directions at F22 and F23 on the shared G")
     city.queue_free()
     await process_frame
 
@@ -211,7 +227,6 @@ func _measure(service,corridor,deck: Dictionary,center: float,front: float,direc
     var stock := Stock.get_profile("R160B")
     var true_flank := signf(Passenger.platform_coordinates(service._track_point(corridor,center,track_side),deck).x)
     var all_r160 := true
-    var all_legacy := true
     var clear_shell := true
     for car in 10:
         var at := center+(4.5-float(car))*float(stock.car_pitch)
@@ -237,11 +252,21 @@ func _measure(service,corridor,deck: Dictionary,center: float,front: float,direc
             var shell := Passenger.platform_coordinates(pose*Vector3(board*float(stock.half_width),1.18,z),deck)
             if absf(shell.x)>float(deck.edge)-.095:
                 clear_shell = false
-        var old_pose: Transform3D = service._physical_car_pose(corridor,front,direction,track_side,car)
-        var legacy_side := Passenger.platform_side(old_pose,deck)
-        var slots := Passenger.platform_door_slots(old_pose,legacy_side,deck)
-        _stock_bays += slots.size()
-        if slots.size()!=3: all_legacy = false
     expect(all_r160,key+" all 40 R160B bays have three physically floored landing samples and 80 mm nominal sill clearance")
     expect(clear_shell,key+" full-width R160B body stays out of the platform envelope")
-    expect(all_legacy,key+" all 30 legacy R62A boarding bays remain usable")
+    _measure_legacy(service,corridor,deck,front,direction,track_side,key,station)
+
+func _measure_legacy(service,corridor,deck: Dictionary,front: float,direction: int,
+        track_side: float,key: String,station: Node3D) -> void:
+    var all_legacy := true
+    for car in 10:
+        var pose: Transform3D = service._physical_car_pose(corridor,front,direction,track_side,car)
+        var side := Passenger.platform_side(pose,deck)
+        var slots := Passenger.platform_door_slots(pose,side,deck)
+        _stock_bays += slots.size()
+        if slots.size()!=3: all_legacy = false
+        for z: float in slots:
+            var landing := Passenger.doorway_landing(pose,side,z,deck)
+            var local := station.to_local(landing)
+            if not _floor_at(station,local.x,local.z): all_legacy = false
+    expect(all_legacy,key+" all 30 legacy R62A boarding bays retain physical floor")

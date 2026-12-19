@@ -39,8 +39,8 @@ const JAMAICA_SHAFT_BOTTOM_Z := -65.0
 const TRACK_SLAB_TOP := -.48
 const TRACK_SLAB_THICKNESS := .28
 const EDGE_X := TRACK_X + 1.43
-# Model clearances for the two straight F faces, not a station or fleet-wide survey.
-const INNER_COPING_GAPS := {"D17":1.604,"D18":1.604}
+# Track-center to curb in the modeled straight F berths, not a field measurement.
+const INNER_COPING_GAPS := {"D17":1.604,"D18":1.604,"F22":1.604,"F23":1.604}
 const WALL_X := 6.63
 const OUTER_TRACK_X := WALL_X + 1.42
 const PASSAGE_Z := -18.0
@@ -378,7 +378,8 @@ func _configure_boarding_geometry(station: Dictionary, profile: Dictionary) -> S
     if _style == "elevated" and not (_open_four_tracks or _pelham_tracks):
         _form = "side"
     var requested_coping := float(profile.get("inner_coping_gap_m",NAN))
-    var has_inner_coping := is_finite(requested_coping) and _form in ["side","dual"] and _style!="elevated"
+    var can_move_inner_face := _form in ["side","dual"] and (_style!="elevated" or (culver and _form=="side"))
+    var has_inner_coping := is_finite(requested_coping) and can_move_inner_face
     _inner_coping_x = _track_offset+requested_coping if has_inner_coping else NAN
     set_meta("stair_bounds",[])
     _raised_passage = (_island_mezzanine or (_subway_four_tracks and (_form=="dual" or _carroll_tracks))) and _connector_open
@@ -1609,7 +1610,8 @@ func _newkirk_stair_span(z: float,padding: float) -> bool:
 
 func _elevated() -> void:
     var has_outer_tracks := (_open_four_tracks or _pelham_tracks) and _form=="dual"
-    _track_floor(_wall_x+2.94 if has_outer_tracks else _edge_x+.11,_length,Color("#4f5049"))
+    var inner_face := _boarding_inner_edge()
+    _track_floor(_wall_x+2.94 if has_outer_tracks else inner_face+.11,_length,Color("#4f5049"))
     var outer := _wall_x
     for side in [-1, 1]:
         var px := float(side) * (_edge_x + outer) * .5
@@ -1628,7 +1630,7 @@ func _elevated() -> void:
             _box("structure",Vector3(px,4.13,z),Vector3(_wall_x-_edge_x+.54,.146,length),_girder)
             for x_offset: float in [-1.284,0,1.284]:
                 _box("metal",Vector3(px+x_offset,4.198,z),Vector3(.043,.054,length+.10),_girder.lightened(.16))
-        _box("structure", Vector3(side * (_edge_x + .24), .566, 0), Vector3(.24, .394, _length), _girder)
+        _box("structure", Vector3(side * (inner_face + .24), .566, 0), Vector3(.24, .394, _length), _girder)
         if _setting == "viaduct":
             _box("metal", Vector3(side * (_edge_x + .51), -.445, 0),
                 Vector3(.26, .68, _length), _girder.darkened(.21))
@@ -1732,7 +1734,7 @@ func _flushing_upper_tracks() -> void:
             _box("structure",Vector3(_flushing_flyover_x+side*1.22,deck_y-.32,z),Vector3(2.43,.31,.25),steel)
 
 func _end_guards(side: int) -> void:
-    var inner := side*(_edge_x+.098)
+    var inner := side*(_boarding_inner_edge()+.098)
     var outer := side*(_wall_x-.033)
     var span := absf(outer-inner)
     var finish := _girder.lightened(.095)
