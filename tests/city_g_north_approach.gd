@@ -68,12 +68,18 @@ func run() -> void:
         expect(absf(min_street-8.09)<.03 and pins.size()==int(DOCKS[id][2]),
             "%s keeps its public entries and modeled street clearance" % id)
         for side in [-1,1]:
-            var peer: Vector3 = frame.affine_inverse()*(service._track_point(road,at.x,side) as Vector3)
+            var peer: Vector3 = Passenger.platform_coordinates(service._track_point(road,at.x,side),deck)
             expect(absf(peer.y)<.045,"%s keeps its boarding level on side %d" % [id,side])
-            expect(absf(absf(peer.x)-(4.646 if id=="G22" else 1.905))<.055,
+            var expected_half := {"G22":4.646,"G24":4.629,"G26":1.905}
+            expect(absf(absf(peer.x)-float(expected_half[id]))<.055,
                 "%s keeps its existing track spacing on side %d" % [id,side])
             var poses: Array[Transform3D] = service._physical_car_poses(stock,at.x+stock.half_body_centres,1,side)
             if Passenger.formation_fits_platform(poses,deck,"R211T"): trial_sides += 1
+            if id=="G24":
+                var call_poses: Array[Transform3D] = service._physical_car_poses(stock,at.x+side*stock.half_body_centres,side,side)
+                var issues := Passenger.platform_service_issues(call_poses,deck,"R211T")
+                print("G24 R211T static directional berth ",side,": ",
+                    "clear / all doors" if issues.is_empty() else str(issues))
             var doors := 0
             for i in road.car_count:
                 var pose: Transform3D = service._physical_car_pose(road,at.x+road.half_body_centres,1,side,i)

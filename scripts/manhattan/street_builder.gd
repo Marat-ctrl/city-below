@@ -107,6 +107,9 @@ static func landing(city: Node, index: int) -> Vector3:
     if finish.form=="dual" and track_widths.x>0.0:
         return StationKit.four_track_landing(String(stop.id),track_widths.y,float(finish.get("platform_stagger_m",0.0)))
     var y := StationKit.PLATFORM_Y + StationKit.LANDING_RISE
+    if stop.id=="G24" and finish.get("island_mezzanine",false) and finish.has("public_platform_curve"):
+        # Match the loaded island's raised landing when its outdoor mouth streams first.
+        return finish.public_platform_curve.bend(Vector3(StationKit.LANDING_X,y,StationKit.passage_z(stop.id)))
     if stop.environment != "tunnel":
         y = StationKit.PLATFORM_Y - StationKit.LANDING_RISE
     elif finish.form == "dual" or (finish.form == "island" and float(finish.through_offset)>=3.4):

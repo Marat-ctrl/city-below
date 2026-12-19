@@ -41,6 +41,8 @@ const RailCrossings := preload("res://scripts/manhattan/rail_crossings.gd")
 const Culver := preload("res://scripts/manhattan/culver_tracks.gd")
 const CulverLocal := preload("res://scripts/manhattan/culver_local_platforms.gd")
 const CourtSquareG := preload("res://scripts/manhattan/court_square_g.gd")
+const CourtSquareGApproach := preload("res://scripts/manhattan/court_square_g_approach.gd")
+const TwentyFirstG := preload("res://scripts/manhattan/twenty_first_g.gd")
 const Fourth := preload("res://scripts/manhattan/fourth_avenue_tracks.gd")
 const Pelham := preload("res://scripts/manhattan/pelham_tracks.gd")
 const Flushing := preload("res://scripts/manhattan/flushing_tracks.gd")
@@ -139,6 +141,8 @@ var queens_boulevard := QueensBoulevard.new()
 var _brighton_north := Vector3.INF
 var rail_corridors := RailCorridors.new()
 var crosstown_north := CrosstownNorth.new()
+var court_square_g_approach := CourtSquareGApproach.new()
+var twenty_first_g := TwentyFirstG.new()
 var hoyt_core := HoytCore.new()
 var transfer_layouts: Dictionary = {}
 var body := CharacterBody3D.new()
@@ -967,6 +971,7 @@ func _locate_stations() -> void:
         if citywide_mode and flushing.has_station(id): frame = flushing.station_frame(id)
         if citywide_mode and queens_boulevard.has_station(id): frame = queens_boulevard.station_frame(id)
         if citywide_mode and id==CourtSquareG.STATION: frame = CourtSquareG.station_frame(frame,project)
+        if citywide_mode and id==TwentyFirstG.STATION: twenty_first_g.configure(frame,project)
         if citywide_mode and id in CulverLocal.STATIONS: frame = culver_local.fit_frame(id,frame,project)
         if citywide_mode and id==HoytCore.STATION: frame = hoyt_core.fit_frame(frame,project)
         placements.append(frame)
@@ -1083,7 +1088,13 @@ func _line_one_path(route: String, points: PackedVector3Array) -> PackedVector3A
         var frames := {}
         for stop in ["G26","G28","G29","G30","G31","G32","G33"]:
             if by_id.has(stop): frames[stop] = placements[by_id[stop]]
-        return crosstown_north.fit_middle(fitted,project,frames)
+        fitted = crosstown_north.fit_middle(fitted,project,frames)
+        if twenty_first_g.deck!=null:
+            fitted = twenty_first_g.ensure_dock(fitted)
+        if by_id.has(CourtSquareG.STATION):
+            fitted = court_square_g_approach.fit(fitted,project,
+                placements[by_id[CourtSquareG.STATION]],placements[by_id["G24"]],twenty_first_g.spacing)
+        return fitted
     return fitted
 
 
@@ -1100,6 +1111,10 @@ func _local_spacing(point: Vector3, family: String, route := "", variant := "") 
             var local_width := culver_local.spacing(point)
             if is_finite(local_width): return local_width
         if route=="G":
+            var court_approach := court_square_g_approach.spacing(point)
+            if is_finite(court_approach): return court_approach
+            var twenty_first := twenty_first_g.spacing(point)
+            if is_finite(twenty_first): return twenty_first
             var crosstown := crosstown_north.spacing(point)
             if is_finite(crosstown): return crosstown
         if route=="G" and by_id.has(CourtSquareG.STATION):
@@ -1192,8 +1207,10 @@ func _platform_axis(point: Vector3, family: String, route := "", heading := Vect
     if not citywide_mode: return fitted
     fitted = hoyt_core.align(point,fitted,route)
     if route in CulverLocal.ROUTES: fitted = culver_local.align(point,fitted)
-    if route=="G" and by_id.has(CourtSquareG.STATION):
-        fitted = CourtSquareG.align(placements[by_id[CourtSquareG.STATION]],point,fitted)
+    if route=="G":
+        if by_id.has(CourtSquareG.STATION):
+            fitted = CourtSquareG.align(placements[by_id[CourtSquareG.STATION]],point,fitted)
+        fitted = twenty_first_g.align(point,fitted)
     if route=="GS" and by_id.has(TIMES_SHUTTLE):
         var shuttle := placements[by_id[TIMES_SHUTTLE]]
         var local := shuttle.affine_inverse()*point
@@ -2732,6 +2749,10 @@ func _finish(station: Dictionary) -> Dictionary:
     if citywide_mode and id==CourtSquareG.STATION:
         result.merge({"form":"island","style":"ind","tracks":2,"through_offset":CourtSquareG.track_offset(),
             "island_coping_clearance_m":CourtSquareG.COPING_CLEARANCE_M,"island_mezzanine":true},true)
+    if citywide_mode and id==TwentyFirstG.STATION and twenty_first_g.deck!=null:
+        result.merge({"form":"island","style":"ind","tracks":2,"through_offset":twenty_first_g.deck.rail_offset(0.0),
+            "island_coping_clearance_m":CourtSquareG.COPING_CLEARANCE_M,"island_mezzanine":true,
+            "public_platform_curve":twenty_first_g.deck},true)
     if citywide_mode and id==StationKit.MidtownArt.TIMES:
         result["running_outer_tracks"] = true
     if factual.has("color"):
