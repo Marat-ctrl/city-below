@@ -19,6 +19,24 @@ const MODELS := {
 			"R160_Print_find-f": "find",
 		},
 	},
+	"R179": {
+		"prefix": "r179", "routes": ["J", "Z"],
+		"surfaces": {
+			"R179_Print_route-a": "front",
+			"R179_Print_side-destination": "side",
+			"R179_Print_bulkhead": "saloon",
+			"R179_Print_find": "find",
+		},
+	},
+	"R188": {
+		"prefix": "r188", "routes": ["7", "7X"],
+		"surfaces": {
+			"R188 Flushing Front Indicator": "front",
+			"R188 Amber Destination": "side",
+			"R188 Flushing Interior LED": "saloon",
+			"R188 Flushing Strip Map": "find",
+		},
+	},
 	"R211A": {
 		"prefix": "r211a", "routes": ["A", "B", "C", "D", "H"],
 		"surfaces": {"R211A_Sign_display": "atlas"},
@@ -44,7 +62,9 @@ func variants(model_id: String, route: String, destination_id: String) -> Dictio
 	if route not in spec.routes:
 		return {}
 	var route_prefix := String(spec.prefix) + "-" + route
-	var station := destination_id if _is_station_key(destination_id) else "default"
+	# Jamaica Center's station split preserves the original GTFS sign ID.
+	var sign_id := "G05" if model_id == "R179" and destination_id == "G05-JZ" else destination_id
+	var station := sign_id if _is_station_key(sign_id) else "default"
 	var anchor := "atlas" if model_id in ["R211A", "R211T"] else "side"
 	if not ResourceLoader.exists(_asset(route_prefix, station, anchor), "Texture2D"):
 		station = "default"

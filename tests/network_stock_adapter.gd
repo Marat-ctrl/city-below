@@ -62,9 +62,14 @@ func inspect_call(service: RefCounted, model: String, pitch: float, count: int) 
     var tail := Vector3(train.car_samples[-1].position)
     expect(absf(leading.distance_to(tail)-pitch*(count-1)) < .015,model+" pitch matches spacing on rail")
     expect(absf((leading.z+tail.z)*.5-640.0) < .02,model+" stop centre stays under the deck centre")
-    expect(train.car_samples[0].car_kind == "A" and train.car_samples[1].car_kind == "B"
+    expect(train.car_samples[0].car_kind == "A"
+        and train.car_samples[1].car_kind == ("C" if model == "R188" else "B")
         and train.car_samples[-1].car_kind == "A" and train.car_samples[-1].cab_reversed,
-        model+" formation is oriented ABBBA")
+        model+" has the authored lead, intermediate, and trailing roles")
+    if model in ["R179","R188"]:
+        var numbers: Array = train.car_samples.map(func(car: Dictionary) -> int: return int(car.serial))
+        expect(numbers == load(STOCK_PATH).get_profile(model).serials,
+            model+" preserves the depicted serial sequence in the scheduled row")
     var outbound: Dictionary = service.ride_state(first.id,0)
     var arrived := false
     for _step in 5:
@@ -162,6 +167,17 @@ func run() -> void:
     expect(not impossible.stock_path_reports()["1:0"].accepted
         and not impossible.stock_path_reports()["1:0"].forced,
         "an early rollout cannot select an incompatible model")
+    for stock_pair: Array in [["J","R179",18.4404,8],["Z","R179",18.4404,8],
+            ["7","R188",15.6464,11],["7X","R188",15.6464,11]]:
+        var route := String(stock_pair[0])
+        var key := route+":0"
+        var next_model := make_service(route,{key:stock_pair[1]},allow_fixture)
+        var report: Dictionary = next_model.stock_path_reports()[key]
+        expect(report.accepted and report.checked_calls == 6,route+" supports the real-length formation")
+        if report.accepted: inspect_call(next_model,stock_pair[1],stock_pair[2],stock_pair[3])
+    expect(stock.car_kind("R188",1) == "C" and stock.car_kind("R188",9) == "C"
+        and stock.door_slots("R188","C",false,1).size() == 3,
+        "both R188 C cars are separately modeled but retain the three-door intermediate layout")
     print("Network stock adapter: %d checks, %d failures." % [checks,failures])
     quit(failures)
 

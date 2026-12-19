@@ -17,6 +17,8 @@ let paper = NSColor(srgbRed: 0.91, green: 0.97, blue: 0.99, alpha: 1.0)
 let permitted = [
     "r142": ["2", "4", "5"],
     "r160b": ["E", "F", "FX", "R"],
+    "r179": ["J", "Z"],
+    "r188": ["7", "7X"],
     "r211a": ["A", "B", "C", "D", "H"],
     "r211t": ["G"],
 ]
@@ -40,6 +42,7 @@ let captions = [
     "E": "8 AV LOCAL", "F": "6 AV LOCAL", "FX": "CULVER EXPRESS", "R": "BROADWAY LOCAL",
     "A": "8 AV EXPRESS", "B": "6 AV EXPRESS", "C": "8 AV LOCAL",
     "D": "6 AV EXPRESS", "G": "CROSSTOWN LOCAL", "H": "ROCKAWAY SHUTTLE",
+    "J": "NASSAU ST LOCAL", "Z": "NASSAU ST SKIP-STOP", "7": "FLUSHING LOCAL", "7X": "FLUSHING EXPRESS",
 ]
 
 func rect(_ x: Int,_ y: Int,_ w: Int,_ h: Int) -> NSRect {
@@ -115,13 +118,16 @@ func endpoints(_ row: [String: Any]) -> [String: String] {
 for (fleet, known) in permitted.sorted(by: { $0.key < $1.key }) {
     for row in routes {
         guard let route = row["id"] as? String, known.contains(route) else { continue }
-        let line = route == "H" ? "S" : (route == "FX" ? "F" : route)
+        let line = route == "H" ? "S" : (route == "FX" ? "F" : (route == "7X" ? "7" : route))
+        let diamond = route == "FX" || route == "7X"
         let color = routeColor(row["color"] as? String ?? "")
         let caption = captions[route]!
         let name = fleet + "-" + route
-        if fleet == "r142" || fleet == "r160b" {
+        if fleet == "r142" || fleet == "r160b" || fleet == "r179" || fleet == "r188" {
             let px = fleet == "r142" ? 128 : 192
-            try render(name+"-front", px, px) { badge(line, $0, red, fleet == "r142", route == "FX") }
+            let led = fleet == "r188" && route == "7"
+                ? NSColor(srgbRed: 0.30, green: 0.93, blue: 0.47, alpha: 1.0) : red
+            try render(name+"-front", px, px) { badge(line, $0, led, fleet == "r142", diamond) }
         }
         for (station, destination) in endpoints(row).sorted(by: { $0.key < $1.key }) {
             let key = name + "-" + station
@@ -131,14 +137,14 @@ for (fleet, known) in permitted.sorted(by: { $0.key < $1.key }) {
                     lettering(line+"  "+destination, rect(0,30,256,30), 25, amber)
                     lettering(caption, rect(0,2,256,24), 17, amber)
                 }
-            case "r160b":
+            case "r160b", "r179", "r188":
                 try render(key+"-side", 480, 128) { _ in
                     lettering(line+"  "+destination, rect(0,57,480,63), 36, amber)
                     lettering(caption, rect(0,8,480,48), 28, amber)
                 }
                 try render(key+"-saloon", 480, 112) { lettering(line+"  "+destination, $0, 38, amber) }
                 try render(key+"-find", 768, 146) { _ in
-                    badge(line, rect(43,65,58,58), color, true, route == "FX")
+                    badge(line, rect(43,65,58,58), color, true, diamond)
                     lettering(caption, rect(8,10,140,45), 17, paper)
                     lettering(destination, rect(166,50,578,61), 42, paper)
                 }

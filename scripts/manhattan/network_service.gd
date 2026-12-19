@@ -1674,7 +1674,8 @@ func _payload(head: Dictionary, include_cars := true) -> Dictionary:
         var reversed := Stock.cab_reversed(model_id,car_index)
         cars.append({"position":car.origin,"forward":-car.basis.z,"basis":car.basis,
             "car_index":car_index,"car_kind":Stock.car_kind(model_id,car_index),
-            "cab_reversed":reversed,"model_facing":-direction if reversed else direction})
+            "serial":Stock.serial_at(model_id,car_index),"cab_reversed":reversed,
+            "model_facing":-direction if reversed else direction})
     var station := String(head.station_id)
     var kind := String(head.call_kind)
     var is_dwell := bool(head.dwell)

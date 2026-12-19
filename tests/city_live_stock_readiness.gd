@@ -178,9 +178,19 @@ func _render_scheduled_stock(city: Node3D, run: Variant, draw: bool) -> bool:
 		if draw:
 			var eye: Vector3 = row.position + Vector3(3.0,1.3,1.0)
 			city.train_draw.update_trains([row],eye,service.pose_at)
+			for car: Dictionary in row.car_samples:
+				var index := int(car.car_index)
+				if not city.train_draw._poses.has("%s/%d" % [run.id,index]):
+					return false
 			var index := int(row.car_samples[0].car_index)
 			if not city.train_draw.can_display_detailed(run.id,index):
 				return false
+			if row.model_id == "R188":
+				var chosen: Dictionary = row.car_samples[-1]
+				var rear_eye: Vector3 = chosen.position + Vector3(3.0,1.3,1.0)
+				city.train_draw.update_trains([row],rear_eye,service.pose_at)
+				if not city.train_draw.can_display_detailed(run.id,int(chosen.car_index)):
+					return false
 		return true
 	return false
 

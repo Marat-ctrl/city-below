@@ -29,7 +29,7 @@ const LOD_MESHES := [
 const LOD_TIERS := 3
 enum Wagon { A, B, A_REVERSED }
 const MAX_TRAINS := 6
-const MAX_CARS := 10
+const MAX_CARS := 11
 const NEAR_CAR_BUDGET := 10
 const MIDDLE_CAR_BUDGET := 24
 const CAR_PITCH := 15.6464
@@ -353,12 +353,13 @@ func _nearby_consists(rows: Array, viewer: Vector3, sample_pose: Callable, pinne
             if direction < 0:
                 canonical_pose.basis = canonical_pose.basis.rotated(canonical_pose.basis.y.normalized(),PI)
             var kind := formation_at(physical_index,count)
+            var role := "B" if kind == Wagon.B else "A"
             if model_id != Stock.LEGACY:
-                var body_type := String(sample.get("car_kind",Stock.car_kind(model_id,physical_index)))
+                role = String(sample.get("car_kind",Stock.car_kind(model_id,physical_index)))
                 var reversed := bool(sample.get("cab_reversed",Stock.cab_reversed(model_id,physical_index)))
-                kind = Wagon.B if body_type == "B" else Wagon.A_REVERSED if reversed else Wagon.A
+                kind = Wagon.B if role != "A" else Wagon.A_REVERSED if reversed else Wagon.A
             cars.append({"id":key,"train":row,"pose":canonical_pose,
-                "physical_index":physical_index,"travel_index":i,"kind":kind,
+                "physical_index":physical_index,"travel_index":i,"kind":kind,"role":role,
                 "distance":distance,"route_slot":route_slot,"model_id":model_id,"profile":profile,
                 "display":display,"serial":int(sample.get("serial",0)),
                 "lamp":1.0 if i == 0 else -1.0 if i == count - 1 else 0.0})
@@ -447,7 +448,7 @@ func _platform_door(car: Dictionary, platform_center: Vector3, platform_id: Stri
         side = clampi(int(visual_side.call(row,pose)),-1,1)
     if side == 0:
         return {}
-    var type := "B" if int(car.kind) == Wagon.B else "A"
+    var type := String(car.role)
     var visible_slots: Array[float] = Stock.door_slots(car.model_id,type,int(car.kind) == Wagon.A_REVERSED,side)
     var safe_slots: Array[float] = []
     if interactive and (interactive_side == side or door_slots.is_valid()):
@@ -499,22 +500,22 @@ func _update_detail(car: Dictionary, delta: float, lit: bool, sample_pose: Calla
     var index := int(car.physical_index)
     var kind := int(car.kind)
     var reversed := kind == Wagon.A_REVERSED
-    var cab := kind != Wagon.B
+    var role := String(car.role)
     var stock := String(car.model_id)
     var is_authored := stock != Stock.LEGACY
     var state: Dictionary = _detailed.get(key,{})
-    if not state.is_empty() and state.stock != stock:
+    if not state.is_empty() and (state.stock != stock or state.role != role):
         _release_detail(key)
         state = {}
     var promoted := state.is_empty()
     if promoted:
-        var node := _borrow_detail(car.profile,cab)
+        var node := _borrow_detail(car.profile,role)
         if node == null: return
         if is_authored:
             node.prepare(int(car.serial),reversed)
         else:
             node.show_car(index,reversed,int(car.route_slot),float(car.lamp))
-        state = {"node":node,"cab":cab,"stock":stock}
+        state = {"node":node,"role":role,"stock":stock}
         _detailed[key] = state
     var detail: Node3D = state.node
     var pose: Transform3D = car.pose
@@ -558,7 +559,7 @@ func _update_detail(car: Dictionary, delta: float, lit: bool, sample_pose: Calla
         if bool(row.get("boards",true)):
             _open_sides[key] = door
         _door_cars.append({"id":String(row.id),"route":String(row.route),"car_index":index,
-            "model_id":stock,"car_kind":"A" if cab else "B","cab_reversed":reversed,
+            "model_id":stock,"car_kind":role,"cab_reversed":reversed,
             "pose":pose,"side":side,"slots":door.slots,"opening":detail.opening,
             "boards":bool(row.get("boards",true)),"exit_only":bool(row.get("exit_only",false))})
 
@@ -576,13 +577,14 @@ static func held_truck_poses(row: Dictionary, travel_index: int) -> Array[Transf
     return [front,rear]
 
 
-func _borrow_detail(profile: Dictionary, cab: bool) -> Node3D:
+func _borrow_detail(profile: Dictionary, role: String) -> Node3D:
+    var cab := role == "A"
     var model_id := String(profile.id)
-    var pool: Array = _spares.get(_pool_key(model_id,cab),[])
+    var pool: Array = _spares.get(_pool_key(model_id,role),[])
     if not pool.is_empty():
         return pool.pop_back()
     if model_id != Stock.LEGACY:
-        var source := _stock_scene(profile,cab)
+        var source := _stock_scene(profile,role)
         if source == null: return null
         var authored := AuthoredCar.new()
         add_child(authored,true)
@@ -602,18 +604,19 @@ func _release_detail(key: String) -> void:
     var node: Node3D = state.node
     node.visible = false
     node.set_saloon_lit(false)
-    var bucket := _pool_key(state.stock,state.cab)
+    var bucket := _pool_key(state.stock,state.role)
     if not _spares.has(bucket): _spares[bucket] = []
     _spares[bucket].append(node)
     _detailed.erase(key)
 
 
-func _pool_key(stock: String, cab: bool) -> String:
-    return stock+"A" if cab else stock+"B"
+func _pool_key(stock: String, role: String) -> String:
+    return stock+role
 
 
-func _stock_scene(profile: Dictionary, cab: bool, suffix := "") -> PackedScene:
-    var path: String = profile.asset_prefix + ("-cab" if cab else "-intermediate") + suffix + ".glb"
+func _stock_scene(profile: Dictionary, role: String, suffix := "") -> PackedScene:
+    var stem := "-cab" if role == "A" else "-c-car" if role == "C" else "-intermediate"
+    var path: String = profile.asset_prefix + stem + suffix + ".glb"
     if not _stock_scenes.has(path):
         _stock_scenes[path] = load(path) if ResourceLoader.exists(path) else null
     return _stock_scenes[path]
@@ -621,10 +624,10 @@ func _stock_scene(profile: Dictionary, cab: bool, suffix := "") -> PackedScene:
 
 func _authored_batch(car: Dictionary, tier: int) -> int:
     var display: Dictionary = car.display
-    var cab := int(car.kind) != Wagon.B
-    var key := "%s/%d/%s" % [_pool_key(car.model_id,cab),tier,String(display.get("key",""))]
+    var role := String(car.role)
+    var key := "%s/%d/%s" % [_pool_key(car.model_id,role),tier,String(display.get("key",""))]
     if _authored_batches.has(key): return int(_authored_batches[key])
-    var scene := _stock_scene(car.profile,cab,"-mid" if tier == 1 else "-lod")
+    var scene := _stock_scene(car.profile,role,"-mid" if tier == 1 else "-lod")
     if scene == null: return -1
     var batch := MultiMesh.new()
     batch.transform_format = MultiMesh.TRANSFORM_3D
@@ -632,7 +635,7 @@ func _authored_batch(car: Dictionary, tier: int) -> int:
     batch.instance_count = MAX_TRAINS*MAX_CARS
     batch.visible_instance_count = 0
     var node := MultiMeshInstance3D.new()
-    node.name = "Stock"+_pool_key(car.model_id,cab)+("Mid" if tier == 1 else "Far")
+    node.name = "Stock"+_pool_key(car.model_id,role)+("Mid" if tier == 1 else "Far")
     node.set_meta("model_id",car.model_id)
     node.multimesh = batch
     node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

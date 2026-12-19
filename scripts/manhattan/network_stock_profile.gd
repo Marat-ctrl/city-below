@@ -7,6 +7,8 @@ const ROUTES := {
     "R160B":["E","F","FX","R"],
     "R211A":["A","B","C","D","H"],
     "R211T":["G"],
+    "R179":["J","Z"],
+    "R188":["7","7X"],
 }
 
 # Geometry of the assets in this project, in metres above railhead. Door arrays
@@ -52,6 +54,26 @@ const GEOMETRY := {
         "cab_left":[-6.0902,-1.7722,2.5458,6.8638],"cab_right":[-6.0902,-1.7722,2.5458,6.8638],
         "body_left":[-6.7678,-2.2560,2.2558,6.7677],"body_right":[-6.7678,-2.2560,2.2558,6.7677],
     },
+    "R179":{
+        "asset_prefix":"res://assets/trains/r179/r179","car_pitch":18.4404,"consist_count":8,
+        "half_truck_span":6.7945,"bogie_wheelbase":2.0828,"half_width":1.481,"half_length":9.02,"car_height":3.6576,
+        "floor_y":1.138,"door_half_width":.635,"door_height":1.905,"door_travel":.650,
+        "threshold_x":1.506,"aisle_half_width":.72,"cab_partition_z":-7.24,
+        "cab_left":[-6.11,-1.78,2.56,6.90],"cab_right":[-6.11,-1.78,2.56,6.90],
+        "body_left":[-6.78,-2.26,2.26,6.78],"body_right":[-6.78,-2.26,2.26,6.78],
+        "consist_types":["A","B","B","A","A","B","B","A"],"rear_cabs":[3,7],
+        "serials":[3050,3051,3052,3053,3054,3055,3056,3057],
+    },
+    "R188":{
+        "asset_prefix":"res://assets/trains/r188/r188","car_pitch":15.6464,"consist_count":11,
+        "half_truck_span":5.4864,"bogie_wheelbase":2.0828,"half_width":1.3105,"half_length":7.635,"car_height":3.622675,
+        "floor_y":1.13665,"door_half_width":.6858,"door_height":1.905,"door_travel":.699,
+        "threshold_x":1.33985,"aisle_half_width":.66,"cab_partition_z":-6.28,
+        "cab_left":[-4.55,.42,5.37],"cab_right":[-4.55,.42,5.37],
+        "body_left":[-5.37,-.42,4.55],"body_right":[-4.55,.42,5.37],
+        "consist_types":["A","C","B","B","A","A","B","B","B","C","A"],"rear_cabs":[4,10],
+        "serials":[7811,7812,7813,7814,7815,7816,7817,7818,7819,7820,7821],
+    },
 }
 
 static var _profiles: Dictionary = {}
@@ -61,14 +83,24 @@ static func get_profile(model_id: String) -> Dictionary:
     if not GEOMETRY.has(model_id): return {}
     if not _profiles.has(model_id):
         var profile: Dictionary = GEOMETRY[model_id].duplicate(true)
-        var formation: Array = []
-        for i in int(profile.consist_count):
-            formation.append(UNIT[i % UNIT.size()])
+        var formation: Array = profile.get("consist_types",[])
+        if formation.is_empty():
+            for i in int(profile.consist_count):
+                formation.append(UNIT[i % UNIT.size()])
+        var rear_cabs: Array = profile.get("rear_cabs",[])
+        if not profile.has("rear_cabs"):
+            for i in range(UNIT.size()-1,formation.size(),UNIT.size()):
+                rear_cabs.append(i)
         formation.make_read_only()
+        rear_cabs.make_read_only()
         profile["id"] = model_id
         profile["consist_types"] = formation
-        for key: String in ["cab_left","cab_right","body_left","body_right"]:
-            profile[key].make_read_only()
+        profile["rear_cabs"] = rear_cabs
+        if profile.has("serials"):
+            profile.serials.make_read_only()
+        for key: String in ["cab_left","cab_right","body_left","body_right","body_c_left","body_c_right"]:
+            if profile.has(key):
+                profile[key].make_read_only()
         profile.make_read_only()
         _profiles[model_id] = profile
     return _profiles[model_id]
@@ -85,19 +117,26 @@ static func consist_count(model_id: String, route := "") -> int:
 
 static func car_kind(model_id: String, car_index: int) -> String:
     if car_index < 0 or car_index >= consist_count(model_id): return ""
-    return UNIT[car_index % UNIT.size()]
+    return String(get_profile(model_id).consist_types[car_index])
 
 
 static func cab_reversed(model_id: String, car_index: int) -> bool:
-    return car_kind(model_id,car_index) == "A" and car_index % UNIT.size() == UNIT.size()-1
+    return car_kind(model_id,car_index) == "A" and car_index in get_profile(model_id).rear_cabs
+
+
+static func serial_at(model_id: String, physical_car: int) -> int:
+    var serials: Array = get_profile(model_id).get("serials",[])
+    return int(serials[physical_car]) if physical_car >= 0 and physical_car < serials.size() else 0
 
 
 static func door_slots(model_id: String, kind: String, reversed: bool, side: int) -> Array[float]:
     var slots: Array[float] = []
     var profile := get_profile(model_id)
-    if profile.is_empty() or kind not in ["A","B"] or absi(side) != 1: return slots
+    if profile.is_empty() or kind not in ["A","B","C"] or absi(side) != 1: return slots
     var native_side := -side if reversed else side
-    var field := ("cab_" if kind == "A" else "body_")+("left" if native_side < 0 else "right")
+    var flank := "left" if native_side < 0 else "right"
+    var field := ("cab_" if kind == "A" else "body_")+flank
+    if kind == "C" and profile.has("body_c_"+flank): field = "body_c_"+flank
     for offset: float in profile[field]:
         slots.append(-offset if reversed else offset)
     if reversed: slots.reverse()
