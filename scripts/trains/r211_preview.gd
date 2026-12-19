@@ -6,6 +6,8 @@ const CAB_LOD_PATH := "res://assets/trains/r211/r211a-cab-lod.glb"
 const INTERMEDIATE_LOD_PATH := "res://assets/trains/r211/r211a-intermediate-lod.glb"
 const DETAIL_IN_SQUARED := 34.0 * 34.0
 const DETAIL_OUT_SQUARED := 43.0 * 43.0
+const MEDIUM_IN_SQUARED := 58.0 * 58.0
+const MEDIUM_OUT_SQUARED := 66.0 * 66.0
 const CAB_BAYS := [-6.0902, -1.7722, 2.5458, 6.8638]
 const INTERMEDIATE_BAYS := [-6.7678, -2.2560, 2.2558, 6.7677]
 const FLOOR_Y := 1.1557
@@ -23,11 +25,15 @@ const DOOR_SECONDS := 0.86
 @export var intermediate_scene: PackedScene
 @export var cab_lod_scene: PackedScene
 @export var intermediate_lod_scene: PackedScene
+@export_file("*.glb") var cab_medium_path: String
+@export_file("*.glb") var intermediate_medium_path: String
 
 var _cab: PackedScene
 var _intermediate: PackedScene
 var _cab_lod: PackedScene
 var _intermediate_lod: PackedScene
+var _cab_medium: PackedScene
+var _intermediate_medium: PackedScene
 var _second_unit: Node3D
 var _ground: StaticBody3D
 var _levels: Array[Dictionary] = []
@@ -63,6 +69,10 @@ func _ready() -> void:
 	_intermediate = _load_model(intermediate_scene, INTERMEDIATE_PATH)
 	_cab_lod = _load_model(cab_lod_scene, CAB_LOD_PATH, false)
 	_intermediate_lod = _load_model(intermediate_lod_scene, INTERMEDIATE_LOD_PATH, false)
+	if not cab_medium_path.is_empty():
+		_cab_medium = _load_model(null, cab_medium_path, false)
+	if not intermediate_medium_path.is_empty():
+		_intermediate_medium = _load_model(null, intermediate_medium_path, false)
 	_place_unit(self)
 	_frame_orbit()
 	_update_lod()
@@ -176,12 +186,15 @@ func _load_model(supplied_scene: PackedScene, path: String,
 
 func _place_unit(parent: Node3D) -> void:
 	if _cab != null:
-		_place_car(parent, "Cab", _cab, _cab_lod, 0.0, CAB_BAYS)
-		_place_car(parent, "RearCab", _cab, _cab_lod, UNIT_TAIL, CAB_BAYS, true)
+		_place_car(parent, "Cab", _cab, _cab_lod, _cab_medium, 0.0, CAB_BAYS)
+		_place_car(parent, "RearCab", _cab, _cab_lod, _cab_medium, UNIT_TAIL, CAB_BAYS, true)
 	if _intermediate != null:
-		_place_car(parent, "Intermediate", _intermediate, _intermediate_lod, CAR_PITCH, INTERMEDIATE_BAYS)
-		_place_car(parent, "Middle", _intermediate, _intermediate_lod, 2.0 * CAR_PITCH, INTERMEDIATE_BAYS)
-		_place_car(parent, "Fourth", _intermediate, _intermediate_lod, 3.0 * CAR_PITCH, INTERMEDIATE_BAYS)
+		_place_car(parent, "Intermediate", _intermediate, _intermediate_lod, _intermediate_medium,
+			CAR_PITCH, INTERMEDIATE_BAYS)
+		_place_car(parent, "Middle", _intermediate, _intermediate_lod, _intermediate_medium,
+			2.0 * CAR_PITCH, INTERMEDIATE_BAYS)
+		_place_car(parent, "Fourth", _intermediate, _intermediate_lod, _intermediate_medium,
+			3.0 * CAR_PITCH, INTERMEDIATE_BAYS)
 
 
 func _toggle_second_unit() -> void:
@@ -217,19 +230,18 @@ func _toggle_second_unit() -> void:
 
 
 func _place_car(parent: Node3D, car_name: String, model: PackedScene, lod: PackedScene,
-		along: float, centers: Array, is_reversed: bool = false) -> void:
+		medium: PackedScene, along: float, centers: Array, is_reversed: bool = false) -> void:
 	var car := model.instantiate() as Node3D
 	car.name = car_name
 	parent.add_child(car)
 	car.position = Vector3(0, 0, along)
 	car.rotation.y = PI if is_reversed else 0.0
 	if lod != null:
-		var proxy := lod.instantiate() as Node3D
-		proxy.name = car_name + "LOD"
-		parent.add_child(proxy)
-		proxy.transform = car.transform
-		proxy.hide()
-		_levels.append({"car": car, "proxy": proxy})
+		var proxy := _place_visual_lod(parent, car, lod, car_name + "LOD")
+		var level := {"car": car, "proxy": proxy}
+		if medium != null:
+			level["a_medium"] = _place_visual_lod(parent, car, medium, car_name + "Mid")
+		_levels.append(level)
 	var indicator := car.find_child("Door_Status", true, false) as MeshInstance3D
 	if indicator != null:
 		indicator.material_override = _indicator_materials[_indicator_state]
@@ -259,19 +271,35 @@ func _place_car(parent: Node3D, car_name: String, model: PackedScene, lod: Packe
 	light.omni_range = 6.0
 
 
+func _place_visual_lod(parent: Node3D, car: Node3D, model: PackedScene, label: String) -> Node3D:
+	var visual := model.instantiate() as Node3D
+	visual.name = label
+	visual.transform = car.transform
+	visual.hide()
+	parent.add_child(visual)
+	return visual
+
+
 func _update_lod() -> void:
-	var camera: Vector3 = get_viewport().get_camera_3d().global_position
+	var active_camera := get_viewport().get_camera_3d()
+	if active_camera == null:
+		return
 	for level: Dictionary in _levels:
 		var car: Node3D = level.car
 		var proxy: Node3D = level.proxy
-		var local := car.to_local(camera)
+		var medium: Node3D = level.get("a_medium")
+		var local := car.to_local(active_camera.global_position)
 		var nearest := local.clamp(Vector3(-BODY_HALF_WIDTH, 0, -BODY_HALF_LENGTH),
 			Vector3(BODY_HALF_WIDTH, 3.665, BODY_HALF_LENGTH))
-		var limit := DETAIL_OUT_SQUARED if car.visible else DETAIL_IN_SQUARED
-		var is_far := local.distance_squared_to(nearest) > limit
-		if proxy.visible != is_far:
-			proxy.visible = is_far
-			car.visible = not is_far
+		var distance := local.distance_squared_to(nearest)
+		var full_limit := DETAIL_OUT_SQUARED if car.visible else DETAIL_IN_SQUARED
+		var medium_limit := MEDIUM_IN_SQUARED if proxy.visible else MEDIUM_OUT_SQUARED
+		var show_full := distance <= full_limit
+		var show_medium := medium != null and not show_full and distance <= medium_limit
+		car.visible = show_full
+		proxy.visible = not show_full and not show_medium
+		if medium != null:
+			medium.visible = show_medium
 
 
 func _wall(hull: StaticBody3D, side: int, from: float, to: float) -> void:

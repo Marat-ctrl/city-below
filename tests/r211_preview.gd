@@ -5,6 +5,8 @@ const CAB = "res://assets/trains/r211/r211a-cab.glb"
 const TRAILER = "res://assets/trains/r211/r211a-intermediate.glb"
 const CAB_LOD = "res://assets/trains/r211/r211a-cab-lod.glb"
 const TRAILER_LOD = "res://assets/trains/r211/r211a-intermediate-lod.glb"
+const CAB_MID = "res://assets/trains/r211/r211a-cab-mid.glb"
+const TRAILER_MID = "res://assets/trains/r211/r211a-intermediate-mid.glb"
 
 var _failures: int = 0
 var _checks: int = 0
@@ -22,8 +24,10 @@ func _run() -> void:
 
 	var scene: PackedScene = load(SCENE)
 	var inspection: Node3D = scene.instantiate()
-	var use_assets: bool = "--assets" in OS.get_cmdline_user_args()
-	var use_lod: bool = not use_assets or "--lod" in OS.get_cmdline_user_args()
+	var args := OS.get_cmdline_user_args()
+	var use_mid := "--mid" in args
+	var use_assets := use_mid or "--assets" in args
+	var use_lod := use_mid or not use_assets or "--lod" in args
 	if use_assets:
 		if not ResourceLoader.exists(CAB) or not ResourceLoader.exists(TRAILER):
 			_check(false, "both original R211A GLBs must be imported for --assets")
@@ -35,11 +39,20 @@ func _run() -> void:
 			inspection.free()
 			quit(_failures)
 			return
+		if use_mid and (not ResourceLoader.exists(CAB_MID) or not ResourceLoader.exists(TRAILER_MID)):
+			_check(false, "both intermediate-detail GLBs must be imported for --mid")
+			inspection.free()
+			quit(_failures)
+			return
 	else:
 		inspection.cab_lod_scene = _proxy_fixture()
 		inspection.intermediate_lod_scene = _proxy_fixture()
 		inspection.cab_scene = _car_fixture([-6.0902, -1.7722, 2.5458, 6.8638])
 		inspection.intermediate_scene = _car_fixture([-6.7678, -2.2560, 2.2558, 6.7677])
+
+	if not use_mid:
+		inspection.cab_medium_path = ""
+		inspection.intermediate_medium_path = ""
 
 	root.add_child(inspection)
 	await physics_frame
@@ -80,7 +93,9 @@ func _run() -> void:
 						"shift": (-0.744 if direction == "F" else 0.744) * (-1.0 if car == rear else 1.0),
 					})
 
-	if use_lod:
+	if use_mid:
+		await _check_mid_levels(inspection, [cab, intermediate, middle, fourth, rear])
+	elif use_lod:
 		await _check_level_switches(inspection, [cab, intermediate, middle, fourth, rear])
 
 	var indicator := cab.find_child("Door_Status", true, false) as MeshInstance3D
@@ -145,7 +160,7 @@ func _run() -> void:
 	_check(player.position.x < 0.88 and player.position.y > 1.14,
 		"walking from the platform reaches the saloon without falling")
 	if "--ten" in OS.get_cmdline_user_args():
-		await _check_two_units(inspection)
+		await _check_two_units(inspection, use_mid)
 	inspection.queue_free()
 	await process_frame
 	if not use_assets:
@@ -153,6 +168,88 @@ func _run() -> void:
 	print("R211A inspection: %d/%d checks passed%s" % [
 		_checks - _failures, _checks, " with imported GLBs" if use_assets else " with fixture cars"])
 	quit(1 if _failures else 0)
+
+
+func _check_mid_levels(inspection: Node3D, cars: Array) -> void:
+	var camera := root.get_camera_3d()
+	for car: Node3D in cars:
+		var variant := CAB_MID if car.name in ["Cab", "RearCab"] else TRAILER_MID
+		var medium := inspection.get_node_or_null(str(car.name) + "Mid") as Node3D
+		var far := inspection.get_node_or_null(str(car.name) + "LOD") as Node3D
+		_check(medium != null and medium.scene_file_path == variant,
+			"%s has the correct imported medium model" % car.name)
+		if medium == null or far == null:
+			continue
+		_check(medium.transform.is_equal_approx(car.transform),
+			"%s medium keeps full model placement and orientation" % car.name)
+		_check(not medium.find_children("*", "MeshInstance3D", true, false).is_empty(),
+			"%s medium is not an empty placeholder" % car.name)
+		camera.global_position = Vector3(12, 2, car.global_position.z)
+		await process_frame
+		await process_frame
+		_check(car.visible and not medium.visible and not far.visible,
+			"%s shows only full geometry up close" % car.name)
+		camera.global_position.x = 52.0
+		await process_frame
+		await process_frame
+		_check(not car.visible and medium.visible and not far.visible,
+			"%s shows only medium geometry at platform distance" % car.name)
+		camera.global_position.x = 88.0
+		await process_frame
+		await process_frame
+		_check(not car.visible and not medium.visible and far.visible,
+			"%s shows only the low detail model in the distance" % car.name)
+		camera.global_position.x = 52.0
+		await process_frame
+		await process_frame
+		_check(not car.visible and medium.visible and not far.visible,
+			"%s returns from far to medium" % car.name)
+
+	var cab := cars[0] as Node3D
+	var cab_mid := inspection.get_node_or_null("CabMid") as Node3D
+	var cab_far := inspection.get_node_or_null("CabLOD") as Node3D
+	if cab_mid == null or cab_far == null:
+		return
+	camera.global_position = Vector3(52, 2, 0)
+	await process_frame
+	await process_frame
+	await physics_frame
+	_check(cab_mid.visible and _side_hit(inspection, -6.0902, 1.0),
+		"closed doors keep collision while only the medium model is shown")
+	camera.global_position.x = 40.0
+	await process_frame
+	await process_frame
+	_check(cab_mid.visible, "returning medium stays stable in the near deadband")
+	camera.global_position.x = 30.0
+	await process_frame
+	await process_frame
+	_check(cab.visible and not cab_mid.visible, "crossing the near deadband restores full detail")
+	camera.global_position.x = 40.0
+	await process_frame
+	await process_frame
+	_check(cab.visible, "full detail stays stable in the same near deadband")
+	camera.global_position.x = 88.0
+	await process_frame
+	await process_frame
+	camera.global_position.x = 64.0
+	await process_frame
+	await process_frame
+	_check(cab_far.visible, "far model stays stable in the outer deadband")
+	inspection.set_doors_open(true)
+	await create_timer(1.0).timeout
+	await physics_frame
+	_check(cab_far.visible and not _side_hit(inspection, -6.0902, 1.0),
+		"opening actually clears the door collision even when only far detail is rendered")
+	_check(_side_hit(inspection, -3.9312, 1.0), "the far tier does not remove sidewall collision")
+	var floor_query := PhysicsRayQueryParameters3D.create(Vector3(0, 2.0, 0), Vector3(0, 1.0, 0), 1)
+	_check(not inspection.get_world_3d().direct_space_state.intersect_ray(floor_query).is_empty(),
+		"the walkable car floor remains active in the far tier")
+	inspection.set_doors_open(false)
+	await create_timer(1.0).timeout
+	await physics_frame
+	_check(cab_far.visible and _side_hit(inspection, -6.0902, 1.0),
+		"closing restores the physical barrier without rendering the high model")
+	_press(KEY_HOME)
 
 
 func _check_level_switches(inspection: Node3D, cars: Array) -> void:
@@ -203,7 +300,7 @@ func _check_level_switches(inspection: Node3D, cars: Array) -> void:
 	_press(KEY_HOME)
 
 
-func _check_two_units(inspection: Node3D) -> void:
+func _check_two_units(inspection: Node3D, use_mid: bool) -> void:
 	_check(not inspection.has_node("Unit2"), "the second unit is absent until requested")
 	_press(KEY_TAB)
 	_press(KEY_T)
@@ -233,6 +330,15 @@ func _check_two_units(inspection: Node3D) -> void:
 	await process_frame
 	_check((unit.get_node("RearCabLOD") as Node3D).visible and not tail.visible,
 		"the second unit uses LOD in the whole-consist view")
+	if use_mid:
+		var medium := unit.get_node_or_null("RearCabMid") as Node3D
+		var camera := root.get_camera_3d()
+		camera.global_position = Vector3(52, 2, tail.global_position.z)
+		await process_frame
+		await process_frame
+		_check(medium != null and medium.visible and not tail.visible and
+			not (unit.get_node("RearCabLOD") as Node3D).visible,
+			"the tenth car switches from far to medium with the rest of the consist")
 	_press(KEY_0)
 	await process_frame
 	await process_frame

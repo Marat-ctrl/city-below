@@ -4,3 +4,5 @@
 
 [node name="R211Inspection" type="Node3D"]
 script = ExtResource("1")
+cab_medium_path = "res://assets/trains/r211/r211a-cab-mid.glb"
+intermediate_medium_path = "res://assets/trains/r211/r211a-intermediate-mid.glb"
