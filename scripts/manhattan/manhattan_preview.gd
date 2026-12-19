@@ -40,6 +40,7 @@ const NETWORK := "res://data/manhattan_network.json"
 const RailCrossings := preload("res://scripts/manhattan/rail_crossings.gd")
 const Culver := preload("res://scripts/manhattan/culver_tracks.gd")
 const CulverLocal := preload("res://scripts/manhattan/culver_local_platforms.gd")
+const ChurchAv := preload("res://scripts/manhattan/church_av_public.gd")
 const CourtSquareG := preload("res://scripts/manhattan/court_square_g.gd")
 const CourtSquareGApproach := preload("res://scripts/manhattan/court_square_g_approach.gd")
 const TwentyFirstG := preload("res://scripts/manhattan/twenty_first_g.gd")
@@ -132,6 +133,7 @@ var _wait_available := false
 var city_heights: Dictionary = {}
 var culver := Culver.new()
 var culver_local := CulverLocal.new()
+var church_av := ChurchAv.new()
 var fourth := Fourth.new()
 var brighton := Brighton.new()
 var flatbush := Flatbush.new()
@@ -379,6 +381,8 @@ func _load_network() -> void:
         for i in placements.size():
             stops[i]["service_platform_center"] = placements[i].origin
             var id := String(stops[i].id)
+            if id==ChurchAv.STATION and church_av.deck!=null:
+                stops[i]["service_platform_center"] = church_av.platform_center()
             if id=="A27":
                 stops[i]["service_platform_frame"] = placements[i]
                 stops[i]["service_stagger_m"] = TIMES_FOUR_TRACKS[id].stagger
@@ -972,6 +976,7 @@ func _locate_stations() -> void:
         if citywide_mode and queens_boulevard.has_station(id): frame = queens_boulevard.station_frame(id)
         if citywide_mode and id==CourtSquareG.STATION: frame = CourtSquareG.station_frame(frame,project)
         if citywide_mode and id==TwentyFirstG.STATION: twenty_first_g.configure(frame,project)
+        if citywide_mode and id==ChurchAv.STATION: church_av.configure(frame,project)
         if citywide_mode and id in CulverLocal.STATIONS: frame = culver_local.fit_frame(id,frame,project)
         if citywide_mode and id==HoytCore.STATION: frame = hoyt_core.fit_frame(frame,project)
         placements.append(frame)
@@ -1085,6 +1090,8 @@ func _line_one_path(route: String, points: PackedVector3Array) -> PackedVector3A
     var fitted := shared_rail.smooth_approach(route,points) if citywide_mode else points
     if citywide_mode and route in CulverLocal.ROUTES:
         fitted = culver_local.fit_bergen(fitted)
+    if citywide_mode and route in ChurchAv.ROUTES:
+        fitted = church_av.fit(fitted,route)
     if citywide_mode and route=="G" and by_id.has("G24") and by_id.has("G26"):
         fitted = crosstown_north.fit(fitted,project,placements[by_id["G24"]],placements[by_id["G26"]])
         var frames := {}
@@ -1107,6 +1114,8 @@ func _line_one_right(route: String, point: Vector3, fallback: Vector3) -> Vector
 
 func _local_spacing(point: Vector3, family: String, route := "", variant := "") -> float:
     if citywide_mode:
+        var church_spacing := church_av.spacing(point,route)
+        if is_finite(church_spacing): return church_spacing
         var hoyt_spacing := hoyt_core.spacing(point,route)
         if is_finite(hoyt_spacing): return hoyt_spacing
         if route in CulverLocal.ROUTES:
@@ -2744,6 +2753,9 @@ func _finish(station: Dictionary) -> Dictionary:
             "through_offset":section.rail_offset(0.0),"island_coping_clearance_m":CulverLocal.COPING_M,
             "inner_coping_gap_m":CulverLocal.COPING_M,"island_mezzanine":section.is_island,
             "public_mezzanine":id!=CulverLocal.BERGEN,"public_platform_curve":section},true)
+    if citywide_mode and id==ChurchAv.STATION and church_av.deck!=null:
+        result.merge({"form":"dual","style":"ind","tracks":4,"platform_m":ChurchAv.LENGTH,
+            "public_mezzanine":true,"public_platform_curve":church_av.deck},true)
     if citywide_mode and id==HoytCore.STATION and hoyt_core.configured:
         result.merge({"form":"dual","style":"ind","tracks":4,"platform_m":182.0,
             "four_track_widths":Vector2(HoytCore.G_HALF,HoytCore.AC_HALF),

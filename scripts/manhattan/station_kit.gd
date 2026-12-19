@@ -19,6 +19,7 @@ const WestFourth := preload("res://scripts/manhattan/west_fourth_mezzanine.gd")
 const East53 := preload("res://scripts/manhattan/east_fifty_third.gd")
 const HoytCore := preload("res://scripts/manhattan/hoyt_public_core.gd")
 const CulverLocal := preload("res://scripts/manhattan/culver_local_platforms.gd")
+const ChurchAv := preload("res://scripts/manhattan/church_av_public.gd")
 const BryantGalleries := preload("res://scripts/manhattan/bryant_park_galleries.gd")
 const City := preload("res://scripts/manhattan/city_scope.gd")
 
@@ -235,6 +236,8 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
         _form = "terminal"
         _crosswalk = true
         Stillwell.build(self)
+    elif _church_deck()!=null:
+        _church_passenger_decks()
     else:
         if _style == "elevated":
             _elevated()
@@ -284,7 +287,7 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     if _archer_deck > 0:
         _archer_shaft_guards()
         _archer_mezzanine()
-    if _stop_id != "D43":
+    if _stop_id != "D43" and _church_deck()==null:
         _add_platform_markers()
         _add_public_fixtures()
     _commit_batches()
@@ -562,6 +565,7 @@ func _boarding_geometry(frame: Transform3D) -> Dictionary:
     if is_finite(_willets_center):
         geometry["platform_spans"] = [Vector2(-_wall_x,-_edge_x),_willets_edges()]
     if _stop_id=="D43": geometry["platform_spans"] = Stillwell.decks()
+    if _church_deck()!=null: geometry["platform_spans"] = _church_deck().spans
     if _hoyt_core():
         geometry["platform_spans"] = [Vector2(-_wall_x,-_edge_x),Vector2(_edge_x,_wall_x)]
     if _public_platform_curve != null:
@@ -573,6 +577,9 @@ func _boarding_geometry(frame: Transform3D) -> Dictionary:
 
 func walk_spawn(side: int = 1) -> Vector3:
     if _stop_id=="D43": return Vector3(4.85,PLATFORM_Y+.024,66.0)
+    if _church_deck()!=null:
+        var span: Vector2 = _church_deck().spans[0 if side<0 else 1]
+        return _public_platform_curve.bend(Vector3((span.x+span.y)*.5,PLATFORM_Y+.024,0))
     var flank := -1.0 if side<0 else 1.0
     var flat := Vector3(-.69,PLATFORM_Y+.024,0) if _form=="island" else \
         Vector3(flank*(_edge_x+_wall_x)*.5,PLATFORM_Y+.024,_platform_center_z(flank))
@@ -775,6 +782,7 @@ static func four_track_landing(id: String, outer: float, stagger: float) -> Vect
 
 
 func _mezzanine_z() -> float:
+    if _church_deck()!=null: return _church_deck().landing(0).z
     return four_track_landing(_stop_id,_four_track_widths.y,_stagger).z
 
 
@@ -790,6 +798,13 @@ func _mezzanine_over_tracks() -> void:
     _landing = Vector3(landing_x,finish_y,z)
     set_meta("public_mezzanine_height_m",HIGH)
     var stair_centres := [0.0] if _island_mezzanine else [-berth,berth]
+    var church := _church_deck()
+    if church!=null:
+        east = church.outer_margin(1)-.37
+        landing_x = church.landing(finish_y).x
+        exit_stair_end = landing_x-.96
+        _landing = church.landing(finish_y)
+        stair_centres = church.spans.map(func(span: Vector2) -> float: return (span.x+span.y)*.5)
     var west := float(stair_centres[0])-WELL_HALF-.14
     _box("floor",Vector3((west+east)*.5,HIGH-.106,z),Vector3(east-west+.025,.212,hall_width),_stone,true)
     _box("floor",Vector3((exit_stair_end+landing_x)*.5,finish_y-.106,z),
@@ -800,6 +815,8 @@ func _mezzanine_over_tracks() -> void:
         # The southbound island is the one staggered toward world south, regardless of the kit's heading.
         var is_port_authority_downtown := _stop_id==TimesSquareArt.PORT_AUTHORITY and x*global_basis.z.z<0.0
         _mezzanine_stair(Vector3(x,PLATFORM_Y,z+HALL_HALF+RUN),stair_head,2.0*WELL_HALF,is_port_authority_downtown)
+        if church!=null:
+            _church_stair_sill(stair_head)
         if is_port_authority_downtown:
             TimesSquareArt.port_authority_downtown_sign(self,stair_head,top,west)
     _mezzanine_stair(Vector3(exit_stair_end,finish_y,z),Vector3(east,HIGH,z),hall_width)
@@ -823,6 +840,20 @@ func _mezzanine_over_tracks() -> void:
     if _has_times_square_mezzanine_liner():
         _times_square_mezzanine_liner(west,east,z,top)
     _sign(Vector3(east-.3,HIGH+1.95,z),-1,"Exit / Transfer",[],false)
+
+
+func _church_stair_sill(head: Vector3) -> void:
+    # Fit the sloped landing tongue across the join between the rotated slab and stair.
+    var low := head+Vector3(0,-.067,.14)
+    var high := head+Vector3(0,.026,-.55)
+    var along := (high-low).normalized()
+    var across := Vector3.LEFT
+    var basis := Basis(across,along.cross(across),along)
+    var middle := (low+high)*.5-basis.y*.033
+    var size := Vector3(2.0*WELL_HALF,.066,low.distance_to(high))
+    _instance("floor",middle,basis.scaled_local(size),_stone)
+    _solid(middle,size)
+    (_physics.get_child(-1) as CollisionShape3D).basis = _curve_pose(middle,basis).basis
 
 
 func _has_times_square_mezzanine_liner() -> bool:
@@ -1278,6 +1309,46 @@ func _platform(side: int) -> void:
     _sign(Vector3(sign_x, identity_y, sign_z), -side, _name, stopping, _style in ["irt", "bmt", "ind"])
     for z in [-_length * .35, _length * .35]:
         _sign(Vector3(sign_x, identity_y, center_z+z), -side, _name, [], _style in ["irt", "bmt", "ind"])
+
+
+
+func _church_deck() -> ChurchAv.Deck:
+    return _public_platform_curve as ChurchAv.Deck
+
+
+func _church_passenger_decks() -> void:
+    var church := _church_deck()
+    for span: Vector2 in church.spans:
+        var middle := (span.x+span.y)*.5
+        var width := span.y-span.x
+        _box("structure",Vector3(middle,PLATFORM_Y-.249,0),Vector3(width,.498,_length),_stone.darkened(.29),true)
+        _box("floor",Vector3(middle,PLATFORM_Y-.012,0),Vector3(width-.034,.026,_length-.023),_stone.lightened(.06))
+        for x: float in [span.x+.29,span.y-.29]:
+            _box("tactile",Vector3(x,PLATFORM_Y+.009,0),Vector3(.57,.016,_length-.03),Color("#d5af38"))
+        for z: float in [-72,-48,-24,-4,40,64]:
+            _box("metal_column",Vector3(middle,2.52,z),Vector3(.24,2.83,.24),_girder,true)
+            _box("diffuser",Vector3(middle+.52,3.55,z),Vector3(.23,.079,2.4),Color("#ede3cc"))
+            _fixture_points.append(Vector3(middle+.52,3.34,z))
+        for side in [-1,1]:
+            _sign(Vector3(middle+side*.12,2.54,-6.14),side,_name,_routes,false)
+        _seat(middle-.22,-30.2,1)
+        _help_point(middle+.21,48.4,1)
+    var west := church.outer_margin(-1)
+    var east := church.outer_margin(1)
+    var width := east-west
+    var centre := (east+west)*.5
+    _box("structure",Vector3(centre,TRACK_SLAB_TOP-TRACK_SLAB_THICKNESS*.5,0),
+        Vector3(width,TRACK_SLAB_THICKNESS,_length+.21),_stone.darkened(.40),true)
+    for x: float in [west,east]:
+        _box("tile",Vector3(x,1.99,0),Vector3(.17,4.14,_length),_finish,true)
+        _box("structure",Vector3(x+signf(centre-x)*.095,2.94,0),Vector3(.031,.248,_length),_tint)
+    var hall_z := _mezzanine_z()
+    for span: Vector2 in [Vector2(-_length*.5,hall_z-HALL_HALF-.13),
+            Vector2(hall_z+HALL_HALF+RUN+.18,_length*.5)]:
+        _box("structure",Vector3(centre,4.14,(span.x+span.y)*.5),
+            Vector3(width,.22,span.y-span.x),_stone)
+    # The upper ceiling covers the cross-passage and stair flights, not the walking openings.
+    _box("structure",Vector3(centre,7.40,hall_z+RUN*.5),Vector3(width,.18,RUN+2.0*HALL_HALF+.4),_stone)
 
 
 func _island(track_offset := NAN) -> void:
