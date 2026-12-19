@@ -3,8 +3,8 @@ extends "res://tests/city_times_square_transfer_walk.gd"
 const Passage := preload("res://scripts/manhattan/transfer_kit.gd")
 const IRT := "127"
 const LINKS := {
-    "A27": {"profile":"west_mezzanine", "limit":350.0, "drop":.03, "grade":.095},
-    "902": {"profile":"shuttle_concourse", "limit":190.0, "drop":6.1, "grade":.42},
+    "A27": {"profile":"west_mezzanine", "limit":350.0, "drop":4.0, "grade":.095},
+    "902": {"profile":"shuttle_concourse", "limit":190.0, "drop":6.8, "grade":.42},
 }
 
 var checks := 0
@@ -39,7 +39,9 @@ func check_link(city: Node3D, from: String, to: String, spec: Dictionary) -> voi
     var i: int = city.by_id[from]
     var j: int = city.by_id[to]
     var label := from+" to "+to
+    var selected_at := Time.get_ticks_msec()
     city.select_station(i)
+    print("Station selection ",label,": ",Time.get_ticks_msec()-selected_at," ms")
     var portal: Node3D = city.transfer_portals[i]
     var out: Vector3 = portal.approach_direction()
     var other: Node3D = city.transfer_portals[j]

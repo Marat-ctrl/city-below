@@ -927,6 +927,8 @@ const RUN := 9.0
 const HALL_HALF := 1.21
 
 static func passage_z(id: String) -> float:
+    # Keep the modeled Shuttle landing beside the widened Broadway approach, not over it.
+    if id=="902": return -12.0
     if id=="629-45": return 48.0
     return 24.0 if id in ["229","M22","R17","415"] else PASSAGE_Z
 

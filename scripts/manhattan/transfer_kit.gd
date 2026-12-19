@@ -536,6 +536,7 @@ func _has_myrtle_flight(route: PackedVector3Array, recipe: Dictionary) -> bool:
 func plan_times_square_passage(a: Vector3, b: Vector3, a_out: Vector3, b_out: Vector3,
         keepouts: Array, variant: String, rail_blocked: Callable) -> PackedVector3Array:
     if not a.is_finite() or not b.is_finite(): return PackedVector3Array()
+    if rail_blocked.call(a) or rail_blocked.call(b): return PackedVector3Array()
     var boxes: Array[Dictionary] = []
     for box: Dictionary in keepouts:
         var frame: Transform3D = box.frame
@@ -543,48 +544,62 @@ func plan_times_square_passage(a: Vector3, b: Vector3, a_out: Vector3, b_out: Ve
         volume["inverse"] = frame.affine_inverse()
         boxes.append(volume)
     var is_west := variant=="west_mezzanine"
-    var across_a := Vector3.UP.cross(a_out)
-    var across_b := Vector3.UP.cross(b_out)
-    var candidates: Array[Dictionary] = []
-    var offsets := [0.0, -7.0, 7.0, -13.0, 13.0, -21.0, 21.0, -32.0, 32.0]
-    for lead_a: float in [5.4,8.0,12.0,18.0]:
-        var start := a+a_out*lead_a
-        for lead_b: float in [5.4,8.0,12.0,18.0]:
-            var finish := b+b_out*lead_b
-            for offset_a: float in offsets:
-                for offset_b: float in offsets:
-                    if not is_west and (is_zero_approx(offset_a) or is_zero_approx(offset_b)): continue
-                    var near_a := start+across_a*offset_a
-                    var near_b := finish+across_b*offset_b
-                    var route := PackedVector3Array([a,start])
-                    if not is_zero_approx(offset_a): route.append(near_a)
-                    if not is_zero_approx(offset_b): route.append(near_b)
-                    route.append_array([finish,b])
-                    var run := _usable_route_length(route)
-                    if run<0.0: continue
-                    var length := 0.0
-                    for i in range(1,route.size()): length += route[i-1].distance_to(route[i])
-                    if is_west:
-                        if run*.085<absf(a.y-b.y): continue
-                        var source_run := maxf(0.0,absf(offset_a)-2.0*HALF_WIDTH)
-                        if source_run>0.0: route[2].y = move_toward(a.y,b.y,source_run*.085)
-                        candidates.append({"path":route,"cost":length})
-                    else:
-                        for drop: float in [1.50,2.65,3.8,4.25,4.65,5.1,5.75]:
-                            var floor_y := minf(a.y,b.y)-drop
-                            var source_run := absf(offset_a)-2.0*HALF_WIDTH
-                            var dest_run := absf(offset_b)-2.0*HALF_WIDTH
-                            if a.y-floor_y>source_run*.40 or b.y-floor_y>dest_run*.40: continue
-                            var graded := route.duplicate()
-                            graded[2].y = floor_y
-                            graded[3].y = floor_y
-                            # Small clearance adjustments should not send the player to a different deck.
-                            candidates.append({"path":graded,"cost":length+9.0*drop})
-    candidates.sort_custom(func(x: Dictionary,y: Dictionary) -> bool: return x.cost<y.cost)
-    for candidate: Dictionary in candidates:
-        var route: PackedVector3Array = candidate.path
-        if _screen_fixed_flights(route,boxes,rail_blocked,GRADE-.006 if is_west else .42): return route
+    var grade := .087 if is_west else .397
+    var offsets := [1.32,1.76,2.4,3.15,4.0,4.75,5.75,6.65] if is_west else [1.32,2.15,3.15,4.0,4.25,4.75,5.75,6.65]
+    var across := Vector3.UP.cross(_flat_heading(a,b))
+    for drop: float in offsets:
+        var best := INF
+        var shortest := PackedVector3Array()
+        var floor_y := minf(a.y,b.y)-drop
+        var starts := _times_square_approaches(a,b,a_out,floor_y,grade,boxes,rail_blocked)
+        if starts.is_empty(): continue
+        var finishes := _times_square_approaches(b,a,b_out,floor_y,grade,boxes,rail_blocked)
+        for start: PackedVector3Array in starts:
+            var entrance_run := start[0].distance_to(start[1])+start[1].distance_to(start[2])
+            for finish: PackedVector3Array in finishes:
+                var exit_run := finish[0].distance_to(finish[1])+finish[1].distance_to(finish[2])
+                var center_run := start[2].distance_to(finish[2])
+                if entrance_run+exit_run+center_run>=best: continue
+                for elbow: float in [0.0,8.0,-8.0,16.0,-16.0,27.0,-27.0]:
+                    var route := start.duplicate()
+                    if not is_zero_approx(elbow): route.append(start[2].lerp(finish[2],.5)+across*elbow)
+                    route.append_array([finish[2],finish[1],b])
+                    var score := entrance_run+exit_run
+                    for i in range(2,route.size()-3): score += route[i].distance_to(route[i+1])
+                    if score>=best or _usable_route_length(route)<0.0: continue
+                    if not _screen_fixed_flights(route,boxes,rail_blocked,grade+.002): continue
+                    best = score
+                    shortest = route
+        if not shortest.is_empty(): return shortest
     return PackedVector3Array()
+
+
+func _times_square_approaches(portal: Vector3, opposite: Vector3, outward: Vector3, floor_y: float,
+        grade: float, boxes: Array[Dictionary], rail_blocked: Callable) -> Array[PackedVector3Array]:
+    var approaches: Array[PackedVector3Array] = []
+    var run := absf(portal.y-floor_y)/grade+2.0*HALF_WIDTH+.12
+    var is_ramp := grade<GRADE
+    var leads := [5.4,8.0,13.0,21.0] if is_ramp else [5.4,8.0,13.0,21.0,31.0,43.0]
+    var turns := [-1.95,-1.57,-1.19,-.84,.84,1.19,1.57,1.95] if is_ramp \
+        else [-2.10,-1.85,-1.57,-1.19,-.84,-.44,0.0,.44,.84,1.19,1.57,1.85,2.10]
+    var extensions := [0.0,7.0,15.0] if is_ramp else [0.0,4.0,8.0,15.0,24.0]
+    for lead: float in leads:
+        var landing := portal+outward*lead
+        for turn: float in turns:
+            var heading := outward.rotated(Vector3.UP,turn)
+            for extra: float in extensions:
+                var foot := landing+heading*(run+extra)
+                foot.y = floor_y
+                var approach := PackedVector3Array([portal,landing,foot])
+                if _screen_fixed_flights(approach,boxes,rail_blocked,grade): approaches.append(approach)
+    approaches.sort_custom(func(a: PackedVector3Array,b: PackedVector3Array) -> bool:
+        return _approach_bound(a,opposite)<_approach_bound(b,opposite))
+    if approaches.size()>36: approaches.resize(36)
+    return approaches
+
+
+static func _approach_bound(approach: PackedVector3Array, opposite: Vector3) -> float:
+    return approach[0].distance_to(approach[1])+approach[1].distance_to(approach[2])+approach[2].distance_to(opposite)
 
 
 # The paid network includes crossing platforms and parallel, stacked halls.
