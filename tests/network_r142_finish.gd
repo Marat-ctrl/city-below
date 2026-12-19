@@ -32,24 +32,34 @@ func _run() -> void:
 				var original := part.mesh.surface_get_material(surface) as BaseMaterial3D
 				if original == null or not Finish.R142_METALLIC_SCALE.has(original.resource_name):
 					continue
-				var active := part.get_active_material(surface) as BaseMaterial3D
+				var active := part.get_active_material(surface)
 				_check(active == Finish.city_material(original) and active != original,kind+" near material override")
-				_check(active.metallic < original.metallic and active.metallic > 0.3
-					and active.albedo_texture == original.albedo_texture
-					and active.metallic_texture == original.metallic_texture
-					and not active.emission_enabled,kind+" texture-driven satin steel")
+				if Finish.R142_SHEETS.has(original.resource_name):
+					var steel := active as ShaderMaterial
+					_check(steel != null and steel.shader == Finish.STAINLESS
+						and steel.get_shader_parameter("steel_albedo") == original.albedo_texture
+						and steel.get_shader_parameter("patina") == Finish.PATINA,kind+" sourced grain and tunable reflection")
+				else:
+					var satin := active as BaseMaterial3D
+					_check(satin != null and satin.metallic < original.metallic
+						and satin.albedo_texture == original.albedo_texture
+						and satin.metallic_texture == original.metallic_texture
+						and not satin.emission_enabled,kind+" graphite and fiberglass texture preserved")
 				tuned += 1
 		_check(tuned >= 3,kind+" steel is present")
 		car.free()
 		for suffix: String in ["-mid","-lod"]:
 			var source := load("res://assets/trains/r142/r142-%s%s.glb" % [kind,suffix]) as PackedScene
-			var mesh := LOD.bake(source)
+			var mesh := LOD.bake(source,{},suffix == "-mid")
 			var tuned_shell := false
 			for surface: int in mesh.get_surface_count():
-				var material := mesh.surface_get_material(surface) as BaseMaterial3D
+				var material := mesh.surface_get_material(surface)
 				if material != null and material.resource_name == "R142 Brushed Stainless":
-					tuned_shell = is_equal_approx(material.metallic,.42)
-			_check(tuned_shell,kind+suffix+" uses the same brushed steel")
+					if suffix == "-mid":
+						tuned_shell = material is ShaderMaterial and material.shader == Finish.STAINLESS
+					else:
+						tuned_shell = material is BaseMaterial3D and is_equal_approx(material.metallic,.42)
+			_check(tuned_shell,kind+suffix+" uses its intended steel tier")
 	var marker := StandardMaterial3D.new()
 	marker.resource_name = "R142 Red Two Route Display"
 	_check(Finish.city_material(marker) == marker,"route rendering is not changed")

@@ -594,7 +594,7 @@ func _authored_batch(car: Dictionary, tier: int) -> int:
     if scene == null: return -1
     var batch := MultiMesh.new()
     batch.transform_format = MultiMesh.TRANSFORM_3D
-    batch.mesh = AuthoredLOD.bake(scene,display.get("materials",{}))
+    batch.mesh = AuthoredLOD.bake(scene,display.get("materials",{}),tier == 1)
     batch.instance_count = MAX_TRAINS*MAX_CARS
     batch.visible_instance_count = 0
     var node := MultiMeshInstance3D.new()
