@@ -520,7 +520,13 @@ func _update_detail(car: Dictionary, delta: float, lit: bool, sample_pose: Calla
     var train_id := String(row.id)
     var size: Dictionary = car.profile
     var running_gear := _bogie_sampler if is_authored else sample_pose
-    if running_gear.is_valid():
+    if bool(row.get("holds_running_gear",false)):
+        var trucks := held_truck_poses(row,int(car.travel_index))
+        if trucks.size() == 2:
+            detail.follow_track(trucks[0],trucks[1],int(row.get("direction",1)))
+        else:
+            detail.reset_trucks()
+    elif running_gear.is_valid():
         var offset := float(car.travel_index)*float(size.car_pitch)
         var span := DetailCar.HALF_TRUCK_SPACING if not is_authored else float(size.half_truck_span)
         var forward_truck: Transform3D = running_gear.call(train_id,offset-span)
@@ -540,6 +546,19 @@ func _update_detail(car: Dictionary, delta: float, lit: bool, sample_pose: Calla
             "model_id":stock,"car_kind":"A" if cab else "B","cab_reversed":reversed,
             "pose":pose,"side":side,"slots":door.slots,"opening":detail.opening,
             "boards":bool(row.get("boards",true)),"exit_only":bool(row.get("exit_only",false))})
+
+
+static func held_truck_poses(row: Dictionary, travel_index: int) -> Array[Transform3D]:
+    var no_poses: Array[Transform3D] = []
+    if not bool(row.get("holds_running_gear",false)): return no_poses
+    var samples: Array = row.get("car_samples",[])
+    if travel_index < 0 or travel_index >= samples.size(): return no_poses
+    var sample: Dictionary = samples[travel_index]
+    var invalid := Transform3D(Basis.IDENTITY,Vector3.INF)
+    var front: Transform3D = sample.get("held_front_truck",invalid)
+    var rear: Transform3D = sample.get("held_rear_truck",invalid)
+    if not front.is_finite() or not rear.is_finite(): return no_poses
+    return [front,rear]
 
 
 func _borrow_detail(profile: Dictionary, cab: bool) -> Node3D:

@@ -543,7 +543,7 @@ func _follow_passenger() -> void:
         if not state.get("has_pose",false): return
         if (state.get("physical",false) and state.get("dwell",false)
                 and String(state.next_station_id).is_empty() and not state.get("physical_turnback",false)):
-            _held_train_row = traffic.ride_row(passenger.train_id).duplicate()
+            _held_train_row = traffic.held_ride_row(passenger.train_id)
             _held_train_row["boards"] = false
             _held_train_row["departs_in"] = INF
             state["departs_in"] = INF

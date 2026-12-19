@@ -682,6 +682,25 @@ func ride_row(train_id: String) -> Dictionary:
     return _payload(head)
 
 
+# Only the passenger's terminal snapshot needs its running gear pinned. Ordinary
+# service rows keep the existing lazy, observer-side sampler.
+func held_ride_row(train_id: String) -> Dictionary:
+    var row := ride_row(train_id)
+    if row.is_empty() or String(row.model_id) != "R211T": return row
+    var head: Dictionary = _spotted[train_id]
+    var corridor: Corridor = head.run.corridor
+    var direction := int(head.direction)
+    var side := float(head.track_side)
+    for i: int in row.car_samples.size():
+        var centre := float(head.distance)-direction*corridor.car_pitch*i
+        row.car_samples[i]["held_front_truck"] = _bogie_pose(corridor,
+            centre+direction*corridor.half_truck_span,direction,side)
+        row.car_samples[i]["held_rear_truck"] = _bogie_pose(corridor,
+            centre-direction*corridor.half_truck_span,direction,side)
+    row["holds_running_gear"] = true
+    return row
+
+
 func _previous_station(run: Run, segment: int) -> String:
     for i in range(segment-1,-1,-1):
         var leg := run.legs[i]
