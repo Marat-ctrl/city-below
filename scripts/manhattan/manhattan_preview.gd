@@ -56,6 +56,10 @@ const FAMILIES := {
 }
 const ELEVATED_ONE := ["116","108","107","106","104","103","101"]
 
+# GTFS describes fare-paid reachability, not an independent hallway per pair.
+const TIMES_SQUARE_STOPS := ["127","725","902","A27","R16"]
+const TIMES_SQUARE_CONCOURSE_BRANCHES := ["127|725","127|902","127|A27","127|R16"]
+
 const ATLANTIC_UNDERPASS := "https://esd.ny.gov/sites/default/files/media/document/2014-AY-4D-Operational-Transportation.pdf#page=82"
 
 @export var citywide_mode := false
@@ -2256,6 +2260,13 @@ static func _world_transfer_recipe(a: String, b: String, recipe: Dictionary) -> 
         profile["alignment"] = "documented_order"
         profile["source"] = CityScope.LEXINGTON_SOURCE
         profile["title"] = "59 St · 6 ↔ 4/5"
+    match _transfer_key_pair(a,b):
+        "127|A27":
+            profile["title"] = "W 41 St passage · Times Sq / Port Authority"
+        "902|D16":
+            profile["title"] = "42 St Connector · Shuttle / Bryant Park"
+        "724|D16":
+            profile["title"] = "Bryant Park south mezzanine · 5 Av"
     if _transfer_key_pair(a,b) == "235|R31":
         profile["source"] = ATLANTIC_UNDERPASS
         profile["underpass_depth"] = 7.0
@@ -2433,6 +2444,11 @@ func _index_transfers() -> void:
         var b: int = by_id.get(String(edge.get("to","")), -1)
         if a < 0 or b < 0 or a == b or edge.get("kind") != "paid": continue
         if _complex_key(stops[a]) != _complex_key(stops[b]) and not edge.get("documented_cross_complex",false): continue
+        var from_id := String(stops[a].id)
+        var to_id := String(stops[b].id)
+        if citywide_mode and from_id in TIMES_SQUARE_STOPS and to_id in TIMES_SQUARE_STOPS \
+                and _transfer_key_pair(from_id,to_id) not in TIMES_SQUARE_CONCOURSE_BRANCHES:
+            continue
         if not neighbors.has(a): neighbors[a] = []
         if not neighbors.has(b): neighbors[b] = []
         if b not in neighbors[a]: neighbors[a].append(b)
