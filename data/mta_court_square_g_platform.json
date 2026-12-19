@@ -1,0 +1,35 @@
+{
+  "source": "https://data.ny.gov/d/dyuj-5if7",
+  "description": "Court Sq G public platform only. Horizontal sections through the two passenger track centerlines, 35 m apart in New York State Plane (EPSG:2263). No surveyed platform edge, depth or turnaround geometry.",
+  "station": "G22",
+  "tracks": [
+    "IND-E-1",
+    "IND-E-2"
+  ],
+  "sections": [
+    {
+      "relative_m": -35,
+      "midpoint": [
+        40.74639859,
+        -73.9441927
+      ],
+      "track_centers_m": 9.285
+    },
+    {
+      "relative_m": 0,
+      "midpoint": [
+        40.74654654,
+        -73.94382678
+      ],
+      "track_centers_m": 9.292
+    },
+    {
+      "relative_m": 35,
+      "midpoint": [
+        40.74669449,
+        -73.94346086
+      ],
+      "track_centers_m": 9.3
+    }
+  ]
+}

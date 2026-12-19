@@ -173,6 +173,8 @@ var _inner_coping_x := NAN
 var _wall_x := WALL_X
 var _landing_x := LANDING_X
 var _track_offset := 1.905
+var _island_coping_clearance := 1.43
+var _island_mezzanine := false
 var _bypass_offset := 0.0
 var _continuous_band := true
 var _crosswalk := false
@@ -351,6 +353,8 @@ func _configure_boarding_geometry(station: Dictionary, profile: Dictionary) -> S
     _wall_x = WALL_X+_platform_shift
     _landing_x = LANDING_X if _subway_four_tracks or culver else LANDING_X+_platform_shift
     _track_offset = float(profile.get("through_offset",1.905))
+    _island_coping_clearance = float(profile.get("island_coping_clearance_m",1.43))
+    _island_mezzanine = bool(profile.get("island_mezzanine",false))
     _bypass_offset = float(profile.get("bypass_offset",0.0))
     if _four_track_widths.x>0.0:
         if _form=="dual":
@@ -377,7 +381,7 @@ func _configure_boarding_geometry(station: Dictionary, profile: Dictionary) -> S
     var has_inner_coping := is_finite(requested_coping) and _form in ["side","dual"] and _style!="elevated"
     _inner_coping_x = _track_offset+requested_coping if has_inner_coping else NAN
     set_meta("stair_bounds",[])
-    _raised_passage = _subway_four_tracks and (_form=="dual" or _carroll_tracks) and _connector_open
+    _raised_passage = (_island_mezzanine or (_subway_four_tracks and (_form=="dual" or _carroll_tracks))) and _connector_open
     _west_fourth_lower = bool(profile.get("west_fourth_mezzanine",false)) and _stop_id==WestFourth.LOWER
     _west_fourth_upper = bool(profile.get("west_fourth_mezzanine",false)) and _stop_id==WestFourth.UPPER
     _east_53_irt = bool(profile.get("east_53_mezzanine",false)) and _stop_id==East53.LOCAL
@@ -536,7 +540,7 @@ func boarding_geometry() -> Dictionary:
 
 
 func _boarding_geometry(frame: Transform3D) -> Dictionary:
-    var edge := _track_offset-1.43 if _form=="island" else _boarding_inner_edge()
+    var edge := _track_offset-_island_coping_clearance if _form=="island" else _boarding_inner_edge()
     var geometry := {"stair_bounds":get_meta("stair_bounds",[]),"frame":frame,
         "form":_form,"edge":edge,
         "island_edge":maxf(0.0,_bypass_offset-1.43),"outer":_wall_x,"half_length":.5*_length}
@@ -763,16 +767,16 @@ func _mezzanine_over_tracks() -> void:
     var finish_y := PLATFORM_Y+LANDING_RISE
     _landing = Vector3(landing_x,finish_y,z)
     set_meta("public_mezzanine_height_m",HIGH)
-    var west := -berth-WELL_HALF-.14
+    var stair_centres := [0.0] if _island_mezzanine else [-berth,berth]
+    var west := float(stair_centres[0])-WELL_HALF-.14
     _box("floor",Vector3((west+east)*.5,HIGH-.106,z),Vector3(east-west+.025,.212,hall_width),_stone,true)
     _box("floor",Vector3((exit_stair_end+landing_x)*.5,finish_y-.106,z),
         Vector3(landing_x-exit_stair_end+.023,.212,hall_width),_stone,true)
     var top := HIGH+2.52
-    for side: float in [-1.0,1.0]:
-        var x := side*berth
+    for x: float in stair_centres:
         var stair_head := Vector3(x,HIGH,z+HALL_HALF)
         # The southbound island is the one staggered toward world south, regardless of the kit's heading.
-        var is_port_authority_downtown := _stop_id==TimesSquareArt.PORT_AUTHORITY and side*global_basis.z.z<0.0
+        var is_port_authority_downtown := _stop_id==TimesSquareArt.PORT_AUTHORITY and x*global_basis.z.z<0.0
         _mezzanine_stair(Vector3(x,PLATFORM_Y,z+HALL_HALF+RUN),stair_head,2.0*WELL_HALF,is_port_authority_downtown)
         if is_port_authority_downtown:
             TimesSquareArt.port_authority_downtown_sign(self,stair_head,top,west)
@@ -781,8 +785,12 @@ func _mezzanine_over_tracks() -> void:
         Vector3(landing_x-west+.12,.22,hall_width+.18),_stone)
     _box("tile",Vector3((west+landing_x)*.5,(HIGH+top)*.5,z-HALL_HALF-.06),
         Vector3(landing_x-west,top-HIGH,.12),_finish,true)
-    var gaps := PackedVector2Array([Vector2(west,-berth-WELL_HALF),Vector2(-berth+WELL_HALF,berth-WELL_HALF),
-        Vector2(berth+WELL_HALF,east)])
+    var gaps := PackedVector2Array()
+    var cursor := west
+    for x: float in stair_centres:
+        gaps.append(Vector2(cursor,x-WELL_HALF))
+        cursor = x+WELL_HALF
+    gaps.append(Vector2(cursor,east))
     for span in gaps:
         _box("metal",Vector3((span.x+span.y)*.5,HIGH+.51,z+HALL_HALF+.05),
             Vector3(span.y-span.x,1.02,.1),_girder,true)
@@ -1242,7 +1250,7 @@ func _platform(side: int) -> void:
 
 
 func _island(track_offset := NAN) -> void:
-    var edge := (track_offset if is_finite(track_offset) else _track_offset) - 1.43
+    var edge := (track_offset if is_finite(track_offset) else _track_offset) - _island_coping_clearance
     var yellow := Color("#d5af38")
     _landing = Vector3(0,PLATFORM_Y,passage_z(_stop_id))
     _deck("structure",Vector3(0,PLATFORM_Y-.249,0),Vector3(edge*2,.498,_length),_stone.darkened(.29),true)
@@ -1254,6 +1262,7 @@ func _island(track_offset := NAN) -> void:
         for j in range(-floori(_length/12.2),floori(_length/12.2)+1):
             var z := j*6.10+2.8
             if absf(z-passage_z(_stop_id))<2.9 or (_crosswalk and _hall_z()-3 < z and z < _hall_z()+13): continue
+            if _island_mezzanine and _raised_passage and z>=_mezzanine_z() and z<=_mezzanine_z()+HALL_HALF+RUN+1.50: continue
             if _east_53_ind and z>East53.IND_START_Z-2.0 and z<East53.IND_HALL_Z+1.5: continue
             var shaft := _archer_aperture()
             if _archer_deck != 0 and z > shaft.position.y-3.5 and z < shaft.end.y+3.5: continue
