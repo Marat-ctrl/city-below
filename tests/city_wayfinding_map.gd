@@ -8,6 +8,7 @@ var checks := 0
 var failures := 0
 var travel_calls := 0
 var intended := -1
+var exit_travel_requests: Array[String] = []
 
 func _initialize() -> void: run.call_deferred()
 
@@ -31,6 +32,7 @@ func run() -> void:
     map.open_overview()
     expect(map.focus_station("B"),"station search focuses the requested point")
     expect(map.opened and map._surface.select_stop().id=="B","map shows selected station")
+    expect(map._entrance_travel_button.disabled,"station selection alone cannot enable fast travel")
     expect(map._entrances.size() == 2, "both source points remain loaded as evidence")
     expect(map._surface.entrances.is_empty() and map._entrance_list.item_count == 0,
         "an unmodeled source point is absent from both map and entrance list")
@@ -51,16 +53,35 @@ func run() -> void:
     click_map(map._surface, entry.point)
     expect(map._surface.selected_entrance == entry, "mouse click selects the playable entrance")
     expect(travel_calls==0 and map.opened,"click and activation never call old world movement")
-    expect(not map._entrance_travel_button.is_visible_in_tree(),"main map has no travel button")
+    expect(map._entrance_travel_button.is_visible_in_tree() and not map._entrance_travel_button.disabled,
+        "an explicit fast travel button becomes available for the selected public exit")
     expect(map._minimap.chart.goal.is_equal_approx(entry.point),"selected entrance remains a waypoint")
+    map._entrance_list.item_activated.emit(0)
+    map._entrance_list.item_clicked.emit(0,Vector2.ZERO,MOUSE_BUTTON_LEFT)
+    map._surface.entrance_activated.emit(entry)
+    expect(exit_travel_requests.is_empty(),"list and map activation never request fast travel")
+    for i in 3: await process_frame
+    click_at(map._entrance_travel_button.get_global_rect().get_center())
+    expect(exit_travel_requests==["entry"] and travel_calls==0 and map.opened,
+        "button sends only the selected ID and keeps the map open for the controller")
+    expect(map._minimap.chart.goal.is_equal_approx(entry.point),"request leaves the walking waypoint intact")
+    expect(map.has_method("set_fast_travel_status"),"map exposes runtime fast travel status")
+    if map.has_method("set_fast_travel_status"):
+        map.set_fast_travel_status("Перемещение недоступно: у выхода нет безопасной точки.")
+        expect(map._entrance_travel_status.is_visible_in_tree() and "недоступно" in map._entrance_travel_status.text,
+            "a runtime refusal is readable without closing the map")
     map._entrance_references.button_pressed = true
     expect(map._surface.entrances.size()==2,"MTA overlay exposes both official points on request")
     var shown_ref: Variant = map._surface.entrances.filter(func(dot): return dot.row.id=="unbuilt")[0]
     expect(shown_ref.row.not_modeled and "не смоделирован" in map._surface.entrance_caption(shown_ref),
         "the MTA reference is explicitly marked unmodeled")
     map._map_entrance_picked(shown_ref)
-    expect(map._entrance_focus_button.disabled and not map._minimap.chart.goal.is_finite()
-        and travel_calls==0,"reference-only point cannot guide or move the player")
+    map._entrance_travel_button.pressed.emit()
+    expect(map._entrance_focus_button.disabled and map._entrance_travel_button.disabled
+        and not map._minimap.chart.goal.is_finite() and travel_calls==0 and exit_travel_requests.size()==1,
+        "reference-only point cannot guide or request fast travel")
+    if map.has_method("set_fast_travel_status"):
+        expect(not map._entrance_travel_status.is_visible_in_tree(),"changing selection clears the prior failure")
     map._entrance_references.button_pressed = false
     click_map(map._surface,entry.point)
     map.set_open(false)
@@ -85,6 +106,7 @@ func run() -> void:
         "a deleted playable entrance no longer remains a waypoint")
     expect(map._entrances.size() == 2, "playable filter never deletes source records")
     verify_reference_lifts(map)
+    await verify_fast_travel_exits(map)
     print("City wayfinding and heading: ",checks," checks, ",failures," failures.")
     map.queue_free()
     selector.queue_free()
@@ -111,13 +133,53 @@ func verify_reference_lifts(map: CanvasLayer) -> void:
         var comment := "к S ведёт лестница" if dot.row.id==shuttle.id else "строит"
         expect(comment in details,"lift details distinguish actual access from planned platform lifts")
         map._use_entrance(dot)
-        expect(map._entrance_focus_button.disabled and not map._minimap.chart.goal.is_finite()
-            and travel_calls==0,"reference-only lift cannot guide or move the player")
+        expect(map._entrance_focus_button.disabled and map._entrance_travel_button.disabled
+            and not map._minimap.chart.goal.is_finite() and travel_calls==0,
+            "reference-only lift cannot guide or move the player")
     for source: Dictionary in [shuttle,bryant]:
         expect(source.accessible and not source.has("not_modeled"),"map does not mutate archive facts")
 
+func verify_fast_travel_exits(map: CanvasLayer) -> void:
+    map.set_evidence([
+        {"id":"out","lat":40.7088,"lon":-74.013,"stop_id":"B","complex":"B","name":"Exit only",
+            "kind":"Stair","entry_allowed":false,"exit_allowed":true},
+        {"id":"in","lat":40.709,"lon":-74.013,"stop_id":"B","complex":"B","name":"Entrance only",
+            "kind":"Stair","entry_allowed":true,"exit_allowed":false},
+    ],{})
+    map.set_walkable_entrance_ids(["in","out"])
+    map.set_open(true)
+    var exit_only: Variant = map._surface.entrances.filter(func(dot): return dot.row.id=="out")[0]
+    var entrance_only: Variant = map._surface.entrances.filter(func(dot): return dot.row.id=="in")[0]
+    for resolution in [Vector2i(1280,720),Vector2i(1920,1080)]:
+        root.size = resolution
+        map._map_entrance_picked(exit_only)
+        for i in 3: await process_frame
+        var button: Button = map._entrance_travel_button
+        expect(button.is_visible_in_tree() and map._entrance_dock.get_global_rect().encloses(button.get_global_rect()),
+            "exit action remains inside the list pane at %s" % resolution)
+        expect(not button.disabled,"an exit-only public stair is a valid destination")
+    map._entrance_travel_button.pressed.emit()
+    expect(exit_travel_requests==["entry","out"],"exit-only point sends its exact official ID")
+    map.set_open(false)
+    map._entrance_travel_button.pressed.emit()
+    expect(exit_travel_requests==["entry","out"],"a closed map cannot request a stale exit")
+    map.set_open(true)
+    map._map_entrance_picked(entrance_only)
+    map._entrance_travel_button.pressed.emit()
+    expect(map._entrance_travel_button.disabled and exit_travel_requests==["entry","out"],
+        "an entrance-only point keeps its waypoint but cannot be used as an exit")
+    expect(map._minimap.chart.goal.is_equal_approx(entrance_only.point),"entrance-only remains available to walk toward")
+    map.set_walkable_entrance_ids(["in"])
+    map._map_entrance_picked(exit_only)
+    map._entrance_travel_button.pressed.emit()
+    expect(map._entrance_travel_button.disabled and exit_travel_requests==["entry","out"],
+        "a destination removed from the verified allowlist cannot be requested")
+
+
 func click_map(surface: Control, point: Vector2) -> void:
-    var at: Vector2 = surface.get_global_transform() * surface.project(point)
+    click_at(surface.get_global_transform() * surface.project(point))
+
+func click_at(at: Vector2) -> void:
     var motion := InputEventMouseMotion.new()
     motion.position = at
     motion.global_position = at
@@ -139,8 +201,10 @@ func add_map(map: CanvasLayer) -> void:
     map.setup([{"id":"1","color":"#ee352e","paths":[[[HERE.x,HERE.y],[40.708,-74.013]]]}],
         stops(),func(): return HERE)
     map.set_wayfinding_only(true)
+    if map.has_signal("exit_fast_travel_requested"):
+        map.connect("exit_fast_travel_requested",func(id: String): exit_travel_requests.append(id))
     map.set_entrance_travel(func(_entry): travel_calls+=1; return true)
     map.set_evidence([
-        {"id":"entry","lat":40.7085,"lon":-74.013,"stop_id":"B","complex":"B","name":"Rector exit","kind":"Stair"},
+        {"id":"entry","lat":40.7085,"lon":-74.013,"stop_id":"B","complex":"B","name":"Rector exit","kind":"Stair","entry_allowed":true,"exit_allowed":true},
         {"id":"unbuilt","lat":40.709,"lon":-74.013,"stop_id":"B","complex":"B","name":"Unmodeled exit","kind":"Stair"},
     ],{})

@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 signal map_open_changed(opened: bool)
+signal exit_fast_travel_requested(exit_id: String)
 
 const Evidence := preload("res://scripts/manhattan/evidence.gd")
 const Glass := preload("res://scripts/ui/city_glass_theme.gd")
@@ -1277,6 +1278,7 @@ var _entrance_list: ItemList
 var _entrance_count: Label
 var _entrance_description: Label
 var _entrance_travel_button: Button
+var _entrance_travel_status: Label
 var _entrance_focus_button: Button
 var _selected_entrance: EntranceDot
 var _entrance_travel: Callable
@@ -1315,8 +1317,9 @@ func set_wayfinding_only(enabled: bool) -> void:
 	if _wayfinding_only == enabled: return
 	_wayfinding_only = enabled
 	if is_instance_valid(_entrance_travel_button):
-		_entrance_travel_button.visible = not enabled
+		_update_entrance_travel_label()
 		_entrance_references.visible = enabled
+		set_fast_travel_status("")
 		_load_evidence()
 
 
@@ -1329,6 +1332,7 @@ func focus_station(id: String) -> bool:
 		_surface.selected_index = i
 		_surface.selected_entrance = null
 		_selected_entrance = null
+		set_fast_travel_status("")
 		_surface.map_center = dot.point
 		_surface.zoom = clampf(_surface.zoom*maxf(1.0,236.0/_surface._scale()),0.65,16.0)
 		_surface._redraw()
@@ -1451,6 +1455,12 @@ func set_entrance_travel(action: Callable) -> void:
 	_entrance_travel = action
 	if is_node_ready():
 		_update_entrance_details()
+
+
+func set_fast_travel_status(message: String) -> void:
+	if not is_instance_valid(_entrance_travel_status): return
+	_entrance_travel_status.text = message
+	_entrance_travel_status.visible = _wayfinding_only and not message.is_empty()
 
 func set_shorelines(rings: Array) -> void:
 	_shorelines.clear()
@@ -1712,6 +1722,7 @@ func _load_evidence() -> void:
 				break
 		if _wayfinding_only and (_selected_entrance == null or _selected_entrance.row.get("not_modeled",false)):
 			_minimap.chart.set_goal(Vector2.INF)
+			set_fast_travel_status("")
 	_filter_entrance_list(true)
 	_update_evidence_card()
 
@@ -1767,12 +1778,21 @@ func _build_entrance_dock(body: HBoxContainer) -> void:
 	stack.add_child(actions)
 	_entrance_focus_button = _button("Отметить", _focus_entrance)
 	actions.add_child(_entrance_focus_button)
-	_entrance_travel_button = _button("На улицу к входу", _travel_selected_entrance)
+	_entrance_travel_button = _button("", _press_entrance_travel)
 	_entrance_travel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_entrance_travel_button.disabled = true
 	actions.add_child(_entrance_travel_button)
-	_entrance_travel_button.visible = not _wayfinding_only
+	_update_entrance_travel_label()
+	_entrance_travel_status = _wrapped_label("", 12, Color("#f1d48b"), 3)
+	_entrance_travel_status.hide()
+	stack.add_child(_entrance_travel_status)
 	_entrance_dock.hide()
 	_place_minimap()
+
+func _update_entrance_travel_label() -> void:
+	_entrance_travel_button.text = "Переместиться к выходу" if _wayfinding_only else "На улицу к входу"
+	_entrance_travel_button.tooltip_text = ""
+
 
 func _show_mta_reference_entrances(visible: bool) -> void:
 	_show_reference_entrances = visible
@@ -1825,7 +1845,10 @@ MTA · %s" %
 	_update_entrance_details()
 
 func _entrance_list_select(index: int) -> void:
-	_selected_entrance = _entrance_list.get_item_metadata(index) as EntranceDot
+	var dot := _entrance_list.get_item_metadata(index) as EntranceDot
+	if _selected_entrance != dot:
+		set_fast_travel_status("")
+	_selected_entrance = dot
 	_surface.selected_entrance = _selected_entrance
 	if _wayfinding_only and _selected_entrance.row.get("not_modeled",false):
 		_minimap.chart.set_goal(Vector2.INF)
@@ -1841,6 +1864,8 @@ func _entrance_list_click(index: int, _at: Vector2, mouse_button: int) -> void:
 		_entrance_list_use(index)
 
 func _map_entrance_picked(dot: EntranceDot) -> void:
+	if _selected_entrance != dot:
+		set_fast_travel_status("")
 	_selected_entrance = dot
 	if _wayfinding_only:
 		_entrance_dock.show()
@@ -1866,7 +1891,17 @@ func _map_entrance_picked(dot: EntranceDot) -> void:
 func _update_entrance_details() -> void:
 	var reference := _selected_entrance == null or bool(_selected_entrance.row.get("not_modeled",false))
 	_entrance_focus_button.disabled = reference
-	_entrance_travel_button.disabled = reference or not _entrance_travel.is_valid()
+	if _wayfinding_only:
+		var can_travel := not _selected_fast_travel_exit_id().is_empty()
+		_entrance_travel_button.disabled = not can_travel
+		if can_travel:
+			_entrance_travel_button.tooltip_text = "Быстрое перемещение на улицу к выбранному выходу"
+		elif _selected_entrance == null:
+			_entrance_travel_button.tooltip_text = "Выбери игровой выход"
+		else:
+			_entrance_travel_button.tooltip_text = "Для этой точки перемещение недоступно"
+	else:
+		_entrance_travel_button.disabled = reference or not _entrance_travel.is_valid()
 	if _selected_entrance == null:
 		_entrance_description.tooltip_text = ""
 		if _wayfinding_only and _entrance_list.item_count == 0:
@@ -1894,6 +1929,25 @@ func _focus_entrance() -> void:
 	if _selected_entrance != null:
 		if _wayfinding_only: _use_entrance(_selected_entrance)
 		else: _surface.focus_entrance(_selected_entrance)
+
+func _selected_fast_travel_exit_id() -> String:
+	if _selected_entrance == null: return ""
+	var row := _selected_entrance.row
+	if row.get("not_modeled",false) or row.get("exit_allowed",false)!=true: return ""
+	var id := str(row.get("id",""))
+	return id if _walkable_entrance_ids.has(id) else ""
+
+
+func _press_entrance_travel() -> void:
+	if not _wayfinding_only:
+		_travel_selected_entrance()
+		return
+	if not opened or not _entrance_dock.visible: return
+	var id := _selected_fast_travel_exit_id()
+	if id.is_empty(): return
+	set_fast_travel_status("")
+	exit_fast_travel_requested.emit(id)
+
 
 func _travel_selected_entrance() -> void:
 	if _selected_entrance != null:
@@ -2095,6 +2149,7 @@ func set_open(show_map: bool) -> void:
 		_surface.train_markers.queue_redraw()
 	else:
 		_entrance_search.release_focus()
+		set_fast_travel_status("")
 		Input.mouse_mode = _restore_mouse
 	_next_location = 0.0
 	_process(0.0)
@@ -2129,6 +2184,7 @@ func _zoom_out() -> void:
 func _station_info(details: String) -> void:
 	_details.text = "Щёлкни по станции, чтобы увидеть линии" if details.is_empty() else details
 	_selected_entrance = null
+	set_fast_travel_status("")
 	_entrance_filter.disabled = _surface.select_stop() == null
 	if _entrance_filter.disabled:
 		_entrance_filter.set_pressed_no_signal(false)
