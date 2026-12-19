@@ -236,8 +236,8 @@ func _arrival_rows() -> Array:
         var local := placements[current_index].affine_inverse()*body.global_position
         if local.y > 0:
             for route: String in StationKit.Stillwell.AXIS:
-                if absf(local.x-StationKit.Stillwell.AXIS[route]) <= StationKit.Stillwell.EDGE:
-                    routes.append(route)
+                var span := StationKit.Stillwell.platform_span(route)
+                if local.x >= span.x and local.x <= span.y: routes.append(route)
     return traffic.next_arrivals(stop,4,routes,1) + traffic.next_arrivals(stop,4,routes,-1)
 
 func _arrival_title() -> String:
@@ -1111,7 +1111,7 @@ func _local_spacing(point: Vector3, family: String, route := "", variant := "") 
                 return lerpf(StationKit.OUTER_TRACK_X,StationKit.TRACK_X,smoothstep(108.0,200.0,absf(local.z)))
         if route in StationKit.Stillwell.AXIS and by_id.has("D43"):
             var d := point.distance_to(placements[by_id["D43"]].origin)
-            if d<188: return lerpf(StationKit.Stillwell.HALF_PAIR,1.905,smoothstep(98,188,d))
+            if d<188: return lerpf(StationKit.Stillwell.rail_half_pair(route),1.905,smoothstep(98,188,d))
         var times := _times_rail(point,route)
         if not times.is_empty():
             var width := float(times.inner) if route in times.express else float(times.outer)
@@ -1197,7 +1197,7 @@ func _platform_axis(point: Vector3, family: String, route := "", heading := Vect
         var frame := placements[by_id["D43"]]
         var local := frame.affine_inverse()*point
         if local.length_squared()<220*220:
-            var target := frame*Vector3(StationKit.Stillwell.AXIS[route],0,local.z)
+            var target := frame*Vector3(StationKit.Stillwell.rail_axis(route),0,local.z)
             return target.lerp(fitted,smoothstep(95,220,local.length()))
     var times := _times_rail(point,route)
     if not times.is_empty(): return fitted.lerp(times.center,times.weight)

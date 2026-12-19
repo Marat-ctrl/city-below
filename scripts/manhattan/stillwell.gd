@@ -6,14 +6,36 @@ const SERVICES := ["D","F","Q","N"]
 const PAIRS := ["8   •   7","6   •   5","4   •   3","2   •   1"]
 const EDGE := 3.17
 const HALF_PAIR := 4.60
+# Track 5 uses the public centre cross-section. Track 6 stays on the
+# existing road because the independently modeled D road is too close.
+const F_TRACKS := Vector2(-11.10,-1.70)
+const F_COPING := Vector2(-9.46,-3.34)
 const MOUTH := Vector3(29,-4.55,33)
 const WHITE := Color("#d3dbda")
 const NAVY := Color("#264464")
 const STEEL := Color("#8799a6")
 
+static func _culver(route: String) -> bool:
+    return route in ["F","FX"]
+
+
+static func rail_axis(route: String) -> float:
+    return (F_TRACKS.x+F_TRACKS.y)*.5 if _culver(route) else float(AXIS[route])
+
+
+static func rail_half_pair(route: String) -> float:
+    return (F_TRACKS.y-F_TRACKS.x)*.5 if _culver(route) else HALF_PAIR
+
+
+static func platform_span(route: String) -> Vector2:
+    if _culver(route): return F_COPING
+    var x := float(AXIS[route])
+    return Vector2(x-EDGE,x+EDGE)
+
+
 static func decks() -> Array:
     var spans := []
-    for x: float in CENTRES: spans.append(Vector2(x-EDGE,x+EDGE))
+    for route: String in SERVICES: spans.append(platform_span(route))
     return spans
 
 static func build(s: Node3D) -> void:
@@ -21,16 +43,20 @@ static func build(s: Node3D) -> void:
     s._track_floor(26.5,186.0,Color("#4c5051"))
     for i in 4:
         var x: float = CENTRES[i]
-        s._deck("structure",Vector3(x,y-.77,0),Vector3(2*EDGE,1.54,182),Color("#767f83"),true)
-        s._deck("floor",Vector3(x,y+.002,0),Vector3(2*EDGE-.04,.012,181.98),Color("#a5a59f"))
+        var edges := platform_span(SERVICES[i])
+        var centre := .5*(edges.x+edges.y)
+        var span := edges.y-edges.x
+        s._deck("structure",Vector3(centre,y-.77,0),Vector3(span,1.54,182),Color("#767f83"),true)
+        s._deck("floor",Vector3(centre,y+.002,0),Vector3(span-.04,.012,181.98),Color("#a5a59f"))
         for side: float in [-1,1]:
-            s._box("tactile",Vector3(x+side*(EDGE-.29),y+.015,0),Vector3(.56,.022,182),Color("#efc332"))
-            s._box("metal",Vector3(x+side*(EDGE-.025),y-.09,0),Vector3(.055,.175,182),STEEL)
+            var edge := edges.x if side < 0 else edges.y
+            s._box("tactile",Vector3(edge-side*.29,y+.015,0),Vector3(.56,.022,182),Color("#efc332"))
+            s._box("metal",Vector3(edge-side*.025,y-.09,0),Vector3(.055,.175,182),STEEL)
             var end := side*90.8
-            s._box("fence",Vector3(x,y+.55,end),Vector3(6.23,1.1,.08),NAVY,true)
-            s._box("metal",Vector3(x,y+1.12,end),Vector3(6.3,.063,.08),STEEL)
+            s._box("fence",Vector3(centre,y+.55,end),Vector3(span-.11,1.1,.08),NAVY,true)
+            s._box("metal",Vector3(centre,y+1.12,end),Vector3(span-.04,.063,.08),STEEL)
             for k in range(-2,3):
-                s._box("metal",Vector3(x+k*1.48,y+.55,end),Vector3(.07,1.11,.07),NAVY)
+                s._box("metal",Vector3(centre+k*1.48,y+.55,end),Vector3(.07,1.11,.07),NAVY)
             for j in 14:
                 var z := -27.0+j*8.5
                 s._box("metal",Vector3(x+side*1.75,4.18,z),Vector3(.15,.16,8.52),NAVY)

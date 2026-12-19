@@ -57,7 +57,9 @@ func run() -> void:
             for car in 10:
                 var pose: Transform3D = city.traffic._physical_car_pose(corridor,leg.distance,leg.direction,leg.direction,car)
                 var x: float = model.to_local(pose.origin).x
-                if absf(absf(x-model.Stillwell.AXIS[corridor.route])-4.6)>.15: continue
+                var axis: float = model.Stillwell.rail_axis(corridor.route)
+                var half_pair: float = model.Stillwell.rail_half_pair(corridor.route)
+                if absf(absf(x-axis)-half_pair)>.15: continue
                 for side in [-1,1]:
                     if not city.PassengerRide.platform_door_slots(pose,side,deck).is_empty(): usable+=1
             services[key] = usable
