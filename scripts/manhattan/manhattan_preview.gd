@@ -47,6 +47,7 @@ const QueensBoulevard := preload("res://scripts/manhattan/queens_boulevard_track
 const Flatbush := preload("res://scripts/manhattan/flatbush_tracks.gd")
 const Brighton := preload("res://scripts/manhattan/brighton_tracks.gd")
 const RailCorridors := preload("res://scripts/manhattan/rail_corridors.gd")
+const CrosstownNorth := preload("res://scripts/manhattan/crosstown_north.gd")
 const SharedRail := preload("res://scripts/manhattan/shared_platform_rails.gd")
 # Representative service on the station fits. Bryant Park keeps its existing shell.
 const TIMES_FOUR_TRACKS := {
@@ -134,6 +135,7 @@ var flushing := Flushing.new()
 var queens_boulevard := QueensBoulevard.new()
 var _brighton_north := Vector3.INF
 var rail_corridors := RailCorridors.new()
+var crosstown_north := CrosstownNorth.new()
 var transfer_layouts: Dictionary = {}
 var body := CharacterBody3D.new()
 var camera := Camera3D.new()
@@ -1067,7 +1069,10 @@ func _terminal_crossover(route: String) -> Array[Dictionary]:
 func _line_one_path(route: String, points: PackedVector3Array) -> PackedVector3Array:
     if route == "1" and is_instance_valid(_authored_link):
         return _authored_link.splice(route,points)
-    return shared_rail.smooth_approach(route,points) if citywide_mode else points
+    var fitted := shared_rail.smooth_approach(route,points) if citywide_mode else points
+    if citywide_mode and route=="G" and by_id.has("G24") and by_id.has("G26"):
+        return crosstown_north.fit(fitted,project,placements[by_id["G24"]],placements[by_id["G26"]])
+    return fitted
 
 
 func _line_one_right(route: String, point: Vector3, fallback: Vector3) -> Vector3:
