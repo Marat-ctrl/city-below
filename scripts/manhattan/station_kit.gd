@@ -17,6 +17,7 @@ const TimesSquareArt := preload("res://scripts/manhattan/times_square_station_ar
 const EarlyIrtArt := preload("res://scripts/manhattan/original_irt_station_art.gd")
 const WestFourth := preload("res://scripts/manhattan/west_fourth_mezzanine.gd")
 const East53 := preload("res://scripts/manhattan/east_fifty_third.gd")
+const CulverLocal := preload("res://scripts/manhattan/culver_local_platforms.gd")
 const BryantGalleries := preload("res://scripts/manhattan/bryant_park_galleries.gd")
 const City := preload("res://scripts/manhattan/city_scope.gd")
 
@@ -175,6 +176,8 @@ var _landing_x := LANDING_X
 var _track_offset := 1.905
 var _island_coping_clearance := 1.43
 var _island_mezzanine := false
+var _public_platform_curve: CulverLocal.Section
+var _curved_batches: Dictionary[String,SurfaceTool] = {}
 var _bypass_offset := 0.0
 var _continuous_band := true
 var _crosswalk := false
@@ -285,6 +288,9 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
         _add_public_fixtures()
     _commit_batches()
     _box_shapes.clear()
+    if _public_platform_curve != null:
+        for i in _fixture_points.size():
+            _fixture_points[i] = _public_platform_curve.bend(_fixture_points[i])
     _make_lighting()
     set_meta("station_id", id)
     set_meta("station_name", _name)
@@ -355,6 +361,7 @@ func _configure_boarding_geometry(station: Dictionary, profile: Dictionary) -> S
     _track_offset = float(profile.get("through_offset",1.905))
     _island_coping_clearance = float(profile.get("island_coping_clearance_m",1.43))
     _island_mezzanine = bool(profile.get("island_mezzanine",false))
+    _public_platform_curve = profile.get("public_platform_curve")
     _bypass_offset = float(profile.get("bypass_offset",0.0))
     if _four_track_widths.x>0.0:
         if _form=="dual":
@@ -382,7 +389,8 @@ func _configure_boarding_geometry(station: Dictionary, profile: Dictionary) -> S
     var has_inner_coping := is_finite(requested_coping) and can_move_inner_face
     _inner_coping_x = _track_offset+requested_coping if has_inner_coping else NAN
     set_meta("stair_bounds",[])
-    _raised_passage = (_island_mezzanine or (_subway_four_tracks and (_form=="dual" or _carroll_tracks))) and _connector_open
+    _raised_passage = (_island_mezzanine or bool(profile.get("public_mezzanine",false)) \
+        or (_subway_four_tracks and (_form=="dual" or _carroll_tracks))) and _connector_open
     _west_fourth_lower = bool(profile.get("west_fourth_mezzanine",false)) and _stop_id==WestFourth.LOWER
     _west_fourth_upper = bool(profile.get("west_fourth_mezzanine",false)) and _stop_id==WestFourth.UPPER
     _east_53_irt = bool(profile.get("east_53_mezzanine",false)) and _stop_id==East53.LOCAL
@@ -549,14 +557,19 @@ func _boarding_geometry(frame: Transform3D) -> Dictionary:
     if is_finite(_willets_center):
         geometry["platform_spans"] = [Vector2(-_wall_x,-_edge_x),_willets_edges()]
     if _stop_id=="D43": geometry["platform_spans"] = Stillwell.decks()
+    if _public_platform_curve != null:
+        geometry["to_coordinates"] = _public_platform_curve.world_to_flat.bind(frame)
+        geometry["from_coordinates"] = _public_platform_curve.flat_to_world.bind(frame)
+        geometry["basis_at"] = _public_platform_curve.world_basis.bind(frame)
     return geometry
 
 
 func walk_spawn(side: int = 1) -> Vector3:
     if _stop_id=="D43": return Vector3(4.85,PLATFORM_Y+.024,66.0)
-    if _form == "island": return Vector3(-.69,PLATFORM_Y+.024,0)
     var flank := -1.0 if side<0 else 1.0
-    return Vector3(flank*(_edge_x+_wall_x)*.5,PLATFORM_Y+.024,_platform_center_z(flank))
+    var flat := Vector3(-.69,PLATFORM_Y+.024,0) if _form=="island" else \
+        Vector3(flank*(_edge_x+_wall_x)*.5,PLATFORM_Y+.024,_platform_center_z(flank))
+    return _curve_pose(flat,Basis.IDENTITY).origin
 
 
 func spawn_local() -> Vector3:
@@ -564,7 +577,8 @@ func spawn_local() -> Vector3:
 
 
 func transfer_landing() -> Vector3:
-    return _landing
+    if not _landing.is_finite(): return _landing
+    return _curve_pose(_landing,Basis.IDENTITY).origin
 
 
 func east_53_transfer_mouth() -> Vector3:
@@ -860,12 +874,12 @@ func _mezzanine_stair(low: Vector3, high: Vector3, width: float, is_port_authori
     var along := incline.normalized()
     var ramp := Basis(across,along.cross(across),along)
     _solid((low+high)*.5-ramp.y*.07,Vector3(width,.14,incline.length()+.017))
-    (_physics.get_child(-1) as CollisionShape3D).basis = ramp
+    (_physics.get_child(-1) as CollisionShape3D).basis = _curve_pose((low+high)*.5,ramp).basis
     for side: float in [-1.0,1.0]:
         var x := across*side*(width*.5+.047)
         var at := (low+high)*.5+x+Vector3.UP*.49
         _solid(at,Vector3(.094,1.03,incline.length()))
-        (_physics.get_child(-1) as CollisionShape3D).basis = ramp
+        (_physics.get_child(-1) as CollisionShape3D).basis = _curve_pose((low+high)*.5,ramp).basis
         if is_port_authority_downtown:
             TimesSquareArt.port_authority_stair_rail(self,low+x,high+x,ramp)
         else:
@@ -2050,7 +2064,7 @@ func _label(at: Vector3, face: Basis, value: String, scale: float, tint: Color, 
     label.name = "%s%03d" % [label_prefix, _label_count]
     _label_count += 1
     label.text = value
-    label.transform = Transform3D(face, at)
+    label.transform = _curve_pose(at,face)
     label.font = _board_font()
     label.font_size = points
     label.pixel_size = scale
@@ -2065,6 +2079,11 @@ func _label(at: Vector3, face: Basis, value: String, scale: float, tint: Color, 
     return label
 
 
+func _curve_pose(at: Vector3, basis: Basis) -> Transform3D:
+    if _public_platform_curve == null: return Transform3D(basis,at)
+    return Transform3D(_public_platform_curve.yaw_frame(at.z)*basis,_public_platform_curve.bend(at))
+
+
 func _solid(at: Vector3, size: Vector3, roll: float = 0.0) -> void:
     var part := CollisionShape3D.new()
     if not _box_shapes.has(size):
@@ -2072,11 +2091,14 @@ func _solid(at: Vector3, size: Vector3, roll: float = 0.0) -> void:
         box.size = size
         _box_shapes[size] = box
     part.shape = _box_shapes[size]
-    part.transform = Transform3D(Basis(Vector3.BACK, roll), at)
+    part.transform = _curve_pose(at,Basis(Vector3.BACK,roll))
     _physics.add_child(part)
 
 
 func _box(kind: String, at: Vector3, size: Vector3, tint: Color, solid: bool = false, roll: float = 0.0) -> void:
+    if _public_platform_curve != null and size.z >= 3.2 and kind not in ["diffuser","badge","express_badge"]:
+        _curved_box(kind,at,size,tint,solid,roll)
+        return
     _instance(kind, at, Basis(Vector3.BACK, roll).scaled_local(size), tint)
     if solid:
         _solid(at, size, roll)
@@ -2090,8 +2112,50 @@ func _instance(kind: String, at: Vector3, frame: Basis, tint: Color, detail := f
     var key := "%s@%d" % [kind, floori(at.z / DETAIL_CELL)] if detail else kind
     if not _batches.has(key):
         _batches[key] = [[], []]
-    _batches[key][0].append(Transform3D(frame, at))
+    _batches[key][0].append(_curve_pose(at,frame))
     _batches[key][1].append(tint)
+
+
+func _curved_box(kind: String, at: Vector3, size: Vector3, tint: Color, solid: bool, roll: float) -> void:
+    if not _curved_batches.has(kind):
+        var builder := SurfaceTool.new()
+        builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+        _curved_batches[kind] = builder
+    var surface := _curved_batches[kind]
+    var color := tint.srgb_to_linear() if RenderingServer.get_current_rendering_method()!="gl_compatibility" else tint
+    var section := Basis(Vector3.BACK,roll)
+    var corners := PackedVector3Array()
+    for corner: Vector2 in [Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]:
+        corners.append(section*Vector3(corner.x*size.x*.5,corner.y*size.y*.5,0))
+    var cuts := maxi(1,ceili(size.z/2.5))
+    for i in cuts:
+        var piece := PackedVector3Array()
+        for edge: int in [i,i+1]:
+            var z := lerpf(-size.z*.5,size.z*.5,float(edge)/float(cuts))
+            for corner: Vector3 in corners:
+                piece.append(_public_platform_curve.bend(at+corner+Vector3.BACK*z))
+        for face: Array in [[0,3,7,4],[1,5,6,2],[0,4,5,1],[3,2,6,7]]:
+            _curved_face(surface,piece,face,color)
+        if i==0: _curved_face(surface,piece,[0,1,2,3],color)
+        if i==cuts-1: _curved_face(surface,piece,[4,7,6,5],color)
+        if solid:
+            var shape := ConvexPolygonShape3D.new()
+            shape.points = piece
+            var collider := CollisionShape3D.new()
+            collider.shape = shape
+            _physics.add_child(collider)
+
+
+func _curved_face(surface: SurfaceTool, corners: PackedVector3Array, face: Array, tint: Color) -> void:
+    for indices: Array in [[face[0],face[1],face[2]],[face[0],face[2],face[3]]]:
+        var a := corners[indices[0]]
+        var b := corners[indices[1]]
+        var c := corners[indices[2]]
+        var normal := (c-a).cross(b-a).normalized()
+        for vertex: Vector3 in [a,b,c]:
+            surface.set_color(tint)
+            surface.set_normal(normal)
+            surface.add_vertex(vertex)
 
 
 func _commit_batches() -> void:
@@ -2125,6 +2189,15 @@ func _commit_batches() -> void:
         elif kind in ["badge", "express_badge"]:
             obj.visibility_range_end = BOARD_CULL_DISTANCE + _length*.3
         _kit.add_child(obj)
+    for kind: String in _curved_batches:
+        var surface := _curved_batches[kind]
+        surface.set_material(_base_mesh(kind).surface_get_material(0))
+        var mesh := MeshInstance3D.new()
+        mesh.name = "Curved"+kind.capitalize()
+        mesh.mesh = surface.commit()
+        mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        _kit.add_child(mesh)
+    _curved_batches.clear()
     set_meta("station_detail_instances", detail_instances)
     set_meta("station_detail_batches", detail_batches)
     _batches.clear()

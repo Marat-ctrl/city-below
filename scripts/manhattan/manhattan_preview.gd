@@ -39,6 +39,7 @@ const WALK_VIEW := 1800.0
 const NETWORK := "res://data/manhattan_network.json"
 const RailCrossings := preload("res://scripts/manhattan/rail_crossings.gd")
 const Culver := preload("res://scripts/manhattan/culver_tracks.gd")
+const CulverLocal := preload("res://scripts/manhattan/culver_local_platforms.gd")
 const CourtSquareG := preload("res://scripts/manhattan/court_square_g.gd")
 const Fourth := preload("res://scripts/manhattan/fourth_avenue_tracks.gd")
 const Pelham := preload("res://scripts/manhattan/pelham_tracks.gd")
@@ -127,6 +128,7 @@ var _wait_shown := ""
 var _wait_available := false
 var city_heights: Dictionary = {}
 var culver := Culver.new()
+var culver_local := CulverLocal.new()
 var fourth := Fourth.new()
 var brighton := Brighton.new()
 var flatbush := Flatbush.new()
@@ -962,6 +964,7 @@ func _locate_stations() -> void:
         if citywide_mode and flushing.has_station(id): frame = flushing.station_frame(id)
         if citywide_mode and queens_boulevard.has_station(id): frame = queens_boulevard.station_frame(id)
         if citywide_mode and id==CourtSquareG.STATION: frame = CourtSquareG.station_frame(frame,project)
+        if citywide_mode and id in CulverLocal.STATIONS: frame = culver_local.fit_frame(id,frame,project)
         placements.append(frame)
 
 func _station_forward(path: PackedVector3Array, span: int, station: Vector3, fallback: Vector3) -> Vector3:
@@ -1082,6 +1085,9 @@ func _line_one_right(route: String, point: Vector3, fallback: Vector3) -> Vector
 
 func _local_spacing(point: Vector3, family: String, route := "", variant := "") -> float:
     if citywide_mode:
+        if route in CulverLocal.ROUTES:
+            var local_width := culver_local.spacing(point)
+            if is_finite(local_width): return local_width
         if route=="G" and by_id.has(CourtSquareG.STATION):
             var court_spacing := CourtSquareG.spacing(placements[by_id[CourtSquareG.STATION]],point)
             if is_finite(court_spacing): return court_spacing
@@ -1170,6 +1176,7 @@ static func _station_axis_influence(frame: Transform3D, local: Vector3, heading:
 func _platform_axis(point: Vector3, family: String, route := "", heading := Vector3.ZERO, variant := "") -> Vector3:
     var fitted := _station_axis(point,family,route,heading)
     if not citywide_mode: return fitted
+    if route in CulverLocal.ROUTES: fitted = culver_local.align(point,fitted)
     if route=="G" and by_id.has(CourtSquareG.STATION):
         fitted = CourtSquareG.align(placements[by_id[CourtSquareG.STATION]],point,fitted)
     if route=="GS" and by_id.has(TIMES_SHUTTLE):
@@ -2697,6 +2704,12 @@ func _finish(station: Dictionary) -> Dictionary:
     if form not in ["side","island","dual"]: form = "side"
     var result := {"style":style,"finish":style,"form":form,"environment":station["environment"],
         "through_offset":3.75 if form == "island" and station["environment"] == "tunnel" else 1.905}
+    if citywide_mode and culver_local.sections.has(id):
+        var section: CulverLocal.Section = culver_local.sections[id]
+        result.merge({"form":"island" if section.is_island else "side","style":"ind","tracks":2,
+            "through_offset":section.rail_offset(0.0),"island_coping_clearance_m":CulverLocal.COPING_M,
+            "inner_coping_gap_m":CulverLocal.COPING_M,"island_mezzanine":section.is_island,
+            "public_mezzanine":true,"public_platform_curve":section},true)
     if citywide_mode and id==CourtSquareG.STATION:
         result.merge({"form":"island","style":"ind","tracks":2,"through_offset":CourtSquareG.track_offset(),
             "island_coping_clearance_m":CourtSquareG.COPING_CLEARANCE_M,"island_mezzanine":true},true)
