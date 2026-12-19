@@ -119,13 +119,25 @@ def test_glb(path,kind):
     assert all(PIVOT.fullmatch(name) is None for name in ('Carbody','Door_Status','Glazing'))
     assert len([n for n in nodes if PIVOT.fullmatch(n)])==16
     is_through='pilot_gangway_geometry' in scene['extras']
-    glazing=('Smoked_Glazing',) if is_through and kind=='B' else ('Smoked_Glazing','End_Glass')
+    cab_glass='Cab_Laminated_Smoke' if 'Cab_Laminated_Smoke' in mats else 'End_Glass'
+    glazing=('Smoked_Glazing',) if is_through and kind=='B' else ('Smoked_Glazing',cab_glass)
     for name in glazing:
         assert mats[name]['alphaMode']=='BLEND',(name,mats[name])
     if is_through:
-        lettering=[m for n,m in mats.items() if n.startswith('Text_')]
-        assert len(lettering)>=(7 if kind=='A' else 5)
+        atlas_labels=[m for n,m in mats.items() if n.startswith('R211T_Sign_')]
+        lettering=atlas_labels or [m for n,m in mats.items() if n.startswith('Text_')]
+        assert len(lettering)>=(2 if atlas_labels else (7 if kind=='A' else 5))
         assert all('baseColorTexture' in m['pbrMetallicRoughness'] for m in lettering)
+    if 'body_skin_topology' in scene['extras']:
+        body_pbr=mats['R211T_Brushed_Stainless']
+        assert 'baseColorTexture' in body_pbr['pbrMetallicRoughness']
+        assert 'metallicRoughnessTexture' in body_pbr['pbrMetallicRoughness']
+        assert 'normalTexture' in body_pbr
+        assert 'baseColorTexture' in mats['R211T_Leaf_Opaque_Atlas']['pbrMetallicRoughness']
+        for leaf_name,leaf in nodes.items():
+            if PIVOT.fullmatch(leaf_name):
+                mesh_index=doc['nodes'][leaf['children'][0]]['mesh']
+                assert len(doc['meshes'][mesh_index]['primitives'])==2,leaf_name
     assert mats['R211 LED Diffuser']['extensions']['KHR_materials_emissive_strength']['emissiveStrength']>1.0
     assert 'baseColorTexture' in mats['Saloon_Floor']['pbrMetallicRoughness']
     nodes_and_materials=[]
@@ -145,7 +157,20 @@ def test_glb(path,kind):
             normals=glb.read(attrs['NORMAL'])
             assert len(pos)==len(normals) and all(all(isfinite(n) for n in v) for v in pos)
             assert all(.97<=sum(n*n for n in v)<=1.03 for v in normals),(name,'normal length')
-            material=doc['materials'][p['material']]['name']
+            record=doc['materials'][p['material']]
+            material=record['name']
+            if 'body_skin_topology' in scene['extras'] and material in {
+                'R211T_Brushed_Stainless','R211T_Sign_display','R211T_Sign_print',
+                'Saloon_Floor','R211T_Leaf_Opaque_Atlas',
+            }:
+                pbr=record['pbrMetallicRoughness']
+                for binding in (pbr.get('baseColorTexture'),pbr.get('metallicRoughnessTexture'),
+                                record.get('normalTexture'),record.get('emissiveTexture')):
+                    if binding:
+                        assert binding.get('texCoord',0)==0,(name,material,binding)
+                uv=glb.read(attrs['TEXCOORD_0'])
+                spread=bounds([(*point,0.0) for point in uv])
+                assert all(high-low>.01 for low,high in spread[:2]),(name,material,spread)
             nodes_and_materials.append((name,material))
             ixs=glb.read(p['indices']) if 'indices' in p else range(len(pos))
             assert len(ixs)%3==0 and 0<=min(ixs)<=max(ixs)<len(pos)

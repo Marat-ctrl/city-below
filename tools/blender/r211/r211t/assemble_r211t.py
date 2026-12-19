@@ -5,6 +5,9 @@ import sys
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0,str(Path(__file__).parent))
+from r211t_sign_texture import atlas_material
+
 PITCH=18.4404
 
 def load_car(source,label):
@@ -17,6 +20,32 @@ def load_car(source,label):
             group.children.link(collection)
     return group
 
+def printing(group):
+    originals=[part for part in group.all_objects if part.name.startswith("Car_Number")
+               and not part.name.startswith("Car_Number_Plate")]
+    assert len(originals)==4
+    for part in originals:
+        part.hide_render=True
+        part.hide_viewport=True
+    return originals
+
+def fit_number(scene, source, parent, serial):
+    material,(u0,v0,u1,v1)=atlas_material(str(serial),2.6,"print")
+    original=source.data
+    plate=bpy.data.objects.new(f"Fleet serial {serial}",original.copy())
+    scene.collection.objects.link(plate)
+    plate.parent=parent
+    plate.matrix_basis=source.matrix_basis.copy()
+    uv=plate.data.uv_layers.active
+    coords=[loop.uv.copy() for loop in uv.data]
+    low=Vector((min(v.x for v in coords),min(v.y for v in coords)))
+    span=Vector((max(v.x for v in coords),max(v.y for v in coords)))-low
+    for entry,old in zip(uv.data,coords):
+        rel_x,rel_y=(old.x-low.x)/span.x,(old.y-low.y)/span.y
+        entry.uv=(u0+(u1-u0)*rel_x,v0+(v1-v0)*rel_y)
+    plate.data.materials.clear()
+    plate.data.materials.append(material)
+
 def main(folder):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene=bpy.context.scene
@@ -28,6 +57,7 @@ def main(folder):
         "A":load_car(folder/"r211t-cab.blend","Cab car"),
         "B":load_car(folder/"r211t-intermediate.blend","Intermediate car"),
     }
+    number_plates={kind:printing(group) for kind,group in groups.items()}
     for index,kind in enumerate(("A","B","B","B","A")):
         instance=bpy.data.objects.new(f"Car {index+1} ({kind})",None)
         instance.instance_type="COLLECTION"
@@ -36,6 +66,8 @@ def main(folder):
         if index==4:
             instance.rotation_euler.z=math.pi
         scene.collection.objects.link(instance)
+        for source in number_plates[kind]:
+            fit_number(scene,source,instance,4040+index)
     bpy.context.view_layer.update()
     poses=[]
     graph=bpy.context.evaluated_depsgraph_get()

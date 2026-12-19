@@ -1,10 +1,37 @@
 extends "res://scripts/trains/r211_preview.gd"
 
+const Serial := preload("res://scripts/trains/r211t_serial.gd")
+
 const GANGWAY_WIDTH := 0.88
 const GANGWAY_HEIGHT := 2.0
 const CREW_PARTITION_Z := -7.20
 const FLOOR_OVERLAP := 0.055
 const GANGWAY_CARS := ["Cab", "Intermediate", "Middle", "Fourth", "RearCab"]
+const MID_CAB_PATH := "res://assets/trains/r211t/r211t-cab-mid.glb"
+const MID_INTERMEDIATE_PATH := "res://assets/trains/r211t/r211t-intermediate-mid.glb"
+const MID_HIGH_IN_SQ := 18.0 * 18.0
+const MID_HIGH_OUT_SQ := 25.0 * 25.0
+const MID_FAR_IN_SQ := 46.0 * 46.0
+const MID_FAR_OUT_SQ := 62.0 * 62.0
+const HIGH := 0
+const MID := 1
+const FAR := 2
+const CAR_BOUNDARY_DEADBAND := 0.60
+
+@export var cab_mid_scene: PackedScene
+@export var intermediate_mid_scene: PackedScene
+@export var interior_distance_lod: bool = true
+
+var _cab_mid: PackedScene
+var _intermediate_mid: PackedScene
+var _tracked_unit: Node3D
+var _tracked_car: int = -1
+
+
+func _ready() -> void:
+	_cab_mid = _load_model(cab_mid_scene, MID_CAB_PATH, false)
+	_intermediate_mid = _load_model(intermediate_mid_scene, MID_INTERMEDIATE_PATH, false)
+	super._ready()
 
 
 func _load_model(supplied_scene: PackedScene, path: String,
@@ -21,8 +48,12 @@ func _build_caption() -> void:
 
 func _place_unit(parent: Node3D) -> void:
 	super._place_unit(parent)
+	_add_mid_models(parent)
 	if _cab == null or _intermediate == null:
 		return
+	for index in GANGWAY_CARS.size():
+		var car := parent.get_node(GANGWAY_CARS[index]) as Node3D
+		Serial.apply(car, Serial.serial_for_coach(index, parent == _second_unit))
 	for cab_name: String in ["Cab", "RearCab"]:
 		var crew_hull := parent.get_node(cab_name + "/WalkCollision") as StaticBody3D
 		_shape(crew_hull, Vector3(0, FLOOR_Y + 1.15, CREW_PARTITION_Z),
@@ -39,17 +70,76 @@ func _place_unit(parent: Node3D) -> void:
 		_bridge_floor(bridges, (index + 0.5) * CAR_PITCH)
 
 
-func _update_lod() -> void:
-	var occupied := _occupied_unit()
-	if occupied == null:
-		super._update_lod()
-		return
+func _add_mid_models(section: Node3D) -> void:
 	for level: Dictionary in _levels:
 		var car: Node3D = level.car
-		var proxy: Node3D = level.proxy
-		var in_same_saloon := car.get_parent() == occupied
-		car.visible = in_same_saloon
-		proxy.visible = not in_same_saloon
+		if car.get_parent() != section:
+			continue
+		var asset := _cab_mid if car.name == "Cab" or car.name == "RearCab" else _intermediate_mid
+		if asset == null:
+			continue
+		var model := asset.instantiate() as Node3D
+		model.name = str(car.name) + "Mid"
+		model.transform = car.transform
+		model.hide()
+		section.add_child(model)
+		level["mid"] = model
+
+
+func _update_lod() -> void:
+	var occupied := _occupied_unit()
+	var occupied_car := -1
+	if occupied != null and interior_distance_lod:
+		occupied_car = _track_interior_car(occupied)
+	else:
+		_tracked_unit = null
+	var camera := get_viewport().get_camera_3d().global_position
+	for level: Dictionary in _levels:
+		var car: Node3D = level.car
+		var stage_before: int = level.get("stage", -1)
+		var stage: int
+		if occupied != null:
+			var same_unit := car.get_parent() == occupied
+			if not same_unit:
+				stage = FAR
+			elif occupied_car < 0 or not level.has("mid"):
+				stage = HIGH
+			else:
+				var car_number := roundi(car.position.z / CAR_PITCH)
+				stage = HIGH if absi(car_number - occupied_car) <= 1 else MID
+		else:
+			var local := car.to_local(camera)
+			var nearest := local.clamp(Vector3(-BODY_HALF_WIDTH, 0, -BODY_HALF_LENGTH),
+				Vector3(BODY_HALF_WIDTH, 3.665, BODY_HALF_LENGTH))
+			var distance := local.distance_squared_to(nearest)
+			stage = _next_stage(distance, stage_before, level.has("mid"))
+		if stage != stage_before:
+			var proxy: Node3D = level.proxy
+			car.visible = stage == HIGH
+			proxy.visible = stage == FAR
+			if level.has("mid"):
+				var model: Node3D = level.mid
+				model.visible = stage == MID
+			level["stage"] = stage
+
+
+func _next_stage(distance_sq: float, stage_before: int, has_mid: bool) -> int:
+	if not has_mid:
+		var old_limit := DETAIL_OUT_SQUARED if stage_before in [-1, HIGH] else DETAIL_IN_SQUARED
+		return HIGH if distance_sq <= old_limit else FAR
+	var high_limit := MID_HIGH_OUT_SQ if stage_before == HIGH else MID_HIGH_IN_SQ
+	if distance_sq <= high_limit:
+		return HIGH
+	var mid_limit := MID_FAR_OUT_SQ if stage_before in [HIGH, MID] else MID_FAR_IN_SQ
+	return MID if distance_sq <= mid_limit else FAR
+
+
+func _track_interior_car(occupied: Node3D) -> int:
+	var along := occupied.to_local(_walker.global_position).z
+	if _tracked_unit != occupied or absf(along - _tracked_car * CAR_PITCH) > CAR_PITCH * 0.5 + CAR_BOUNDARY_DEADBAND:
+		_tracked_unit = occupied
+		_tracked_car = clampi(roundi(along / CAR_PITCH), 0, GANGWAY_CARS.size() - 1)
+	return _tracked_car
 
 
 func _occupied_unit() -> Node3D:

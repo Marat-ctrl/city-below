@@ -13,7 +13,7 @@ from mathutils import Vector
 
 
 EXTERIOR_PREFIXES = (
-    "Crowned_Roof", "Roof_Longitudinal_Seam", "Flush_Roof_Panel",
+    "Welded_Outer_Shell", "Crowned_Roof", "Roof_Longitudinal_Seam", "Flush_Roof_Panel",
     "Underbody_Sill", "Stainless_Pillar", "Stainless_Below_Aperture",
     "Stainless_Above_Aperture", "End_Pillar", "Sill_Top_Rail", "Brushed_Belt_Seam",
     "Sill_Base", "Cab_Blue_Aft_Wedge", "Cab_Blue_Front_Wedge", "Cab_Yellow_Stripe",
@@ -23,7 +23,7 @@ EXTERIOR_PREFIXES = (
     "Coupler_Front_Shank", "Coupler_Rear_Shank",
 )
 END_FACE_PREFIXES = (
-    "Cab_Silver_Perimeter", "Cab_Navy_Mask", "Cab_Storm_Door", "Cab_Storm_Window",
+    "Cab_Rolled_Stainless_Fascia", "Cab_Silver_Perimeter", "Cab_Navy_Mask", "Cab_Storm_Door", "Cab_Storm_Window",
     "Cab_Left_Windscreen", "Cab_Right_Windscreen", "Cab_Route_Recess",
     "Cab_Route_Blue", "Cab_Destination_Housing", "Cab_Headlight_Bezel_", "Cab_LED_",
 )
@@ -38,6 +38,7 @@ EXCLUDE_RUNNING_ENDINGS = ("_Cover", "_Latch", "_Hanger", "_Grille", "Louvre")
 SIDE_GASKETS = ("Passenger_Gasket", "Crew_Gasket", "Leaf_Window_Seal")
 WHEEL_NAME = re.compile(r"Truck_(Front|Rear)_Axle[12]_(Left|Right)_Wheel(\.\d+)?$")
 DRAW_MATERIALS = {
+    "R211T_Brushed_Stainless":"Stainless",
     "Threshold_Stainless": "Stainless", "Door_Guide": "Sill_Steel",
     "Door_Pin": "Sill_Steel", "Side_Sign_Frame": "Window_Seal", "Stainless_Belt": "Sill_Steel",
     "Roof_Seam": "Stainless", "Roof_Panel": "Roof_Steel",
