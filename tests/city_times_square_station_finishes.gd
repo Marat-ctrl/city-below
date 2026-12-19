@@ -1,0 +1,89 @@
+extends SceneTree
+
+const Kit := preload("res://scripts/manhattan/station_kit.gd")
+
+const STATIONS := {
+    "127": ["times_square_green_steel_and_faience","dual","T",Color("#f6efd9")],
+    "R16": ["times_broadway_blue_and_cream","dual","42",Color("#faf1dd")],
+    "725": ["times_flushing_riveted_steel_and_ts","island","TS",Color("#ecf5ed")],
+    "902": ["times_shuttle_slate_and_cool_fixtures","island","",Color("#e8f0ff")],
+    "A27": ["port_authority_ind_purple_band","dual","",Color("#fff1d9")],
+}
+
+var checked := 0
+var failed := 0
+
+
+func _initialize() -> void:
+    run.call_deferred()
+
+
+func expect(condition: bool, label: String) -> void:
+    checked += 1
+    if not condition:
+        failed += 1
+        print("FAIL ",label)
+
+
+func run() -> void:
+    Engine.max_fps = 0
+    var city: Node3D = (load("res://scenes/city_preview.tscn") as PackedScene).instantiate()
+    root.add_child(city)
+    if not city.network_built:
+        await city.network_ready
+    city.set_process(false)
+    city.set_physics_process(false)
+    var palettes := {}
+    for stop_id: String in STATIONS:
+        var station_index: int = city.by_id[stop_id]
+        city.select_station(station_index)
+        await physics_frame
+        await physics_frame
+        var model: Node3D = city.station_nodes[station_index]
+        var finish: Array = STATIONS[stop_id]
+        verify_station(model,stop_id,finish)
+        palettes[model.get_meta("station_finish_palette","")] = stop_id
+    expect(palettes.size() == STATIONS.size(),"five distinguishable steel finishes")
+    print("Times Square public platforms: %d checks, %d failed." % [checked,failed])
+    quit(failed)
+
+
+func verify_station(model: Node3D, stop_id: String, finish: Array) -> void:
+    var art: Node3D = model.get_node("PublicStation")
+    expect(model.get_meta("station_art","")==finish[0],stop_id+" documented finish")
+    expect(model.get_meta("station_form","")==finish[1],stop_id+" existing public platform form")
+    var lights := art.find_children("*","Light3D",false,false)
+    expect(lights.size()==9,stop_id+" existing fixture pool")
+    expect(lights.all(func(lamp: Light3D) -> bool: return lamp.light_color == finish[3]),
+        stop_id+" family-specific lamp tint")
+    expect(art.find_children("PlatformMarker*","Label3D",false,false).size()>=4,
+        stop_id+" station name and route markers still present")
+    expect(int(model.get_meta("station_detail_batches",0))<=45,stop_id+" batched details")
+    expect(int(model.get_meta("station_detail_instances",0))<=1250,stop_id+" detail instance limit")
+    if stop_id!="127":
+        var floor_skin := art.get_node_or_null("Times Square Floor") as MultiMeshInstance3D
+        expect(floor_skin!=null and floor_skin.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+            stop_id+" shared square-tile floor")
+    if stop_id in ["R16","725","A27"]:
+        expect(art.find_children("TimesColumnPlate*","Label3D",false,false).size()>=8,
+            stop_id+" repeated column identity")
+    if not String(finish[2]).is_empty():
+        var glyph := String(finish[2])
+        var plaques := art.find_children("TimesTerraCotta*" if stop_id!="127" else "MidtownFaience*",
+            "Label3D",false,false)
+        expect(plaques.size()>=12 and plaques.all(func(plate: Label3D) -> bool: return plate.text==glyph),
+            stop_id+" correct historical wall monogram")
+        if stop_id!="127":
+            var positions: Array[float] = []
+            for plaque: Label3D in plaques:
+                if plaque.position.x<0:
+                    positions.append(plaque.position.z)
+            positions.sort()
+            for i in range(1,positions.size()):
+                expect(is_equal_approx(positions[i]-positions[i-1],4.572),
+                    stop_id+" 15-foot historic plaque cadence")
+    var local_spawn: Vector3 = model.walk_spawn()
+    var feet: Vector3 = model.to_global(Vector3(local_spawn.x,Kit.PLATFORM_Y,local_spawn.z))
+    var ray := PhysicsRayQueryParameters3D.create(feet+Vector3.UP*.1,feet-Vector3.UP*.3,1)
+    var hit := root.world_3d.direct_space_state.intersect_ray(ray)
+    expect(not hit.is_empty() and absf(hit.position.y-feet.y)<.04,stop_id+" original platform collision")
