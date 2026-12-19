@@ -315,10 +315,13 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
     _finish_meshes()
 
 
-func _seal_floor_joint(at: Vector3, interior: Vector3) -> void:
+func _seal_floor_joint(at: Vector3, interior: Vector3, follow_grade := false) -> void:
     # Thin collision overlap at the join; no overlapping coplanar finish meshes.
     var ahead := _flat_heading(at,interior)*.09
     var across := Vector3.UP.cross(ahead.normalized())*1.17
+    if follow_grade:
+        var run := Vector2(interior.x-at.x,interior.z-at.z).length()
+        if run>.001: ahead.y = .09*(interior.y-at.y)/run
     var floor := at-Vector3.UP*.008
     var a := floor-ahead-across
     var b := floor+ahead-across
@@ -831,7 +834,8 @@ func build_public_walk(station: Vector3, station_out: Vector3, street: Vector3,
                 var joint := from.lerp(to,1.0-PEEK_TAIL/length)
                 _segment(from,joint,stepped)
                 _flight_lamps(from,joint)
-                _seal_floor_joint(joint,to)
+                # A level patch here would stick up at the downhill side of the flight.
+                _seal_floor_joint(joint,to,true)
                 from = joint
             _wayfinding(a,route[1],"Exit",station_name,[],[])
             _finish_meshes()

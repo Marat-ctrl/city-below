@@ -99,7 +99,7 @@ func run() -> void:
     await physics_frame
     var ascent: PackedVector3Array = street.walk_points()
     print("EXIT pins ",ascent[-3]," / ",ascent[-2]," / ",ascent[-1]," toward ",east_out)
-    if not await follow(ascent,true,false): return
+    if not await follow(ascent,true,"--sprint-fifth" in OS.get_cmdline_user_args()): return
     var end := east_pin+east_out*1.95
     if not await walk_to(end,false,false): return
     if not city.street_active or city.current_index!=fifth or city.street_entrance!=street or not floor_at(end):
