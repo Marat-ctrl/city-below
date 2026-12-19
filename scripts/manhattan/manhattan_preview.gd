@@ -388,6 +388,15 @@ func _load_network() -> void:
         _rail_level,_platform_axis,_local_spacing,_platform_lead,_allows_track_span,_line_one_path,_line_one_right,_terminal_crossover,
         requests,verify_stock)
     train_draw.set_authored_display(stock_displays.for_service)
+    var assignments := {}
+    var reports := traffic.stock_path_reports()
+    for key: String in reports:
+        var report: Dictionary = reports[key]
+        if not report.accepted: continue
+        var route := key.get_slice(":",0)
+        if not assignments.has(report.active_model): assignments[report.active_model] = PackedStringArray()
+        if route not in assignments[report.active_model]: assignments[report.active_model].append(route)
+    borough_map.set_fleet_assignments(assignments)
     if citywide_mode:
         traffic.enable_spacing()
         borough_map.set_outer_services([],[])

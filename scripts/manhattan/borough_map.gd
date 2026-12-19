@@ -1305,6 +1305,7 @@ var _locate: Callable
 var _overlay: PanelContainer
 var _map_page: VBoxContainer
 var _fleet_page: FleetCatalog
+var _fleet_assignments: Dictionary = {}
 var _map_tab: Button
 var _fleet_tab: Button
 var _surface: MapSurface
@@ -1727,9 +1728,14 @@ func _build_map_tabs(pages: VBoxContainer) -> void:
 	nav.add_child(space)
 	nav.add_child(_button("Закрыть · M", _close))
 
+func set_fleet_assignments(assignments: Dictionary) -> void:
+	_fleet_assignments = assignments.duplicate(true)
+
+
 func _show_fleet_catalog(show_catalog: bool) -> void:
 	if show_catalog:
 		_entrance_search.release_focus()
+		_fleet_page.assigned_routes = _fleet_assignments
 		_fleet_page.build()
 		_fleet_page.place(_catalog_view_size(), _ui_scale)
 		_scale_control_tree(_fleet_page)

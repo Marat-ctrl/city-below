@@ -17,7 +17,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var city := CITY.instantiate()
-	city.live_stock_by_path = REQUESTED
+	if "--production" not in OS.get_cmdline_user_args(): city.live_stock_by_path = REQUESTED
 	root.add_child(city)
 	if not city.network_built:
 		await city.network_ready
@@ -25,6 +25,13 @@ func _run() -> void:
 	city.set_physics_process(false)
 	var reports: Dictionary = city.traffic.stock_path_reports()
 	var failures := 0
+	if "--production" in OS.get_cmdline_user_args():
+		if reports.size() != 1 or not reports.get("2:0",{}).get("accepted",false):
+			failures += 1
+			printerr("F5 must contain only the certified line 2 deployment")
+		if city.borough_map._fleet_assignments.get("R142",PackedStringArray()) != PackedStringArray(["2"]):
+			failures += 1
+			printerr("Fleet catalog does not report the active line 2.")
 	var keys := reports.keys()
 	keys.sort()
 	for key: String in keys:

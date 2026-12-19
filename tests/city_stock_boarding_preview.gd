@@ -34,7 +34,9 @@ func _run() -> void:
 		var actual: Dictionary = rendered.boarding_geometry()
 		_check(quick == actual, "boarding preview mismatch for %s: %s vs %s" % [id, quick, actual])
 		rendered.free()
-	_check(city.traffic.stock_path_reports().is_empty(), "ordinary F5 has no unverified stock routes")
+	var reports: Dictionary = city.traffic.stock_path_reports()
+	_check(reports.size() == 1 and reports.get("2:0",{}).get("accepted",false),
+		"ordinary F5 has no unverified stock routes")
 	patch.free()
 	city.free()
 	await process_frame

@@ -5,6 +5,9 @@
 [node name="CityPreview" type="Node3D"]
 script = ExtResource("1_preview")
 citywide_mode = true
+live_stock_by_path = {
+"2:0": "R142"
+}
 
 [node name="Transit" type="Node3D" parent="."]
 

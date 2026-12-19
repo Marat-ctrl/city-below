@@ -48,6 +48,7 @@ const FLEET := [
 var _cards: GridContainer
 var _pictures: Array[TextureRect] = []
 var _interior_insets: Array[PanelContainer] = []
+var assigned_routes: Dictionary = {}
 
 
 func build() -> void:
@@ -68,7 +69,11 @@ func build() -> void:
 	_cards.name = "FleetCards"
 	_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_cards)
-	for row: Dictionary in FLEET:
+	for entry: Dictionary in FLEET:
+		var row := entry.duplicate()
+		if assigned_routes.has(row.id):
+			row.status = "В сети"
+			row.game = "Ходит по городскому расписанию: %s. Стенд F6 тоже доступен." % ", ".join(assigned_routes[row.id])
 		_cards.add_child(_card(row))
 
 
