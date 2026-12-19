@@ -84,11 +84,37 @@ func run() -> void:
     expect(not chart.goal.is_finite() and map._surface.selected_entrance == null,
         "a deleted playable entrance no longer remains a waypoint")
     expect(map._entrances.size() == 2, "playable filter never deletes source records")
+    verify_reference_lifts(map)
     print("City wayfinding and heading: ",checks," checks, ",failures," failures.")
     map.queue_free()
     selector.queue_free()
     await process_frame
     quit(failures)
+
+func verify_reference_lifts(map: CanvasLayer) -> void:
+    var shuttle := {"id":"row-kc9g~z2dt_4y8r","lat":40.7561022,"lon":-73.9864587,
+        "stop_id":"902","complex":"611","name":"Times Sq-42 St","kind":"Elevator","accessible":true}
+    var bryant := {"id":"row-x3iq~d3qq-wk9j","lat":40.7551429,"lon":-73.9841152,
+        "stop_id":"D16","complex":"609","name":"42 St-Bryant Pk","kind":"Elevator","accessible":true}
+    map.set_evidence([shuttle,bryant],{})
+    map.set_open(true)
+    map.set_walkable_entrance_ids([shuttle.id,bryant.id])
+    expect(map._surface.entrances.is_empty(),"reference lifts cannot become gameplay waypoints")
+    map._entrance_references.button_pressed = true
+    expect(map._surface.entrances.size()==2,"both archival lift points can be viewed")
+    for dot in map._surface.entrances:
+        var caption: String = map._surface.entrance_caption(dot)
+        expect(dot.row.get("not_modeled",false) and "не смоделирован" in caption and "ADA" not in caption,
+            "a reference lift never receives a gameplay ADA badge")
+        map._map_entrance_picked(dot)
+        var details: String = map._entrance_description.text
+        var comment := "к S ведёт лестница" if dot.row.id==shuttle.id else "строит"
+        expect(comment in details,"lift details distinguish actual access from planned platform lifts")
+        map._use_entrance(dot)
+        expect(map._entrance_focus_button.disabled and not map._minimap.chart.goal.is_finite()
+            and travel_calls==0,"reference-only lift cannot guide or move the player")
+    for source: Dictionary in [shuttle,bryant]:
+        expect(source.accessible and not source.has("not_modeled"),"map does not mutate archive facts")
 
 func click_map(surface: Control, point: Vector2) -> void:
     var at: Vector2 = surface.get_global_transform() * surface.project(point)

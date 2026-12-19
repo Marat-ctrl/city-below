@@ -7,6 +7,12 @@ const LEVELS := "res://data/manhattan_levels.json"
 const TRANSFERS := "res://data/manhattan_transfer_evidence.json"
 const CITY_TRANSFERS := "res://data/nyc_public_transfers.json"
 
+# Entrance archive pins do not establish a step-free route to the platform.
+const STREET_LIFT_REFERENCES := {
+    "row-kc9g~z2dt_4y8r": "Broadway Plaza: лифт до вестибюля. В игре к S ведёт лестница.",
+    "row-x3iq~d3qq-wk9j": "Есть лифт до вестибюля. Лифты до платформ MTA ещё строит.",
+}
+
 var ground_by_station: Dictionary = {}
 var public_levels: Dictionary = {}
 

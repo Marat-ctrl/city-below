@@ -3,7 +3,7 @@ extends SceneTree
 const Scene := preload("res://scenes/city_preview.tscn")
 const StreetBuilder := preload("res://scripts/manhattan/street_builder.gd")
 # MTA Subway Entrances and Exits 2024: complexes 611 and 609.
-const STREET_COUNTS := {"127":11,"R16":4,"725":0,"902":2,"A27":9,"D16":11,"724":3}
+const STREET_COUNTS := {"127":11,"R16":4,"725":0,"902":1,"A27":9,"D16":10,"724":3}
 const PORT_AUTHORITY_PASSAGES := ["row-dxfb_eerp-56ky","row-quqv_4tgj_qi5a"]
 const PORT_AUTHORITY_STAIR := "row-k8xr_b4ma.69y6"
 const TIMES_SQUARE_STAIR := "row-2q7r_84cw.8s8x"
@@ -56,16 +56,23 @@ func run() -> void:
 
     for passage: String in PORT_AUTHORITY_PASSAGES:
         expect(not city._street_records.has(passage),passage+" is a terminal passage, not a street opening")
-    expect(city._street_records[TIMES_SQUARE_LIFT].kind=="Elevator","Times Square source lift keeps its kind")
-    expect(city._street_records[BRYANT_PARK_LIFT].kind=="Elevator","Bryant Park source lift keeps its kind")
-    for pair in [["902",TIMES_SQUARE_LIFT],["D16",BRYANT_PARK_LIFT]]:
-        var owner: int = city.by_id[pair[0]]
-        var official: String = pair[1]
-        if StreetBuilder.build(city,owner,official):
-            check_mouth(city,owner,official)
-        else:
-            city._publish_street_entrances()
-            expect(not city.borough_map._walkable_entrance_ids.has(official),official+" is not playable without geometry")
+    for pin in [
+            ["902","611",TIMES_SQUARE_LIFT,40.7561022,-73.9864587],
+            ["D16","609",BRYANT_PARK_LIFT,40.7551429,-73.9841152]]:
+        var owner: int = city.by_id[pin[0]]
+        var complex: String = pin[1]
+        var official: String = pin[2]
+        var rows: Array = city.evidence.entrances_by_complex[complex].filter(
+            func(row: Dictionary) -> bool: return row.id==official)
+        expect(rows.size()==1,official+" remains in the MTA entrance archive")
+        if rows.size()!=1: continue
+        var row: Dictionary = rows[0]
+        expect(row.kind=="Elevator" and row.stop_id==pin[0] and row.lat==pin[3] and row.lon==pin[4],
+            official+" retains its source kind, station and coordinates")
+        expect(not city._street_records.has(official) and not street_owners.has(official),
+            official+" is not indexed as a playable street mouth")
+        expect(not StreetBuilder.build(city,owner,official),official+" cannot build a generic accessible route")
+        expect(not city.borough_map._walkable_entrance_ids.has(official),official+" is not advertised as walkable")
 
     var deep: int = city.by_id["725"]
     var line_one: int = city.by_id["127"]

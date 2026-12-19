@@ -1,6 +1,7 @@
 extends RefCounted
 ## One complete physical path per station landing. Replace it only after the new
 ## path has passed the same obstruction tests as the original Rector entrance.
+const Evidence := preload("res://scripts/manhattan/evidence.gd")
 const PublicExit := preload("res://scripts/manhattan/public_exit.gd")
 const ContinuousEntrance := preload("res://scripts/manhattan/continuous_entrance.gd")
 const AuthoredStreetLink := preload("res://scripts/manhattan/authored_street_link.gd")
@@ -50,7 +51,8 @@ static func is_surface_pin(official: String) -> bool:
 
 
 static func is_public_frontage(entry: Dictionary) -> bool:
-    return is_surface_pin(String(entry.id)) and PublicExit.can_model_street_walk(entry,true)
+    return is_surface_pin(String(entry.id)) and not Evidence.STREET_LIFT_REFERENCES.has(entry.id) \
+        and PublicExit.can_model_street_walk(entry,true)
 
 
 static func matches_street_owner(stop: Dictionary, entry: Dictionary) -> bool:

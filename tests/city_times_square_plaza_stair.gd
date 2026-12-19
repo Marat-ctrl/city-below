@@ -29,7 +29,9 @@ func run() -> void:
         var published: Vector3 = city.project(40.7561767,-73.9863927)
         expect(Vector2(street.x,street.z).distance_to(Vector2(published.x,published.z))<.01,
             "stair mouth stays on the MTA point")
-        expect(StreetArt.style(city._street_records[LIFT]).is_empty(),"nearby lift is not dressed as this stair")
+        var lifts: Array = city.evidence.entrances_by_complex["611"].filter(
+            func(row: Dictionary) -> bool: return row.id==LIFT)
+        expect(lifts.size()==1 and StreetArt.style(lifts[0]).is_empty(),"nearby reference lift is not dressed as this stair")
         var frontage := entrance.get_node_or_null("StreetEntranceMouth/StreetFrontage") as Node3D
         expect(frontage!=null and entrance.get_meta("street_finish","")=="times_square_plaza",
             "the exact stair has its own frontage")

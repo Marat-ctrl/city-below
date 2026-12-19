@@ -2,6 +2,7 @@ extends CanvasLayer
 
 signal map_open_changed(opened: bool)
 
+const Evidence := preload("res://scripts/manhattan/evidence.gd")
 const Glass := preload("res://scripts/ui/city_glass_theme.gd")
 const BORDER := Glass.LINE
 const TEXT := Glass.TEXT
@@ -685,7 +686,8 @@ class MapSurface extends Control:
 			if linked != null: dot.station_offset = dot.point-linked.point
 			dot.name = str(entry.get("name", "")).strip_edges()
 			dot.kind = str(entry.get("kind", "")).strip_edges()
-			dot.accessible = str(entry.get("accessible", "")).strip_edges().to_lower() in ["yes","true","1","1.0","y","ada"]
+			dot.accessible = not entry.has("lift_reference_note") and \
+				str(entry.get("accessible", "")).strip_edges().to_lower() in ["yes","true","1","1.0","y","ada"]
 			dot.ground = float(entry.get("ground_navd88_m", NAN))
 			var route_words := " ".join(linked.routes) if linked != null else ""
 			dot.search_text = ("%s %s %s %s %s %s" % [dot.name, dot.station_name, dot.kind,
@@ -1344,7 +1346,8 @@ func focus_station(id: String) -> bool:
 func set_walkable_entrance_ids(ids: Array) -> void:
 	var walkable: Dictionary[String, bool] = {}
 	for id in ids:
-		walkable[String(id)] = true
+		if not Evidence.STREET_LIFT_REFERENCES.has(String(id)):
+			walkable[String(id)] = true
 	if _walkable_entrance_ids == walkable: return
 	_walkable_entrance_ids = walkable
 	if _wayfinding_only and is_instance_valid(_entrance_list): _load_evidence()
@@ -1681,18 +1684,19 @@ func _add_route_badge(legend: HBoxContainer, words: String, description: String,
 
 func _load_evidence() -> void:
 	var retained_id := str(_selected_entrance.row.get("id", "")) if _selected_entrance != null else ""
-	var displayed := _entrances
-	if _wayfinding_only:
-		displayed = []
-		for row: Variant in _entrances:
-			if not row is Dictionary: continue
-			var playable := _walkable_entrance_ids.has(String(row.get("id","")))
-			if playable:
-				displayed.append(row)
-			elif _show_reference_entrances:
-				var reference: Dictionary = row.duplicate()
-				reference["not_modeled"] = true
-				displayed.append(reference)
+	var displayed: Array = []
+	for row: Variant in _entrances:
+		if not row is Dictionary: continue
+		var id := String(row.get("id",""))
+		var note := String(Evidence.STREET_LIFT_REFERENCES.get(id,""))
+		var playable := _walkable_entrance_ids.has(id)
+		if note.is_empty() and (not _wayfinding_only or playable):
+			displayed.append(row)
+		elif not _wayfinding_only or _show_reference_entrances:
+			var reference: Dictionary = row.duplicate()
+			reference["not_modeled"] = true
+			if not note.is_empty(): reference["lift_reference_note"] = note
+			displayed.append(reference)
 	_surface.entrance_title = _entrance_title()
 	_surface.load_entrances(displayed)
 	_entrance_toggle.visible = not _surface.entrances.is_empty()
@@ -1860,8 +1864,9 @@ func _map_entrance_picked(dot: EntranceDot) -> void:
 	_use_entrance(dot)
 
 func _update_entrance_details() -> void:
-	_entrance_focus_button.disabled = _selected_entrance == null or _selected_entrance.row.get("not_modeled",false)
-	_entrance_travel_button.disabled = _selected_entrance == null or not _entrance_travel.is_valid()
+	var reference := _selected_entrance == null or bool(_selected_entrance.row.get("not_modeled",false))
+	_entrance_focus_button.disabled = reference
+	_entrance_travel_button.disabled = reference or not _entrance_travel.is_valid()
 	if _selected_entrance == null:
 		_entrance_description.tooltip_text = ""
 		if _wayfinding_only and _entrance_list.item_count == 0:
@@ -1870,6 +1875,12 @@ func _update_entrance_details() -> void:
 			_entrance_description.text = "Выбери вход в списке или на карте."
 		return
 	var dot := _selected_entrance
+	var lift_note := String(dot.row.get("lift_reference_note",""))
+	if not lift_note.is_empty():
+		_entrance_description.text = "Лифт · не смоделирован\n" + lift_note
+		_entrance_description.tooltip_text = "Запись MTA · %s\n%.7f, %.7f" % [
+			dot.row.id, float(dot.row.lat), float(dot.row.lon)]
+		return
 	_entrance_description.text = "%s
 %.5f, %.5f" % [
 		_surface.entrance_caption(dot), float(dot.row.lat), float(dot.row.lon)]
@@ -1889,7 +1900,7 @@ func _travel_selected_entrance() -> void:
 		_use_entrance(_selected_entrance)
 
 func _use_entrance(dot: EntranceDot) -> void:
-	if not opened: return
+	if not opened or dot.row.get("not_modeled",false): return
 	if _wayfinding_only:
 		if not _walkable_entrance_ids.has(str(dot.row.get("id", ""))): return
 		_selected_entrance = dot
@@ -1998,6 +2009,7 @@ func _update_evidence_card() -> void:
 		var meters := roundi(dot.point.distance_to(stop.point) * 1000.0)
 		var name := dot.name if not dot.name.is_empty() else _surface.entrance_kind(dot.kind)
 		var ada := " · ADA" if dot.accessible else " · Лифт" if _surface.entrance_kind(dot.kind) == "Лифт" else ""
+		if dot.row.has("lift_reference_note"): ada += " · справочно"
 		exit_names.append("%s · %d м%s" % [name, meters, ada])
 	_evidence_exits.text = "Ближайшие входы MTA
 " + "
