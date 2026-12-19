@@ -13,6 +13,7 @@ const GreenwichArt := preload("res://scripts/manhattan/greenwich_station_art.gd"
 const ChelseaArt := preload("res://scripts/manhattan/chelsea_station_art.gd")
 const PennArt := preload("res://scripts/manhattan/penn_approach_station_art.gd")
 const MidtownArt := preload("res://scripts/manhattan/midtown_station_art.gd")
+const TimesSquareArt := preload("res://scripts/manhattan/times_square_station_art.gd")
 const EarlyIrtArt := preload("res://scripts/manhattan/original_irt_station_art.gd")
 const WestFourth := preload("res://scripts/manhattan/west_fourth_mezzanine.gd")
 const East53 := preload("res://scripts/manhattan/east_fifty_third.gd")
@@ -181,6 +182,7 @@ var _length := 167.0
 var _tint := Color("#587366")
 var _stone := Color("#847d73")
 var _finish := Color("#e5ddcb")
+var _times_finish: Dictionary = {}
 var _girder := Color("#3c4c48")
 var _label_count := 0
 var _landing := Vector3(LANDING_X, PLATFORM_Y + LANDING_RISE, PASSAGE_Z)
@@ -361,8 +363,8 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
         set_meta("station_art","twenty_eighth_hexagonal_faience")
     elif id == MidtownArt.PENN:
         set_meta("station_art","penn_faience_and_floor_grid")
-    elif id == MidtownArt.TIMES:
-        set_meta("station_art","times_square_green_steel_and_faience")
+    elif not _times_finish.is_empty():
+        set_meta("station_art",_times_finish.art)
     elif id == EarlyIrtArt.FIFTIETH:
         set_meta("station_art","fiftieth_blue_ceramic_and_iron")
     elif id == EarlyIrtArt.COLUMBUS:
@@ -462,6 +464,7 @@ func _make_lighting() -> void:
             fixture_tint = Color("#f0edd8")
             fixture_power = .57
             fixture_range = 5.8
+    fixture_tint = _times_finish.get("light",fixture_tint)
     for i in FIXTURE_LIGHT_COUNT:
         var lamp := OmniLight3D.new()
         lamp.light_color = fixture_tint
@@ -889,6 +892,10 @@ func _choose_palette(station: Dictionary, profile: Dictionary, id: String) -> vo
     elif id == EarlyIrtArt.COLUMBUS:
         _girder = EarlyIrtArt.COLUMBUS_STEEL
         _stone = Color("#928d81")
+    _times_finish = TimesSquareArt.palette(id)
+    _girder = _times_finish.get("girder",_girder)
+    _stone = _times_finish.get("stone",_stone)
+    _finish = _times_finish.get("finish",_finish)
 
 
 # The same openings are cut in the finish, structural slab and collision.
@@ -1001,6 +1008,7 @@ func _platform(side: int) -> void:
     _deck("structure", Vector3(x, PLATFORM_Y - .25, 0), Vector3(width, .5, _length), _stone.darkened(.30), true)
     var surface := "franklin_terrazzo" if _stop_id == VarickArt.FRANKLIN else "floor"
     if _stop_id == MidtownArt.PENN: surface = MidtownArt.PENN_FLOOR
+    surface = TimesSquareArt.floor_kind(_stop_id,surface)
     _deck(surface, Vector3(x, PLATFORM_Y - .015, 0), Vector3(width - .032, .032, _length - .018), _stone.lightened(.06))
     _box("tactile", Vector3(inside + side * .287, PLATFORM_Y + .006, 0),
         Vector3(.564, .017, _length - .018), Color("#d5af38"))
@@ -1022,7 +1030,8 @@ func _platform(side: int) -> void:
         if _style == "elevated" and absf(z) > 30.5:
             continue
         _detail_box("metal", Vector3(lamp_x, lamp_y + .054, z), Vector3(.271, .071, lamp_len + .082), Color("#929b9b"))
-        _box("diffuser", Vector3(lamp_x, lamp_y + .007, z), Vector3(.212, .028, lamp_len), Color("#e7dbc2"))
+        _box("diffuser", Vector3(lamp_x, lamp_y + .007, z), Vector3(.212, .028, lamp_len),
+            _times_finish.get("diffuser",Color("#e7dbc2")))
         if j % 2 == 0 and _style in ["modern", "vault"]:
             _fixture_hanger(lamp_x, lamp_y + .151, z)
         _fixture_points.append(Vector3(lamp_x - side * .039, lamp_y - .19, z))
@@ -1047,7 +1056,9 @@ func _platform(side: int) -> void:
                 _solid(column_position,Vector3(.30,h,.263))
                 EarlyIrtArt.column(self,_stop_id,side,column_position,h,PLATFORM_Y,lamp_y,j,_girder)
             else:
-                _box("column",column_position,Vector3(.30,h,.263),_girder,true)
+                var column_size := Vector3(.30,h,.263)
+                _box("column",column_position,column_size,_girder,true)
+                TimesSquareArt.column(self,_stop_id,column_position,column_size,j,PLATFORM_Y)
             GreenwichArt.column_face(self,_stop_id,side,px,cy,z,j)
             ChelseaArt.column_plate(self,_stop_id,side,px,cy,z,j)
             MidtownArt.column_sign(self,_stop_id,side,px,cy,z,j)
@@ -1092,7 +1103,8 @@ func _island(track_offset := NAN) -> void:
     var yellow := Color("#d5af38")
     _landing = Vector3(0,PLATFORM_Y,passage_z(_stop_id))
     _deck("structure",Vector3(0,PLATFORM_Y-.249,0),Vector3(edge*2,.498,_length),_stone.darkened(.29),true)
-    _deck("floor",Vector3(0,PLATFORM_Y-.011,0),Vector3(edge*2-.034,.028,_length-.023),_stone.lightened(.06))
+    _deck(TimesSquareArt.floor_kind(_stop_id,"floor"),Vector3(0,PLATFORM_Y-.011,0),
+        Vector3(edge*2-.034,.028,_length-.023),_stone.lightened(.06))
     for side: int in [-1,1]:
         _box("tactile",Vector3(side*(edge-.29),PLATFORM_Y+.008,0),Vector3(.57,.016,_length-.03),yellow)
         for j in range(-floori(_length/12.2),floori(_length/12.2)+1):
@@ -1104,9 +1116,12 @@ func _island(track_offset := NAN) -> void:
             var hall_z := z*archer_z_sign()
             if _archer_deck > 0 and hall_z > ARCHER_EXIT_Z-2.0 and hall_z < ARCHER_EXIT_Z+ARCHER_EXIT_RUN+3.1: continue
             if not _column_free and side==1:
-                _box("metal_column",Vector3(.04,2.41,z+.12),Vector3(.253,2.64,.261),_girder,j%2==0)
+                var column_at := Vector3(.04,2.41,z+.12)
+                var column_size := Vector3(.253,2.64,.261)
+                _box("metal_column",column_at,column_size,_girder,j%2==0)
+                TimesSquareArt.column(self,_stop_id,column_at,column_size,j,PLATFORM_Y)
             var fixture := Vector3(side * 1.275, 3.55, z)
-            _box("diffuser", fixture, Vector3(.235, .069, 2.27), Color("#e6dac6"))
+            _box("diffuser", fixture, Vector3(.235, .069, 2.27), _times_finish.get("diffuser",Color("#e6dac6")))
             _detail_box("metal", fixture + Vector3.UP * .051, Vector3(.268, .058, 2.32), Color("#929b9b"))
             for mount_z in [-.66, .66]:
                 _fixture_hanger(fixture.x, fixture.y + .078, z + mount_z)
@@ -1146,7 +1161,9 @@ func _outer_tracks(count: int, has_running_rails: bool) -> void:
                 _box("metal",Vector3(center+lip*.752425,-.086,0),Vector3(.06985,.172,_length),Color("#777973"))
             for j in range(-floori(_length/1.82),floori(_length/1.82)+1):
                 _box("structure",Vector3(center,-.21,j*.91),Vector3(2.39,.06,.22),Color("#58514b"))
-        _box("tile",Vector3(outer,2.06,0),Vector3(.18,4.12,_length),_finish,true)
+        var is_times_wall := TimesSquareArt.wall(self,_stop_id,side,outer-side*.09,
+            Vector2(-_length*.5,_length*.5),4.12)
+        _box("structure" if is_times_wall else "tile",Vector3(outer,2.06,0),Vector3(.18,4.12,_length),_finish,true)
         if _stop_id == LineOneArt.CHAMBERS:
             LineOneArt.chambers_wall(self,side,outer,_length)
         elif _west_fourth_upper or _west_fourth_lower:
@@ -1250,6 +1267,8 @@ func _wall_segment(side: int, a: float, b: float, y: float, span: float) -> void
     var z := (a + b) * .5
     var band := 2.36 if _style == "vault" else span - .55
     _box("structure", Vector3(x + side * .041, y, z), Vector3(.163, span, b - a), _finish.darkened(.27), true)
+    if TimesSquareArt.wall(self,_stop_id,side,x-side*.045,Vector2(a,b),span):
+        return
     if _stop_id == LineOneArt.WTC:
         LineOneArt.wtc_wall(self,side,x,y,span,a,b)
         return
@@ -1967,7 +1986,7 @@ static func _base_mesh(kind: String) -> PrimitiveMesh:
         material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
         material.roughness = .28
         mesh.material = material
-    elif kind in ["tile", "large_tile", "brick", "floor"]:
+    elif kind in ["tile", "large_tile", "brick", "floor", TimesSquareArt.FLOOR]:
         if _surface_shader == null:
             _surface_shader = Shader.new()
             _surface_shader.code = SURFACE_SHADER
@@ -1980,8 +1999,10 @@ static func _base_mesh(kind: String) -> PrimitiveMesh:
             period = Vector2(.2286, .0762)
         elif kind == "floor":
             period = Vector2(.4472, .6056)
+        elif kind == TimesSquareArt.FLOOR:
+            period = Vector2(.305,.305)
         surface.set_shader_parameter("tile_size", period)
-        surface.set_shader_parameter("floor_tiles", kind == "floor")
+        surface.set_shader_parameter("floor_tiles", kind in ["floor",TimesSquareArt.FLOOR])
         surface.set_shader_parameter("stagger", kind in ["brick", "floor"])
         mesh.material = surface
     else:
