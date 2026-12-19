@@ -88,9 +88,10 @@ static func wall(kit: Node3D, stop_id: String, side: int, wall_x: float, z_span:
     var mantle := height - .58
     if stop_id in [PORT_AUTHORITY, BRYANT]:
         _strip(kit,"structure",side,wall_x,lining,.36,.72,Color("#323537"),.029)
-        _strip(kit,MOSAIC,side,wall_x,lining,mantle,.284,Color("#22211f"),.029)
-        var band := Color("#a8623f") if stop_id == BRYANT else Color("#574168")
-        _strip(kit,MOSAIC,side,wall_x,lining,mantle,.198,band,.043)
+        var is_bryant := stop_id == BRYANT
+        _strip(kit,"structure" if is_bryant else MOSAIC,side,wall_x,lining,mantle,.284,Color("#22211f"),.029)
+        var band := Color("#a8623f") if is_bryant else Color("#574168")
+        _strip(kit,WALL_TILE if is_bryant else MOSAIC,side,wall_x,lining,mantle,.198,band,.043)
         return true
     if stop_id == FIFTH:
         _strip(kit,"structure",side,wall_x,lining,.40,.80,Color("#5a5348"),.025)
