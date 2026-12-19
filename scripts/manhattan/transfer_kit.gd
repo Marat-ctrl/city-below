@@ -64,6 +64,7 @@ uniform float emission_strength = 0.05;
 uniform bool wall_finish = false;
 uniform bool tiled_bands = false;
 uniform bool myrtle_tile = false;
+uniform bool connector_stripes = false;
 uniform vec4 band_color : source_color;
 uniform vec4 teal : source_color;
 uniform vec4 ochre : source_color;
@@ -117,6 +118,14 @@ void fragment() {
             glaze = mix(glaze, blue.rgb, stripe(height, 1.621, 1.707));
         }
     }
+    if (connector_stripes) {
+        float along = mod(UV.x, 6.40);
+        glaze = mix(glaze, blue.rgb, stripe(along, 0.24, 0.30));
+        glaze = mix(glaze, teal.rgb, stripe(along, 0.66, 0.70));
+        glaze = mix(glaze, ochre.rgb, stripe(along, 2.93, 2.97));
+        glaze = mix(glaze, vec3(0.60, 0.13, 0.04), stripe(along, 3.04, 3.08));
+        glaze = mix(glaze, blue.rgb, stripe(along, 4.77, 4.82));
+    }
     if (module.x > 0.0) {
         vec2 units = UV / module;
         vec2 edge = min(fract(units), 1.0 - fract(units));
@@ -141,6 +150,8 @@ var _tiles: Shader
 var _heading := "Transfer"
 var _guide_count := 0
 var _tile_bands := false
+var _east_connector := false
+var _connector_stripe_side := 0
 var _profile: Array[Vector3] = []
 var _flight_material := ""
 var _model_run := 0.0
@@ -159,6 +170,8 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
         recipe: Dictionary = {}, from_id: String = "", to_id: String = "") -> void:
     _world_origin = global_position
     _tile_bands = kind in ["tile_bands","tiled_bands"]
+    _east_connector = (from_id == "902" and to_id == "D16") or (from_id == "D16" and to_id == "902")
+    _connector_stripe_side = 1 if from_id == "902" else 0
     _fixture_index = 0
     _guide_count = 0
     set_meta("decorative_portals",0)
@@ -1001,6 +1014,14 @@ func _segment(a: Vector3, b: Vector3, flight: String = "") -> void:
         _step_surfaces(a,b,flight)
     _wall_run(al,bl,side,0,is_stepped)
     _wall_run(ar,br,-side,1,is_stepped)
+    if _east_connector:
+        var channel := Vector3.UP*(HEIGHT-.075)
+        for offset: float in [-.63,.63]:
+            var edge := channel+side*offset
+            _beam("connector_ceiling_steel",a+edge,b+edge,.124,.092)
+        for crossbeam in range(1,ceili(run/2.5)):
+            var at := a.lerp(b,float(crossbeam)/ceili(run/2.5))+Vector3.UP*(HEIGHT-.042)
+            _beam("connector_ceiling_steel",at-width,at+width,.118,.074)
     for lateral in [-1, 1]:
         var rail: Vector3 = Vector3.UP * .91 + side * lateral * (HALF_WIDTH - .085)
         _beam("steel", a + rail, b + rail, .045, .044)
@@ -1014,11 +1035,13 @@ func _wall_run(a: Vector3, b: Vector3, normal: Vector3, side: int, is_stepped :=
     if _myrtle_glazing and side==1 and a.distance_to(b)>5.6:
         _myrtle_windows(a,b,normal,_wall_travel[side])
     else:
-        _wall(a,b,normal,_wall_travel[side],is_stepped)
+        var striped := _east_connector and side == _connector_stripe_side
+        _wall(a,b,normal,_wall_travel[side],is_stepped,striped)
     _wall_travel[side] += Vector2(b.x-a.x,b.z-a.z).length()
 
 
-func _wall(a: Vector3, b: Vector3, normal: Vector3, travel: float, is_stepped := false) -> void:
+func _wall(a: Vector3, b: Vector3, normal: Vector3, travel: float,
+        is_stepped := false, striped := false) -> void:
     var run := Vector2(b.x-a.x,b.z-a.z).length()
     var roof := Vector3.UP*HEIGHT
     var toe := Vector3.DOWN*WALL_TOE
@@ -1026,7 +1049,8 @@ func _wall(a: Vector3, b: Vector3, normal: Vector3, travel: float, is_stepped :=
     var points := [a+toe,b+toe,b+roof,a+roof]
     var uv := [Vector2(travel,a.y-WALL_TOE),Vector2(travel+run,b.y-WALL_TOE),
         Vector2(travel+run,b.y+HEIGHT),Vector2(travel,a.y+HEIGHT)]
-    _polygon("tile",points,uv,normal,false,[-WALL_TOE,-WALL_TOE,HEIGHT,HEIGHT])
+    var kind := "connector_striped_tile" if striped else "tile"
+    _polygon(kind,points,uv,normal,false,[-WALL_TOE,-WALL_TOE,HEIGHT,HEIGHT])
     _faces.append_array(PackedVector3Array([a,b,b+roof,a,b+roof,a+roof]))
     var base := normal*.012+Vector3.UP*(.023 if is_stepped else .063)
     _beam("trim",a+base,b+base,.034,.222 if is_stepped else .116)
@@ -1168,7 +1192,8 @@ func _flight_lamps(a: Vector3, b: Vector3) -> void:
     var count := maxi(1,ceili(length/4.8))
     var pitch := (b-a).normalized()
     for i in count:
-        _lamp(a.lerp(b,(i+.5)/count),pitch,minf(1.66,length/count-.11))
+        var axis := Vector3.UP.cross(pitch).normalized() if _east_connector else pitch
+        _lamp(a.lerp(b,(i+.5)/count),axis,minf(1.66,length/count-.11))
 
 
 func _lamp(at: Vector3, along: Vector3, length: float) -> void:
@@ -1183,7 +1208,7 @@ func _lamp(at: Vector3, along: Vector3, length: float) -> void:
     var pool := SpotLight3D.new()
     pool.position = ceiling-Vector3.UP*.24
     pool.rotation.x = -PI/2.0
-    pool.light_color = Color("#fff4e7")
+    pool.light_color = Color("#edf4fb") if _east_connector else Color("#fff4e7")
     pool.light_energy = .64
     pool.light_specular = .10
     pool.spot_range = 5.9
@@ -1406,13 +1431,37 @@ func _material(key: String) -> Material:
         material.set_shader_parameter("teal",Color("#567570"))
         material.set_shader_parameter("ochre",Color("#9b7b54"))
         material.set_shader_parameter("blue",Color("#5c6c84"))
+    if _east_connector:
+        match key:
+            "tile":
+                material.resource_name = "connector_white_tile"
+                material.set_shader_parameter("wall_finish",false)
+                color = Color("#dfe3e5")
+            "connector_striped_tile":
+                material.resource_name = key
+                material.set_shader_parameter("connector_stripes",true)
+                material.set_shader_parameter("blue",Color("#283f66"))
+                material.set_shader_parameter("teal",Color("#3a6e78"))
+                material.set_shader_parameter("ochre",Color("#d49c36"))
+                color = Color("#e6e5df")
+            "floor":
+                material.resource_name = "connector_floor"
+                color = Color("#343a42")
+            "soffit":
+                color = Color("#53585e")
+            "connector_ceiling_steel":
+                material.resource_name = key
+                color = Color("#444c59")
+            "lamp":
+                color = Color("#e6f4ff")
     material.set_shader_parameter("tint",color)
     if not _portal_out.is_zero_approx():
         material.set_shader_parameter("clip_street_shell",true)
         material.set_shader_parameter("portal_origin",_portal_origin)
         material.set_shader_parameter("portal_out",_portal_out)
         material.set_shader_parameter("portal_size",Vector2(HALF_WIDTH,HEIGHT))
-    var module := Vector2(.42, .42) if key == "floor" else Vector2(.244, .244) if key == "tile" else Vector2.ZERO
+    var module := Vector2(.42,.42) if key == "floor" else Vector2(.244,.244) if key == "tile" else Vector2.ZERO
+    if _east_connector and key in ["tile","connector_striped_tile"]: module = Vector2(.152,.152)
     material.set_shader_parameter("module", module)
     material.set_shader_parameter("emission_strength",1.12 if key == "lamp" or is_route else .35 if key == "myrtle_window" else .044)
     return material
