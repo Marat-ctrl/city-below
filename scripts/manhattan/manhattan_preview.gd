@@ -25,6 +25,7 @@ const CitySound := preload("res://scripts/manhattan/city_sound.gd")
 const CITY := "res://scenes/city_preview.tscn"
 const TrainDraw := preload("res://scripts/manhattan/network_train_visuals.gd")
 const PassengerRide := preload("res://scripts/manhattan/passenger_ride.gd")
+const Stock := preload("res://scripts/manhattan/network_stock_profile.gd")
 const CityTerrain := preload("res://scripts/manhattan/manhattan_terrain.gd")
 const NYCTerrain := preload("res://scripts/manhattan/nyc_terrain.gd")
 const StreetSurface := preload("res://scripts/manhattan/street_surface.gd")
@@ -254,7 +255,9 @@ func _update_train_wait_button() -> void:
 func wait_for_train() -> Dictionary:
     if not _can_wait_for_train(): return {}
     var platform := _boarding_platform()
-    var has_door := _same_deck_door.bind(platform,body.global_position)
+    var feet := body.global_position
+    var has_door := func(poses: Array[Transform3D], model_id := Stock.LEGACY) -> bool:
+        return _same_deck_door(poses,platform,feet,model_id)
     var stop := String(stops[current_index].id)
     var arrival := traffic.skip_to_boardable_arrival(stop,has_door)
     if arrival.is_empty():
@@ -276,16 +279,20 @@ func wait_for_train() -> Dictionary:
     arrivals.refresh()
     return arrival
 
-func _same_deck_door(poses: Array[Transform3D], platform: Dictionary, feet: Vector3) -> bool:
+func _same_deck_door(poses: Array[Transform3D], platform: Dictionary, feet: Vector3,
+        model_id := Stock.LEGACY) -> bool:
     var foot_x := PassengerRide.platform_coordinates(feet,platform).x
     var deck := signf(foot_x)
     var island: bool = platform.form == "island"
-    for pose in poses:
-        var side := PassengerRide.platform_side(pose,platform)
+    for index in poses.size():
+        var pose := poses[index]
+        var kind := Stock.car_kind(model_id,index)
+        var reversed := Stock.cab_reversed(model_id,index)
+        var side := PassengerRide.platform_side(pose,platform,model_id,kind,reversed)
         if side == 0: continue
         if island: return true
-        for z in PassengerRide.platform_door_slots(pose,side,platform):
-            var landing := PassengerRide.doorway_landing(pose,side,z,platform)
+        for z in PassengerRide.platform_door_slots(pose,side,platform,model_id,kind,reversed):
+            var landing := PassengerRide.doorway_landing(pose,side,z,platform,model_id)
             var at := PassengerRide.platform_coordinates(landing,platform).x
             if platform.has("platform_spans"):
                 for span: Vector2 in platform.platform_spans:
@@ -473,10 +480,14 @@ func _render_station_trains(delta: float) -> void:
         var own_row := traffic.ride_row(passenger.train_id) if _held_train_row.is_empty() else _held_train_row
         if not own_row.is_empty(): traffic.include_passenger_train(visible_trains,own_row)
     var platform := _boarding_platform()
-    var side := func(_row: Dictionary, pose: Transform3D) -> int:
-        return PassengerRide.platform_side(pose,platform)
-    var slots := func(_row: Dictionary, pose: Transform3D, open_side: int) -> Array[float]:
-        return PassengerRide.platform_door_slots(pose,open_side,platform)
+    var side := func(row: Dictionary, pose: Transform3D, index := 0) -> int:
+        var model_id := String(row.get("model_id",Stock.LEGACY))
+        return PassengerRide.platform_side(pose,platform,model_id,Stock.car_kind(model_id,index),
+            Stock.cab_reversed(model_id,index))
+    var slots := func(row: Dictionary, pose: Transform3D, open_side: int, index := 0) -> Array[float]:
+        var model_id := String(row.get("model_id",Stock.LEGACY))
+        return PassengerRide.platform_door_slots(pose,open_side,platform,model_id,Stock.car_kind(model_id,index),
+            Stock.cab_reversed(model_id,index))
     train_draw.update_trains(visible_trains,view.global_position,traffic.pose_at,Vector3.INF,
         String(stop.id),side,minf(.075,delta),slots)
 
@@ -542,6 +553,8 @@ func _board_passenger(entry: Dictionary, keep_view: bool) -> bool:
     if entry.is_empty(): return false
     var state := traffic.ride_state(entry.id,entry.car_index)
     if not state.get("boards",false) or String(state.station_id) != stops[current_index].id or float(state.departs_in) <= .95:
+        return false
+    if String(state.get("model_id",Stock.LEGACY)) != String(entry.get("model_id",Stock.LEGACY)):
         return false
     passenger_notice_until = 0
     if citywide_mode: passenger.begin_boarding(entry)

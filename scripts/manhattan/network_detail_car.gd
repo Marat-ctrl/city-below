@@ -190,12 +190,14 @@ static func distance_to_surface(point: Vector3, pose: Transform3D) -> float:
 
 
 static func hull_blocks_step(from: Vector3, to: Vector3, radius: float, platform_side: int,
-        door_slots: Array[float] = DOOR_BAYS) -> bool:
+        door_slots: Array[float] = DOOR_BAYS, half_width := BODY_HALF_WIDTH,
+        half_length := BODY_HALF_LENGTH, floor_y := FLOOR_LEVEL, roof_y := ROOF_LEVEL,
+        door_half_width := DOOR_HALF_WIDTH, door_height := INF, height_margin := .34) -> bool:
     var start := Vector2(from.x, from.z)
     var motion := Vector2(to.x-from.x, to.z-from.z)
     if motion.length_squared() < .00000001:
         return false
-    var bounds := Vector2(BODY_HALF_WIDTH + radius, BODY_HALF_LENGTH + radius)
+    var bounds := Vector2(half_width + radius, half_length + radius)
     if absf(start.x) < bounds.x and absf(start.y) < bounds.y:
         # A passing car can approach an observer who is already inside its
         # swept margin. Permit stepping outward along the nearest hull face.
@@ -220,11 +222,12 @@ static func hull_blocks_step(from: Vector3, to: Vector3, radius: float, platform
         if last < first:
             return false
     var foot := lerpf(from.y,to.y,first)
-    if foot >= ROOF_LEVEL or foot + WALKER_HEIGHT <= FLOOR_LEVEL:
+    if foot >= roof_y or foot + WALKER_HEIGHT <= floor_y:
         return false
     var at := start + motion * first
-    if face == 0 and platform_side != 0 and at.x*platform_side > 0.0 and absf(foot-FLOOR_LEVEL) < .34:
+    if (face == 0 and platform_side != 0 and at.x*platform_side > 0.0
+            and absf(foot-floor_y) < height_margin and foot+WALKER_HEIGHT <= floor_y+door_height):
         for centre in door_slots:
-            if absf(at.y-centre) <= DOOR_HALF_WIDTH-radius:
+            if absf(at.y-centre) <= door_half_width-radius:
                 return false
     return true
