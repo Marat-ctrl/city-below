@@ -67,7 +67,13 @@ func verify(building: Node3D, bin: String, lat: float, lon: float, height: float
         expect(mesh.mesh!=null and mesh.mesh.get_aabb().size.y>0.0,bin+" nonempty exterior mesh "+String(mesh.name))
         expect(mesh.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,bin+" no shadow-heavy façade")
     var batches := building.find_children("*","MultiMeshInstance3D",true,false)
-    expect(not batches.is_empty() and batches.size()<=3,bin+" compact exterior trim batches")
+    var batch_limit := 4 if bin=="1022581" else 3
+    expect(not batches.is_empty() and batches.size()<=batch_limit,bin+" compact exterior trim batches")
+    if bin=="1022581":
+        var fins := building.get_node_or_null("BroadwayStorefrontFins") as MultiMeshInstance3D
+        expect(fins!=null and fins.visibility_range_end==96.0,bin+" close-range Broadway storefront relief")
+        expect(fins!=null and fins.multimesh.instance_count>=24
+            and fins.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,bin+" one shadow-free storefront batch")
     for batch: MultiMeshInstance3D in batches:
         expect(batch.multimesh.instance_count>0 and batch.multimesh.instance_count<=36,bin+" batched trim geometry")
     expect(building.find_children("*","CollisionObject3D",true,false).is_empty()

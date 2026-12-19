@@ -9,4 +9,6 @@ Two exterior-only shells stand on either side of W 42 St. Source footprints are 
 
 The landmark roots expose the projected `footprint_xz`, source and height metadata. Street level uses the game's terrain profile. There are no building interiors, collision bodies, extra lights, or replicated advertisements. The window grid shades a few continuous façade surfaces; the skywalk trim, blank media boxes, and diagonal mullions use shared mesh batches.
 
+One Times Square has raised dark aluminum storefront mullions and transoms on Broadway and around the short plaza corner. The [fin supplier](https://www.gobamco.com/news/one-times-square/) describes the custom aluminum extrusions, and [DeSimone's street photographs](https://www.desimone.com/projects/one-times-square-redevelopment) show their dark finish and the glazing rhythm. Bay dimensions are modeled, not surveyed. No doors, signs, or advertisements were added.
+
 Run `godot --headless --path . --script res://tests/times_square_landmark_central.gd` for the coordinate and mesh smoke test.

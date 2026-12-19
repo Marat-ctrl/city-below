@@ -3,6 +3,8 @@ extends RefCounted
 const FOOTPRINT_SOURCE := "https://data.cityofnewyork.us/d/5zhs-2jue"
 const ONE_SOURCE := "https://s9architecture.com/one-times-square/"
 const TOWER_SOURCE := "https://www.bxp.com/properties/7-times-square"
+const ONE_FIN_SOURCE := "https://www.gobamco.com/news/one-times-square/"
+const STORE_BAY_M := 2.12
 const ONE_ROOF_M := 110.6
 const TOWER_TOP_M := 221.3
 const TOWER_ROOF_M := 687.61*.3048
@@ -103,11 +105,12 @@ static func _one_times_square(exterior: Node3D, ring: PackedVector2Array) -> voi
     var north := Vector2(deck_axis.y,-deck_axis.x)
     if north.dot(north_face-_mean(ring))<0.0:
         north = -north
-    var lower_glass := _glass(Color("#475659"),Color("#7f8784"),Vector2(2.12,3.8),.12)
+    var lower_glass := _glass(Color("#485e64"),Color("#465054"),Vector2(STORE_BAY_M,3.8),.12)
     var smoked_glass := _glass(Color("#3a4b54"),Color("#62666a"),Vector2(1.44,3.72),.10)
     var metal := _paint(Color("#494f53"),.48)
     var roof := _paint(Color("#73777a"),.69)
     _level(exterior,"StreetGlazing",ring,-.65,7.85,lower_glass)
+    _broadway_storefront(exterior,ring)
     _level(exterior,"MetalSill",ring,7.85,8.48,metal)
     _level(exterior,"GlazedWedge",ring,8.48,77.9,smoked_glass)
     var upper := _clip(ring,north,10.4)
@@ -158,6 +161,24 @@ static func _one_times_square(exterior: Node3D, ring: PackedVector2Array) -> voi
     ball.material = _paint(Color("#bed4da"),.35)
     _mesh(exterior,"ConstellationBall",ball).position = Vector3(mast_at.x,ONE_ROOF_M+3.12,mast_at.y)
 
+
+static func _broadway_storefront(exterior: Node3D,ring: PackedVector2Array) -> void:
+    var fins: Array[Transform3D] = []
+    # The Broadway face and the two short returns at its plaza end.
+    for index: int in [0,6,7]:
+        var a := ring[index]
+        var b := ring[(index+1)%ring.size()]
+        var axis := (b-a).normalized()
+        var outward := _outward(ring,index)
+        var span := a.distance_to(b)
+        for bay in range(1,floori((span-.19)/STORE_BAY_M)+1):
+            var at := a+axis*float(bay)*STORE_BAY_M+outward*.043
+            fins.append(_box_at(at,3.98,axis,Vector3(.107,7.57,.113)))
+        for transom: Vector2 in [Vector2(.29,.215),Vector2(3.88,.173)]:
+            var at := (a+b)*.5+outward*.047
+            fins.append(_box_at(at,transom.x,axis,Vector3(span-.035,transom.y,.118)))
+    _box_batch(exterior,"BroadwayStorefrontFins",fins,_paint(Color("#31393d"),.48),96.0)
+    exterior.set_meta("street_detail_source",ONE_FIN_SOURCE)
 
 static func _times_square_tower(exterior: Node3D, ring: PackedVector2Array) -> void:
     var podium := _glass(Color("#405960"),Color("#7a817d"),Vector2(2.23,4.14),.12)
