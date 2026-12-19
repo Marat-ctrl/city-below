@@ -2377,7 +2377,7 @@ func _plan_world_transfers(roster: Array[int]) -> void:
                 if not is_source_first: path.reverse()
             elif recipe.has("times_square_passage"):
                 path = planner.plan_times_square_passage(_landing(origin),_landing(destination),ao,bo,
-                    keepouts,recipe.times_square_passage,rail_blocked)
+                    keepouts,recipe.times_square_passage,nearby_rails.blocked)
             elif _is_archer_deck(index) and _is_archer_deck(target):
                 path = planner.plan_archer_flight(origin.to_global(origin.archer_transfer_landing()),
                     destination.to_global(destination.archer_transfer_landing()),a_id,b_id,recipe,rail_blocked)
