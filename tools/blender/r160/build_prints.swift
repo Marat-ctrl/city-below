@@ -48,30 +48,56 @@ try art("side-destination", 480, 128) { r in
 try art("saloon-info", 480, 112) { r in
     lettering("F    JAMAICA–179 ST", r, 38, amber, true)
 }
-try art("find-f", 768, 146) { r in
-    let divider=NSBezierPath()
-    divider.move(to:NSPoint(x:150,y:0))
-    divider.line(to:NSPoint(x:150,y:146))
-    NSColor(srgbRed:0.21, green:0.22, blue:0.24, alpha:1).setStroke()
-    divider.lineWidth=2
-    divider.stroke()
-    let circle=NSBezierPath(ovalIn:NSRect(x:56,y:75,width:38,height:38))
-    amber.setFill()
-    circle.fill()
-    lettering("F",NSRect(x:47,y:71,width:56,height:45),33,wrap,true)
-    lettering("6 AV LOCAL",NSRect(x:0,y:21,width:150,height:45),18,ink)
-    let rail=NSBezierPath()
-    rail.move(to:NSPoint(x:190,y:67))
-    rail.line(to:NSPoint(x:729,y:67))
-    amber.setStroke()
-    rail.lineWidth=4
-    rail.stroke()
-    for i in 0..<8 {
-        let x=190.0+Double(i)*77
-        amber.setFill()
-        NSBezierPath(ovalIn:NSRect(x:x-4,y:63,width:8,height:8)).fill()
+try art("find-f", 1024, 192) { r in
+    let routeTile = NSRect(x: 8, y: 8, width: 204, height: 176)
+    NSColor(srgbRed: 0.075, green: 0.095, blue: 0.111, alpha: 1).setFill()
+    routeTile.fill()
+    let orange = NSColor(srgbRed: 0.98, green: 0.39, blue: 0.15, alpha: 1)
+    orange.setFill()
+    NSBezierPath(ovalIn: NSRect(x: 72, y: 102, width: 76, height: 76)).fill()
+    lettering("F", NSRect(x: 75, y: 101, width: 70, height: 78), 63, ink)
+    lettering("JAMAICA", NSRect(x: 11, y: 50, width: 202, height: 42), 32, ink)
+    lettering("179 ST", NSRect(x: 11, y: 10, width: 202, height: 40), 30, ink)
+    let stops = ["JAY ST", "YORK ST", "E BROADWAY", "DELANCEY", "2 AV",
+                 "BWAY LAF", "W 4 ST", "14 ST", "23 ST", "34 ST"]
+    let strip = NSBezierPath()
+    strip.move(to: NSPoint(x: 232, y: 75))
+    strip.line(to: NSPoint(x: 998, y: 75))
+    orange.setStroke()
+    strip.lineWidth = 6
+    strip.stroke()
+    for (i, stop) in stops.enumerated() {
+        let x = 253.0 + Double(i) * 81
+        (i == 0 ? ink : amber).setFill()
+        NSBezierPath(ovalIn: NSRect(x: x - 5, y: 70, width: 10, height: 10)).fill()
+        lettering(stop, NSRect(x: x - 42, y: i % 2 == 0 ? 99 : 13, width: 84, height: 32),
+                   stop.count > 8 ? 12 : 15, i == 0 ? ink : amber, true)
     }
-    lettering("QUEENS BLVD   •   179 ST",NSRect(x:169,y:77,width:580,height:55),27,ink)
+    lettering("6 AV LOCAL", NSRect(x: 244, y: 140, width: 758, height: 47), 24, ink)
+}
+try art("emergency-notice", 210, 282) { r in
+    let border = NSColor(srgbRed: 0.37, green: 0.10, blue: 0.09, alpha: 1)
+    border.setFill()
+    r.insetBy(dx: 2, dy: 2).fill()
+    NSColor(srgbRed: 0.59, green: 0.18, blue: 0.15, alpha: 1).setFill()
+    r.insetBy(dx: 10, dy: 10).fill()
+    lettering("Emergency", NSRect(x: 5, y: 178, width: 200, height: 44), 27, ink)
+    lettering("Instructions", NSRect(x: 5, y: 141, width: 200, height: 42), 26, ink)
+    ink.setFill()
+    NSRect(x: 31, y: 122, width: 148, height: 2).fill()
+    lettering("Follow crew", NSRect(x: 7, y: 68, width: 196, height: 36), 21, ink)
+    lettering("directions", NSRect(x: 7, y: 40, width: 196, height: 36), 21, ink)
+}
+try art("speaker-grille", 144, 90) { r in
+    NSColor(srgbRed: 0.39, green: 0.42, blue: 0.43, alpha: 1).setFill()
+    r.fill()
+    wrap.setFill()
+    for row in 0..<6 {
+        for column in 0..<11 {
+            NSBezierPath(ovalIn: NSRect(x: 9 + column * 12 + row % 2 * 4,
+                                      y: 9 + row * 13, width: 4, height: 4)).fill()
+        }
+    }
 }
 try art("hold", 320, 52) { r in lettering("Do not hold doors", r, 37, ink) }
 try art("lean", 320, 52) { r in lettering("Do not lean on door", r, 33, ink) }

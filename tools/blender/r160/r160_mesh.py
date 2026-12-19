@@ -204,11 +204,14 @@ class Signs:
 
     def plate(self,name,key,at,w,h,side,light=0):
         c=Vector(at)
-        if side in ("left","right"):
-            u=Vector((0,-1 if side=="left" else 1,0))
+        if side=="ceiling":
+            u,v=Vector((1,0,0)),Vector((0,-1,0))
         else:
-            u=Vector((-1 if side=="front" else 1,0,0))
-        v=Vector((0,0,1))
+            if side in ("left","right"):
+                u=Vector((0,-1 if side=="left" else 1,0))
+            else:
+                u=Vector((-1 if side=="front" else 1,0,0))
+            v=Vector((0,0,1))
         points=[c+u*w*x+v*h*y for x,y in ((-.5,-.5),(.5,-.5),(.5,.5),(-.5,.5))]
         obj=mesh(name,points,[(0,1,2,3)],self.stock(key,light))
         uv=obj.data.uv_layers.new(name="SignUV")

@@ -39,7 +39,7 @@ Station shots were captured in Godot. The train images show the inspection model
 | --- | --- |
 | ![The Bryant Park connector](docs/screenshots/times-square/06-east-connector.jpg) | ![The fleet catalog in the map menu](docs/screenshots/fleet/fleet-1920.jpg) |
 | **R142** | **R160B (Siemens)** |
-| ![Rebuilt R142 model](docs/screenshots/new-fleet/r142-exterior.jpg) | ![Rebuilt R160 model](docs/screenshots/new-fleet/r160-exterior.jpg) |
+| ![Rebuilt R142 model](docs/screenshots/new-fleet/r142-cab.jpg) | ![Rebuilt R160 model](docs/screenshots/new-fleet/r160-cab.jpg) |
 
 [Times Square walkthrough, sources and screenshots](docs/handoff/2026-12-19-times-square.md) · [Original line 1 demo](docs/full-line-1.md)
 

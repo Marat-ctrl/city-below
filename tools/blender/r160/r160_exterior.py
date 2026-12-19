@@ -5,6 +5,7 @@ import bpy
 from mathutils import Matrix
 
 import r160_shell as s
+from r160_detail import cab_face, side_skin as close_side_skin
 from r160_mesh import aperture_plate, box, cylinder, flat, frame_ring, tube, uv_world
 
 
@@ -74,8 +75,9 @@ def cab_front(m,signs,quality,steps):
             points=[(-.411,s.END+.049,z),(-.215,s.END+.088,(z+mid)*.5),
                     (0,s.END+.094,mid),(.215,s.END+.088,(z+mid)*.5),(.411,s.END+.049,z)]
             tube("Cab_Storm_Sagging_Cable_"+str(idx),points,.016,m["graphite"],8)
-        tube("Cab_Driver_Wiper",[(1.031,s.END+.051,2.280),(.949,s.END+.056,2.631),
-            (.824,s.END+.056,3.095)],.010,m["graphite"],8)
+        if quality=="mid":
+            tube("Cab_Driver_Wiper",[(1.031,s.END+.051,2.280),(.949,s.END+.056,2.631),
+                (.824,s.END+.056,3.095)],.010,m["graphite"],8)
         box("Cab_Storm_Handle",(.352,s.END+.048,2.083),(.034,.033,.162),m["steel_trim"],.009)
 
     for flank in (-1,1):
@@ -89,6 +91,8 @@ def cab_front(m,signs,quality,steps):
         c=flank*1.015
         flat(f"Cab_Lower_Fascia_Rebate_{flank}",ellipse(c,1.213,.310,.039),
              lambda x,z:(x,s.END+.024,z),m["sill"],True)
+    if quality=="high":
+        cab_face(m,front_depth)
     bumper(1,quality,m)
 
 
@@ -153,6 +157,8 @@ def side_skin(kind,m,signs,quality,steps):
                 # R160 has small side indicators, not the R211 door-jamb LED ladders.
                 cylinder("Door_Status_Segment",(flank*(s.SKIN+.006),y+.731,2.994),
                          (flank*(s.SKIN+.012),y+.731,2.994),.017,m["lens"],12)
+    if quality=="high":
+        close_side_skin(kind,m)
 
 
 def passenger_doors(kind,m,signs,quality,steps):

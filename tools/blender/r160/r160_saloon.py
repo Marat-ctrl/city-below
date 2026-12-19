@@ -2,6 +2,7 @@
 import bpy
 
 import r160_shell as s
+from r160_detail import ceiling_returns, find_display, finish_side_wall, pole, speaker
 from r160_mesh import box, cylinder, mesh, tube, uv_world
 
 
@@ -96,9 +97,10 @@ def build(kind,m,signs,quality):
                 (.201,length*.5-.073,.052),m["ceiling"],.012)
             box("Saloon_Light_Diffuser",(flank*1.035,ymid+span*length*.25,3.244),
                 (.158,length*.5-.097,.020),m["lamp"],.006)
-        for air in (.232,.473):
-            box("Saloon_Ceiling_Return_Air",(flank*air,ymid,3.279),
-                (.032,length-.09,.020),m["graphite"],.003)
+        if quality=="mid":
+            for air in (.232,.473):
+                box("Saloon_Ceiling_Return_Air",(flank*air,ymid,3.279),
+                    (.032,length-.09,.020),m["graphite"],.003)
         for i,(start,end,count) in enumerate(seat_bays(kind)):
             assert end>start and end-start>.32,(kind,start,end)
             label=f"Saloon_Bench_{flank}_{i}"
@@ -119,18 +121,18 @@ def build(kind,m,signs,quality):
                         (.131,.731,.122),m["inner_metal"],.008)
             facing="left" if flank>0 else "right"
             for y in (4.013,-4.732) if flank>0 else (.025,):
-                signs.plate("Saloon_Flexible_Info_Display","find-f",
-                            (flank*1.408,y,3.118),.965,.185,facing,.70)
+                find_display(flank,y,m,signs)
             signs.plate("Saloon_Priority_Seat","priority",(flank*1.418,-7.898,2.164),
                         .284,.056,facing)
     if quality=="high":
+        finish_side_wall(kind,m,signs)
+        ceiling_returns(ymid,length,m)
         for y in s.DOORS[kind]:
-            cylinder("Saloon_Central_Stanchion",(0,y,floor+.003),(0,y,3.298),
-                     .018, m["rails"],14)
+            pole(y,m)
         for y in (-7.15,-3.15,1.32,5.75):
             if y>=fore-.22:
                 continue
-            box("Ceiling_Speaker_Recess",(0,y,3.286),(.228,.165,.010),m["inner_metal"],.006)
+            speaker(y,m,signs)
         signs.plate("Rear_Crosscar_VMS","saloon-info",(0,-s.END+.057,3.141),
                     .760,.094,"front",.72)
         if kind=="A":

@@ -14,6 +14,8 @@ from build_r211 import box, cyl, mat
 from r211_export import pack_meshes, route_material_uvs, slide_pivot
 
 import r142_geometry as g
+import r142_detail as detail
+import r142_detail_art as detail_art
 import r142_surface as surface
 
 
@@ -87,6 +89,7 @@ def _door_leaves(kind,tier,p):
                     for z,h in ((1.302,.162),(2.975,.031)):
                         parts.append(box(tag+f"_Inner_Plate_{code}_{z:.2f}",(locx-side*.021,center,z),
                                          (.008,leaf_width-.111,h),p["trim"],.006))
+                    parts.extend(detail.door_leaf(side,center,box,p,p["detail_atlas"],p["detail_scuffs"]))
                     bpy.context.view_layer.update()
                     for obj in parts:
                         world = obj.matrix_world.copy()
@@ -280,6 +283,10 @@ def _build_scene(kind,tier):
     }
     if tier!="far":
         p["serial"],p["display"],p["route"] = surface.signs(mat,kind)
+    if tier=="near":
+        p["detail_atlas"] = detail_art.atlas_material(mat)
+        p["detail_scuffs"] = detail_art.scuff_material(mat)
+        floor.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = .31
     g.skin(kind,tier,p["steel"],p["bonnet"])
     _roof_and_floor(kind,tier,p)
     _side_frames(kind,tier,p)
@@ -287,6 +294,9 @@ def _build_scene(kind,tier):
     _end_faces(kind,tier,p)
     _serials_and_led(kind,p)
     _collect_modules(kind,tier)
+    if tier=="near":
+        detail.outside(kind,box,cyl,mat,p,p["detail_atlas"],p["detail_scuffs"])
+        detail.inside(kind,box,cyl,mat,p,p["detail_atlas"])
     return list(s.objects)
 
 

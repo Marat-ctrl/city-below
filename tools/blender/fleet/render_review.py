@@ -59,9 +59,20 @@ def saloon_frame(pitch, floor):
                  (sign * .39, y, floor + .21), 41, 2.38, (.96, .96, .92), .24)
 
 
+def cab_frame(pitch, width, floor, coach):
+    platform_frame(pitch, width, floor, coach)
+    camera((width*.5+2.42, pitch*.5+4.43, floor+1.46),
+           (.16, pitch*.5-.98, floor+.94), 39)
+
+
+def saloon_detail(pitch, floor):
+    saloon_frame(pitch,floor)
+    camera((.60, pitch*.21, floor+1.38),(-.66, -pitch*.17, floor+1.17), 24)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("exterior", "interior"))
+    parser.add_argument("mode", choices=("exterior", "interior", "cab", "saloon_detail"))
     parser.add_argument("output", type=Path)
     parser.add_argument("--pitch", type=float, required=True)
     parser.add_argument("--width", type=float, required=True)
@@ -72,6 +83,10 @@ def main():
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     if args.mode == "exterior":
         platform_frame(args.pitch, args.width, args.floor, args.coach)
+    elif args.mode == "cab":
+        cab_frame(args.pitch, args.width, args.floor, args.coach)
+    elif args.mode == "saloon_detail":
+        saloon_detail(args.pitch,args.floor)
     else:
         saloon_frame(args.pitch, args.floor)
     args.output.parent.mkdir(exist_ok=True, parents=True)
