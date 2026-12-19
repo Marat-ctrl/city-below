@@ -28,6 +28,10 @@ const PassengerRide := preload("res://scripts/manhattan/passenger_ride.gd")
 const CityTerrain := preload("res://scripts/manhattan/manhattan_terrain.gd")
 const NYCTerrain := preload("res://scripts/manhattan/nyc_terrain.gd")
 const StreetSurface := preload("res://scripts/manhattan/street_surface.gd")
+const TimesSquareLandmarkCentral := preload("res://scripts/manhattan/times_square_landmark_central.gd")
+const TimesSquareLandmarkEast := preload("res://scripts/manhattan/times_square_landmark_east.gd")
+const TimesSquareLandmarkWest := preload("res://scripts/manhattan/times_square_landmark_west.gd")
+const TIMES_SQUARE_SURFACE_RANGE := 560.0
 const WALK_VIEW := 1800.0
 const NETWORK := "res://data/manhattan_network.json"
 const RailCrossings := preload("res://scripts/manhattan/rail_crossings.gd")
@@ -92,6 +96,7 @@ var passenger_notice_until := 0
 var _last_platform_floor := Vector3.INF
 var terrain: Node3D
 var street_paving := StreetSurface.new()
+var _times_square_landmarks: Node3D
 var street_data_ready := false
 var street_active := false
 var street_foot_y := 0.0
@@ -1271,6 +1276,7 @@ func toggle_free_camera() -> void:
         terrain.show_overview()
     _publish_street_entrances()
     street_paving.show()
+    _update_times_square_landmarks(fly_camera.global_position)
     track_mesh.stream_view(fly_camera.global_position,3)
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     _update_transfer_hint()
@@ -1781,7 +1787,30 @@ func _load_nearby_mouth(index: int, id: String) -> bool:
     return ok
 
 
+func _update_times_square_landmarks(at: Vector3) -> void:
+    if not citywide_mode: return
+    var center := project(40.755983,-73.986229)
+    var near := Vector2(at.x-center.x,at.z-center.z).length_squared() <= pow(TIMES_SQUARE_SURFACE_RANGE,2)
+    if is_instance_valid(_times_square_landmarks):
+        _times_square_landmarks.visible = near
+        return
+    if not near: return
+    _times_square_landmarks = Node3D.new()
+    _times_square_landmarks.name = "TimesSquareLandmarks"
+    street_paving.add_child(_times_square_landmarks)
+    for name: String in ["West","Central","East"]:
+        var group := Node3D.new()
+        group.name = name
+        _times_square_landmarks.add_child(group)
+    TimesSquareLandmarkWest.build(_times_square_landmarks.get_node("West"),project,terrain.ground_at)
+    TimesSquareLandmarkCentral.build(_times_square_landmarks.get_node("Central"),project,terrain.ground_at)
+    TimesSquareLandmarkEast.build(_times_square_landmarks.get_node("East"),project,terrain.ground_at)
+    for mesh: GeometryInstance3D in _times_square_landmarks.find_children("*","GeometryInstance3D",true,false):
+        mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _stream_sidewalk(at: Vector3) -> void:
+    _update_times_square_landmarks(at)
     if at.distance_squared_to(_last_street_scan) < 2.25: return
     _last_street_scan = at
     var cell := Vector2i(floori(at.x/96),floori(at.z/96))
@@ -1945,6 +1974,7 @@ func _enable_city_street() -> void:
     _publish_street_entrances()
     street_paving.show()
     street_paving.build_near(body.global_position,2)
+    _update_times_square_landmarks(body.global_position)
     _scene_lighting(true)
     world_environment.background_color = Color("#67828e")
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -2074,6 +2104,7 @@ func _start_street(at: Vector3) -> void:
     _prepare_street_paving()
     street_paving.show()
     street_paving.build_near(at,2)
+    _update_times_square_landmarks(at)
     body.global_position = at + Vector3.UP*.026
     body.velocity = Vector3.ZERO
     camera.make_current()
