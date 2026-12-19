@@ -577,6 +577,14 @@ func plan_times_square_passage(a: Vector3, b: Vector3, a_out: Vector3, b_out: Ve
         boxes.append(volume)
     var is_west := variant=="west_mezzanine"
     var grade := .087 if is_west else .397
+    # Recheck the fitted gallery first; only search when the live mouths or rails have moved.
+    var preferred_floor := minf(a.y,b.y)-(1.32 if is_west else 4.25)
+    var preferred := _times_square_approach(a,a_out,preferred_floor,grade,5.4,1.95 if is_west else 1.19,
+        0.0 if is_west else 24.0)
+    var far_end := _times_square_approach(b,b_out,preferred_floor,grade,5.4,-.84 if is_west else -2.10,0.0)
+    preferred.append_array([far_end[2],far_end[1],b])
+    if _usable_route_length(preferred)>0.0 and _screen_fixed_flights(preferred,boxes,rail_blocked,grade+.002):
+        return preferred
     var offsets := [1.32,1.76,2.4,3.15,4.0,4.75,5.75,6.65] if is_west else [1.32,2.15,3.15,4.0,4.25,4.75,5.75,6.65]
     var across := Vector3.UP.cross(_flat_heading(a,b))
     for drop: float in offsets:
@@ -609,25 +617,29 @@ func plan_times_square_passage(a: Vector3, b: Vector3, a_out: Vector3, b_out: Ve
 func _times_square_approaches(portal: Vector3, opposite: Vector3, outward: Vector3, floor_y: float,
         grade: float, boxes: Array[Dictionary], rail_blocked: Callable) -> Array[PackedVector3Array]:
     var approaches: Array[PackedVector3Array] = []
-    var run := absf(portal.y-floor_y)/grade+2.0*HALF_WIDTH+.12
     var is_ramp := grade<GRADE
     var leads := [5.4,8.0,13.0,21.0] if is_ramp else [5.4,8.0,13.0,21.0,31.0,43.0]
     var turns := [-1.95,-1.57,-1.19,-.84,.84,1.19,1.57,1.95] if is_ramp \
         else [-2.10,-1.85,-1.57,-1.19,-.84,-.44,0.0,.44,.84,1.19,1.57,1.85,2.10]
     var extensions := [0.0,7.0,15.0] if is_ramp else [0.0,4.0,8.0,15.0,24.0]
     for lead: float in leads:
-        var landing := portal+outward*lead
         for turn: float in turns:
-            var heading := outward.rotated(Vector3.UP,turn)
             for extra: float in extensions:
-                var foot := landing+heading*(run+extra)
-                foot.y = floor_y
-                var approach := PackedVector3Array([portal,landing,foot])
+                var approach := _times_square_approach(portal,outward,floor_y,grade,lead,turn,extra)
                 if _screen_fixed_flights(approach,boxes,rail_blocked,grade): approaches.append(approach)
     approaches.sort_custom(func(a: PackedVector3Array,b: PackedVector3Array) -> bool:
         return _approach_bound(a,opposite)<_approach_bound(b,opposite))
     if approaches.size()>36: approaches.resize(36)
     return approaches
+
+
+static func _times_square_approach(portal: Vector3, outward: Vector3, floor_y: float, grade: float,
+        lead: float, turn: float, extra: float) -> PackedVector3Array:
+    var run := absf(portal.y-floor_y)/grade+2.0*HALF_WIDTH+.12
+    var landing := portal+outward*lead
+    var foot := landing+outward.rotated(Vector3.UP,turn)*(run+extra)
+    foot.y = floor_y
+    return PackedVector3Array([portal,landing,foot])
 
 
 static func _approach_bound(approach: PackedVector3Array, opposite: Vector3) -> float:
