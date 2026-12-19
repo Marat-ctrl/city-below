@@ -40,9 +40,12 @@ func _run() -> void:
 		"fleet selection hides the map but leaves overlay open")
 	_check(metro.opened and not metro._minimap.is_visible_in_tree(), "full map keeps minimap hidden")
 	var grid := fleet_page.find_child("FleetCards", true, false) as GridContainer
-	_check(grid.columns == 4, "Full HD lays out four cards in one row")
-	for name: String in ["R62A", "R211A", "R211T", "R142"]:
-		var card := grid.get_node(name)
+	_check(grid.columns == 5, "Full HD lays out five cards in one row")
+	for name: String in ["R62A", "R211A", "R211T", "R142", "R160B"]:
+		var card := grid.get_node_or_null(name)
+		_check(card != null, "%s has its own card" % name)
+		if card == null:
+			continue
 		var picture := card.find_child("ModelImage", true, false) as TextureRect
 		var game := card.find_child("GameUse", true, false) as Label
 		var sources := card.find_child("RealUse", true, false) as Label
@@ -58,18 +61,25 @@ func _run() -> void:
 	metro._place_minimap()
 	await process_frame
 	await process_frame
-	_check(grid.columns == 4, "1280 × 720 displays the four models without hiding the names")
+	_check(grid.columns == 5, "1280 × 720 displays all five models in one row")
+	var last := grid.get_node_or_null("R160B") as Control
+	_check(last != null and last.get_rect().end.x <= grid.size.x + 0.1,
+		"1280 × 720 keeps the rightmost card within the scroll page")
+	if last != null:
+		var game := last.find_child("GameUse", true, false) as Label
+		_check("расписании" in game.text and "пока нет" in game.text,
+			"R160B real route evidence does not imply game fleet assignment")
 	root.size = Vector2i(1050, 710)
 	metro._place_minimap()
 	await process_frame
 	await process_frame
 	_check(grid.columns == 2 and grid.get_parent() is ScrollContainer,
 		"narrower windows use two scrollable columns")
-	for name: String in ["R211A", "R211T"]:
-		var joint := grid.get_node(name).find_child("EndView", true, false)
+	for name: String in ["R211A", "R211T", "R142", "R160B"]:
+		var joint := grid.get_node(name).find_child("InsetView", true, false)
 		_check(joint != null and (joint.get_child(0) as TextureRect).texture != null
 			and joint.size.x > 0 and joint.size.y > 0,
-			"%s has a visible rendered inset that shows its car end" % name)
+			"%s has a visible rendered interior inset" % name)
 	_press(KEY_ESCAPE)
 	_check(not metro.opened, "Escape closes the full map from the catalog")
 	_press(KEY_M)

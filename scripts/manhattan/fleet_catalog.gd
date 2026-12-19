@@ -28,11 +28,19 @@ const FLEET := [
 		"source_label": "Источник: MTA",
 	},
 	{
-		"id": "R142", "image": "r142.jpg", "status": "Прототип",
-		"description": "Вагон Bombardier с цифровыми табло",
-		"game": "Ранний испытательный поезд. Не ходит по расписанию города.",
+		"id": "R142", "image": "r142-stand.jpg", "inset": "r142-saloon.jpg", "status": "На стенде",
+		"description": "Вагоны Bombardier для номерных линий",
+		"game": "Отдельный стенд в Godot. В городском расписании модели пока нет.",
 		"real": "Подтверждённые примеры: 2, 4 и 5.",
 		"source": "https://future.mta.info/documents/MTA%202050%20-%20Modernizing%20Signals-Making%20Service%20More%20Reliable.pdf#page=15",
+		"source_label": "Источник: MTA",
+	},
+	{
+		"id": "R160B", "image": "r160b.jpg", "inset": "r160b-saloon.jpg", "status": "На стенде",
+		"description": "Вагоны Kawasaki с приводом Siemens",
+		"game": "Отдельный стенд в Godot. В городском расписании модели пока нет.",
+		"real": "MTA показывает R160 на F. Версия Siemens заснята там в 2021 году.",
+		"source": "https://www.flickr.com/photos/mtaphotos/55368738471/",
 		"source_label": "Источник: MTA",
 	},
 ]
@@ -67,7 +75,7 @@ func build() -> void:
 func place(view_size: Vector2, factor: float) -> void:
 	if _cards == null:
 		return
-	_cards.columns = 4 if view_size.x >= 1200.0 else (2 if view_size.x >= 830.0 else 1)
+	_cards.columns = FLEET.size() if view_size.x >= 1200.0 else (2 if view_size.x >= 830.0 else 1)
 	for axis: String in ["h", "v"]:
 		_cards.add_theme_constant_override(axis + "_separation", roundi(12.0 * factor))
 	for picture: TextureRect in _pictures:
@@ -138,7 +146,7 @@ func _card(row: Dictionary) -> Control:
 
 func _add_interior_view(picture: TextureRect, image: String) -> void:
 	var inset := PanelContainer.new()
-	inset.name = "EndView"
+	inset.name = "InsetView"
 	inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_interior_insets.append(inset)
 	var frame := Glass.pane(Glass.MAP_PANEL, Glass.EDGE, 4)

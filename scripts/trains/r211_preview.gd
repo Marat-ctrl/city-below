@@ -1,30 +1,42 @@
 extends Node3D
 
-const CAB_PATH := "res://assets/trains/r211/r211a-cab.glb"
-const INTERMEDIATE_PATH := "res://assets/trains/r211/r211a-intermediate.glb"
-const CAB_LOD_PATH := "res://assets/trains/r211/r211a-cab-lod.glb"
-const INTERMEDIATE_LOD_PATH := "res://assets/trains/r211/r211a-intermediate-lod.glb"
 const DETAIL_IN_SQUARED := 34.0 * 34.0
 const DETAIL_OUT_SQUARED := 43.0 * 43.0
 const MEDIUM_IN_SQUARED := 58.0 * 58.0
 const MEDIUM_OUT_SQUARED := 66.0 * 66.0
-const CAB_BAYS := [-6.0902, -1.7722, 2.5458, 6.8638]
-const INTERMEDIATE_BAYS := [-6.7678, -2.2560, 2.2558, 6.7677]
 const FLOOR_Y := 1.1557
 const CAR_PITCH := 18.4404
 const UNIT_TAIL := 4.0 * CAR_PITCH
-const UNIT_PITCH := 5.0 * CAR_PITCH
 const BODY_HALF_LENGTH := 8.97
 const BODY_HALF_WIDTH := 1.49225
-const PLATFORM_EDGE := 1.62
-const DOOR_WIDTH := 1.4612
-const LEAF_TRAVEL := 0.744
 const DOOR_SECONDS := 0.86
+const WALL_HEIGHT := 2.3
+const CONSIST_CARS := ["Cab", "Intermediate", "Middle", "Fourth", "RearCab"]
 
+@export var inspection_title := "R211A"
+@export var asset_prefix := "res://assets/trains/r211/r211a"
+@export var car_pitch := CAR_PITCH
+@export var floor_y := FLOOR_Y
+@export var body_half_width := BODY_HALF_WIDTH
+@export var body_half_length := BODY_HALF_LENGTH
+@export var roof_y := 3.665
+@export var platform_edge := 1.62
+@export var door_width := 1.4612
+@export var door_height := WALL_HEIGHT
+@export var leaf_travel := 0.744
+@export var cab_partition_z := 0.0
+@export var first_car_number := 0
+@export var has_red_guard_light := false
+@export var cab_left_bays := PackedFloat32Array([-6.0902, -1.7722, 2.5458, 6.8638])
+@export var cab_right_bays := PackedFloat32Array([-6.0902, -1.7722, 2.5458, 6.8638])
+@export var intermediate_left_bays := PackedFloat32Array([-6.7678, -2.2560, 2.2558, 6.7677])
+@export var intermediate_right_bays := PackedFloat32Array([-6.7678, -2.2560, 2.2558, 6.7677])
 @export var cab_scene: PackedScene
 @export var intermediate_scene: PackedScene
 @export var cab_lod_scene: PackedScene
 @export var intermediate_lod_scene: PackedScene
+@export var cab_medium_scene: PackedScene
+@export var intermediate_medium_scene: PackedScene
 @export_file("*.glb") var cab_medium_path: String
 @export_file("*.glb") var intermediate_medium_path: String
 
@@ -62,17 +74,18 @@ func _ready() -> void:
 	_build_lights()
 	_build_walker()
 	_build_caption()
+	var red := Color(1.0, 0.26, 0.12)
+	var open_color := red if has_red_guard_light else Color(0.22, 0.90, 0.37)
 	_indicator_materials = [_indicator_material(Color(0.06, 0.07, 0.08), false),
-		_indicator_material(Color(0.22, 0.90, 0.37), true),
-		_indicator_material(Color(1.0, 0.26, 0.12), true)]
-	_cab = _load_model(cab_scene, CAB_PATH)
-	_intermediate = _load_model(intermediate_scene, INTERMEDIATE_PATH)
-	_cab_lod = _load_model(cab_lod_scene, CAB_LOD_PATH, false)
-	_intermediate_lod = _load_model(intermediate_lod_scene, INTERMEDIATE_LOD_PATH, false)
-	if not cab_medium_path.is_empty():
-		_cab_medium = _load_model(null, cab_medium_path, false)
-	if not intermediate_medium_path.is_empty():
-		_intermediate_medium = _load_model(null, intermediate_medium_path, false)
+		_indicator_material(open_color, true), _indicator_material(red, true)]
+	_cab = _load_model(cab_scene, asset_prefix + "-cab.glb")
+	_intermediate = _load_model(intermediate_scene, asset_prefix + "-intermediate.glb")
+	_cab_lod = _load_model(cab_lod_scene, asset_prefix + "-cab-lod.glb", false)
+	_intermediate_lod = _load_model(intermediate_lod_scene, asset_prefix + "-intermediate-lod.glb", false)
+	if cab_medium_scene != null or not cab_medium_path.is_empty():
+		_cab_medium = _load_model(cab_medium_scene, cab_medium_path, false)
+	if intermediate_medium_scene != null or not intermediate_medium_path.is_empty():
+		_intermediate_medium = _load_model(intermediate_medium_scene, intermediate_medium_path, false)
 	_place_unit(self)
 	_frame_orbit()
 	_update_lod()
@@ -103,7 +116,7 @@ func _input(event: InputEvent) -> void:
 				if not _is_walking:
 					var index: int = 9 if event.physical_keycode == KEY_0 else event.physical_keycode - KEY_1
 					if index < (10 if _second_unit != null else 5):
-						_orbit_focus.z = index * CAR_PITCH
+						_orbit_focus.z = index * car_pitch
 						_radius = 20.0
 						_frame_orbit()
 			KEY_HOME:
@@ -186,15 +199,44 @@ func _load_model(supplied_scene: PackedScene, path: String,
 
 func _place_unit(parent: Node3D) -> void:
 	if _cab != null:
-		_place_car(parent, "Cab", _cab, _cab_lod, _cab_medium, 0.0, CAB_BAYS)
-		_place_car(parent, "RearCab", _cab, _cab_lod, _cab_medium, UNIT_TAIL, CAB_BAYS, true)
+		_place_car(parent, "Cab", _cab, _cab_lod, _cab_medium, 0.0, cab_left_bays, cab_right_bays, true)
+		_place_car(parent, "RearCab", _cab, _cab_lod, _cab_medium,
+			4.0 * car_pitch, cab_left_bays, cab_right_bays, true, true)
 	if _intermediate != null:
 		_place_car(parent, "Intermediate", _intermediate, _intermediate_lod, _intermediate_medium,
-			CAR_PITCH, INTERMEDIATE_BAYS)
+			car_pitch, intermediate_left_bays, intermediate_right_bays)
 		_place_car(parent, "Middle", _intermediate, _intermediate_lod, _intermediate_medium,
-			2.0 * CAR_PITCH, INTERMEDIATE_BAYS)
+			2.0 * car_pitch, intermediate_left_bays, intermediate_right_bays)
 		_place_car(parent, "Fourth", _intermediate, _intermediate_lod, _intermediate_medium,
-			3.0 * CAR_PITCH, INTERMEDIATE_BAYS)
+			3.0 * car_pitch, intermediate_left_bays, intermediate_right_bays)
+
+	if first_car_number > 0:
+		_number_unit(parent)
+
+
+func _number_unit(parent: Node3D) -> void:
+	var first := first_car_number + (CONSIST_CARS.size() if parent == _second_unit else 0)
+	for index: int in CONSIST_CARS.size():
+		var path := "%s-number-%d.png" % [asset_prefix, first + index]
+		if not ResourceLoader.exists(path):
+			continue
+		var texture := load(path) as Texture2D
+		for tier: String in ["", "Mid"]:
+			var model := parent.get_node_or_null(CONSIST_CARS[index] + tier) as Node3D
+			if model != null:
+				_set_plate_texture(model, texture)
+
+
+func _set_plate_texture(model: Node3D, texture: Texture2D) -> void:
+	var plate := model.find_child("Serial_Plates", true, false) as MeshInstance3D
+	if plate == null or plate.mesh == null or plate.mesh.get_surface_count() != 1 or texture == null:
+		return
+	var source := plate.get_active_material(0) as BaseMaterial3D
+	if source == null:
+		return
+	var numbered := source.duplicate(false) as BaseMaterial3D
+	numbered.albedo_texture = texture
+	plate.set_surface_override_material(0, numbered)
 
 
 func _toggle_second_unit() -> void:
@@ -203,12 +245,12 @@ func _toggle_second_unit() -> void:
 	if _second_unit == null:
 		_second_unit = Node3D.new()
 		_second_unit.name = "Unit2"
-		_second_unit.position.z = UNIT_PITCH
+		_second_unit.position.z = 5.0 * car_pitch
 		add_child(_second_unit)
 		_place_unit(_second_unit)
 		_apply_door_opening()
 	else:
-		if _walker.position.z >= UNIT_TAIL + 0.5 * CAR_PITCH:
+		if _walker.position.z >= 4.5 * car_pitch:
 			_status.text = "Вернись к первым пяти вагонам, чтобы расцепить состав"
 			return
 		var second := _second_unit
@@ -230,7 +272,8 @@ func _toggle_second_unit() -> void:
 
 
 func _place_car(parent: Node3D, car_name: String, model: PackedScene, lod: PackedScene,
-		medium: PackedScene, along: float, centers: Array, is_reversed: bool = false) -> void:
+		medium: PackedScene, along: float, left_bays: PackedFloat32Array, right_bays: PackedFloat32Array,
+		has_cab: bool = false, is_reversed: bool = false) -> void:
 	var car := model.instantiate() as Node3D
 	car.name = car_name
 	parent.add_child(car)
@@ -249,20 +292,24 @@ func _place_car(parent: Node3D, car_name: String, model: PackedScene, lod: Packe
 	var hull := StaticBody3D.new()
 	hull.name = "WalkCollision"
 	car.add_child(hull)
-	_shape(hull, Vector3(0, FLOOR_Y - 0.06, 0),
-		Vector3(2.0 * BODY_HALF_WIDTH, 0.12, 2.0 * BODY_HALF_LENGTH))
-	for end: float in [-BODY_HALF_LENGTH, BODY_HALF_LENGTH]:
-		_shape(hull, Vector3(0, FLOOR_Y + 1.15, end),
-			Vector3(2.0 * BODY_HALF_WIDTH, 2.3, 0.14))
+	_shape(hull, Vector3(0, floor_y - 0.06, 0),
+		Vector3(2.0 * body_half_width, 0.12, 2.0 * body_half_length))
+	for end: float in [-body_half_length, body_half_length]:
+		_shape(hull, Vector3(0, floor_y + 0.5 * WALL_HEIGHT, end),
+			Vector3(2.0 * body_half_width, WALL_HEIGHT, 0.14))
+	if has_cab and not is_zero_approx(cab_partition_z):
+		_shape(hull, Vector3(0, floor_y + 0.5 * WALL_HEIGHT, cab_partition_z),
+			Vector3(2.0 * body_half_width, WALL_HEIGHT, 0.086))
 	for side: int in [-1, 1]:
-		var last_edge := -BODY_HALF_LENGTH
+		var centers := left_bays if side < 0 else right_bays
+		var last_edge := -body_half_length
 		for index: int in range(centers.size()):
 			var center: float = centers[index]
-			var edge: float = center - 0.5 * DOOR_WIDTH
+			var edge: float = center - 0.5 * door_width
 			_wall(hull, side, last_edge, edge)
 			_door_bay(car, hull, side, center, index + 1)
-			last_edge = center + 0.5 * DOOR_WIDTH
-		_wall(hull, side, last_edge, BODY_HALF_LENGTH)
+			last_edge = center + 0.5 * door_width
+		_wall(hull, side, last_edge, body_half_length)
 	var light := OmniLight3D.new()
 	car.add_child(light)
 	light.position.y = 2.62
@@ -289,8 +336,8 @@ func _update_lod() -> void:
 		var proxy: Node3D = level.proxy
 		var medium: Node3D = level.get("a_medium")
 		var local := car.to_local(active_camera.global_position)
-		var nearest := local.clamp(Vector3(-BODY_HALF_WIDTH, 0, -BODY_HALF_LENGTH),
-			Vector3(BODY_HALF_WIDTH, 3.665, BODY_HALF_LENGTH))
+		var nearest := local.clamp(Vector3(-body_half_width, 0, -body_half_length),
+			Vector3(body_half_width, roof_y, body_half_length))
 		var distance := local.distance_squared_to(nearest)
 		var full_limit := DETAIL_OUT_SQUARED if car.visible else DETAIL_IN_SQUARED
 		var medium_limit := MEDIUM_IN_SQUARED if proxy.visible else MEDIUM_OUT_SQUARED
@@ -304,28 +351,35 @@ func _update_lod() -> void:
 
 func _wall(hull: StaticBody3D, side: int, from: float, to: float) -> void:
 	var width := to - from
-	_shape(hull, Vector3(side * (BODY_HALF_WIDTH - 0.04), FLOOR_Y + 1.15, (from + to) * 0.5),
-		Vector3(0.08, 2.3, width))
+	if width <= 0.0:
+		return
+	_shape(hull, Vector3(side * (body_half_width - 0.04), floor_y + 0.5 * WALL_HEIGHT, (from + to) * 0.5),
+		Vector3(0.08, WALL_HEIGHT, width))
 
 
 func _door_bay(car: Node3D, hull: StaticBody3D, side: int, center: float, index: int) -> void:
 	var tag := "Door_%s_%02d_" % ["L" if side < 0 else "R", index]
 	var forward := car.find_child(tag + "F", true, false) as Node3D
 	var rear := car.find_child(tag + "R", true, false) as Node3D
-	var barrier := _shape(hull, Vector3(side * (BODY_HALF_WIDTH - 0.04), FLOOR_Y + 1.15, center),
-		Vector3(0.08, 2.3, DOOR_WIDTH))
+	var wall_x := side * (body_half_width - 0.04)
+	var barrier := _shape(hull, Vector3(wall_x, floor_y + 0.5 * door_height, center),
+		Vector3(0.08, door_height, door_width))
+	if door_height < WALL_HEIGHT:
+		var lintel := WALL_HEIGHT - door_height
+		_shape(hull, Vector3(wall_x, floor_y + door_height + 0.5 * lintel, center),
+			Vector3(0.08, lintel, door_width))
 	var has_pair := forward != null and rear != null
 	var bay := {
 		"has_pair": has_pair,
-		"center": to_local(car.to_global(Vector3(side * BODY_HALF_WIDTH, FLOOR_Y, center))),
+		"center": to_local(car.to_global(Vector3(side * body_half_width, floor_y, center))),
 		"barrier": barrier,
 	}
 	if has_pair:
 		bay.merge({
 			"forward": forward, "rear": rear,
 			"forward_start": forward.position, "rear_start": rear.position,
-			"forward_travel": _leaf_offset(car, forward, -LEAF_TRAVEL),
-			"rear_travel": _leaf_offset(car, rear, LEAF_TRAVEL),
+			"forward_travel": _leaf_offset(car, forward, -leaf_travel),
+			"rear_travel": _leaf_offset(car, rear, leaf_travel),
 		})
 	else:
 		_missing_leaves += 1
@@ -339,7 +393,7 @@ func _leaf_offset(car: Node3D, leaf: Node3D, shift: float) -> Vector3:
 
 func _sync_indicators() -> void:
 	var state: int = 0
-	if _door_fraction > 0.1:
+	if _door_fraction > (0.0 if has_red_guard_light else 0.1):
 		state = 2 if _door_target == 0.0 else 1
 	if state != _indicator_state:
 		_indicator_state = state
@@ -360,7 +414,7 @@ func _walker_in_doorway() -> bool:
 	for bay: Dictionary in _bays:
 		var opening: Vector3 = bay.center
 		if bay.has_pair and absf(feet.x - opening.x) < 0.35 \
-				and absf(feet.z - opening.z) < 0.5 * DOOR_WIDTH + 0.25:
+				and absf(feet.z - opening.z) < 0.5 * door_width + 0.25:
 			return true
 	return false
 
@@ -371,7 +425,7 @@ func _build_walker() -> void:
 	_walker.collision_layer = 2
 	_walker.collision_mask = 1
 	add_child(_walker)
-	_walker.position = Vector3(3.0, FLOOR_Y + 0.001, CAB_BAYS[0])
+	_walker.position = Vector3(3.0, floor_y + 0.001, cab_right_bays[0])
 	_walker.rotation.y = PI / 2.0
 	var capsule := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -418,7 +472,7 @@ func _frame_consist() -> void:
 
 
 func _center_z() -> float:
-	return 0.5 * (UNIT_TAIL if _second_unit == null else UNIT_TAIL + UNIT_PITCH)
+	return 0.5 * (4.0 * car_pitch if _second_unit == null else 4.0 * car_pitch + 5.0 * car_pitch)
 
 
 func _build_track() -> void:
@@ -435,11 +489,11 @@ func _build_track() -> void:
 	_box(_ground, Vector3(0, -0.59, center), bed, ballast)
 	_shape(_ground, Vector3(0, -0.59, center), bed)
 	for side: float in [-1.0, 1.0]:
-		var platform := Vector3(side * (PLATFORM_EDGE + 2.25), FLOOR_Y - 0.48, center)
+		var platform := Vector3(side * (platform_edge + 2.25), floor_y - 0.48, center)
 		var deck := Vector3(4.5, 0.96, length)
 		_shape(_ground, platform, deck)
 		_box(_ground, platform, deck, cement)
-		_box(_ground, Vector3(side * (PLATFORM_EDGE + 0.175), FLOOR_Y + 0.003, center),
+		_box(_ground, Vector3(side * (platform_edge + 0.175), floor_y + 0.003, center),
 			Vector3(0.35, 0.006, length), yellow)
 		_box(_ground, Vector3(side * 0.7175, -0.071, center), Vector3(0.074, 0.142, length), steel)
 	var concrete := BoxMesh.new()
@@ -506,7 +560,7 @@ func _build_caption() -> void:
 	var text := VBoxContainer.new()
 	panel.add_child(text)
 	var title := Label.new()
-	title.text = "R211A   /   Проверка модели"
+	title.text = "%s   /   Проверка модели" % inspection_title
 	title.add_theme_font_size_override("font_size", 22)
 	text.add_child(title)
 	_caption = Label.new()
