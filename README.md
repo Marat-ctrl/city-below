@@ -6,7 +6,7 @@
 
 Для обычного запуска используй `main`. Кадры и новые стенды ниже относятся к [сборке разработки](https://github.com/Marat-ctrl/city-below/tree/fleet-r142-r160); её нужно открыть отдельно. В `main` эти модели и новый каталог ещё не включены.
 
-![Платформа линии 1 на Times Square: прибытие поезда, мини-карта и табло](https://raw.githubusercontent.com/Marat-ctrl/city-below/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/screenshots/times-square/02-irt-with-train.jpg)
+![Платформа линии 1 на Times Square: прибытие поезда, мини-карта и табло](https://raw.githubusercontent.com/Marat-ctrl/city-below/509381fb8239cdbdf7b6d145479630838e732fb0/docs/screenshots/times-square/02-irt-with-train.jpg)
 
 ## Запуск
 
@@ -35,7 +35,7 @@
 | R211A | `scenes/r211_preview.tscn` | Цельный кузов, закрытые торцевые двери; сквозного прохода нет. |
 | R211T | `scenes/r211t_preview.tscn` | Сквозной проход по пяти вагонам одной секции. |
 
-[Каталог составов и источники](https://github.com/Marat-ctrl/city-below/blob/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/fleet_catalog.md) · [Обновление R142 и R160](https://github.com/Marat-ctrl/city-below/blob/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/handoff/2026-12-19-r142-r160.md) · [R211: исходники, стенды и проверка](https://github.com/Marat-ctrl/city-below/blob/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/handoff/2026-12-19-fleet.md)
+[Каталог составов и источники](https://github.com/Marat-ctrl/city-below/blob/509381fb8239cdbdf7b6d145479630838e732fb0/docs/fleet_catalog.md) · [Обновление R142 и R160](https://github.com/Marat-ctrl/city-below/blob/509381fb8239cdbdf7b6d145479630838e732fb0/docs/handoff/2026-12-19-r142-r160.md) · [R211: исходники, стенды и проверка](https://github.com/Marat-ctrl/city-below/blob/509381fb8239cdbdf7b6d145479630838e732fb0/docs/handoff/2026-12-19-fleet.md)
 
 ## Скриншоты
 
@@ -43,11 +43,11 @@
 
 | Переход Times Square ↔ Bryant Park | Карта · «Составы» |
 | --- | --- |
-| ![Подземная пересадка к Bryant Park](https://raw.githubusercontent.com/Marat-ctrl/city-below/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/screenshots/times-square/06-east-connector.jpg) | ![Модели поездов и маршруты из меню карты](https://raw.githubusercontent.com/Marat-ctrl/city-below/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/screenshots/fleet/fleet-1920.jpg) |
+| ![Подземная пересадка к Bryant Park](https://raw.githubusercontent.com/Marat-ctrl/city-below/509381fb8239cdbdf7b6d145479630838e732fb0/docs/screenshots/times-square/06-east-connector.jpg) | ![Модели поездов и маршруты из меню карты](https://raw.githubusercontent.com/Marat-ctrl/city-below/509381fb8239cdbdf7b6d145479630838e732fb0/docs/screenshots/fleet/fleet-1920.jpg) |
 | **R142** | **R160B (Siemens)** |
-| ![Новая модель R142](https://raw.githubusercontent.com/Marat-ctrl/city-below/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/screenshots/new-fleet/r142-exterior.jpg) | ![Новая модель R160](https://raw.githubusercontent.com/Marat-ctrl/city-below/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/screenshots/new-fleet/r160-exterior.jpg) |
+| ![Новая модель R142](https://raw.githubusercontent.com/Marat-ctrl/city-below/509381fb8239cdbdf7b6d145479630838e732fb0/docs/screenshots/new-fleet/r142-cab.jpg) | ![Новая модель R160](https://raw.githubusercontent.com/Marat-ctrl/city-below/509381fb8239cdbdf7b6d145479630838e732fb0/docs/screenshots/new-fleet/r160-cab.jpg) |
 
-[Times Square: станции, выходы, проходы и ещё 32 кадра](https://github.com/Marat-ctrl/city-below/blob/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/handoff/2026-12-19-times-square.md) · [Исходное демо линии 1](docs/full-line-1.md)
+[Times Square: станции, выходы, проходы и ещё 32 кадра](https://github.com/Marat-ctrl/city-below/blob/509381fb8239cdbdf7b6d145479630838e732fb0/docs/handoff/2026-12-19-times-square.md) · [Исходное демо линии 1](docs/full-line-1.md)
 
 ## Точность и ограничения
 

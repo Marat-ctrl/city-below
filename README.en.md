@@ -6,7 +6,7 @@ An independent New York City subway simulator in Godot. Take the controls of an 
 
 Use `main` for the standard build. The screenshots and new inspection scenes below are from the [development build](https://github.com/Marat-ctrl/city-below/tree/fleet-r142-r160), which must be opened separately. These trains and the new catalog are not in `main`.
 
-![A line 1 train at Times Square, with the minimap and arrival board](https://raw.githubusercontent.com/Marat-ctrl/city-below/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/screenshots/times-square/02-irt-with-train.jpg)
+![A line 1 train at Times Square, with the minimap and arrival board](https://raw.githubusercontent.com/Marat-ctrl/city-below/509381fb8239cdbdf7b6d145479630838e732fb0/docs/screenshots/times-square/02-irt-with-train.jpg)
 
 ## Quick start
 
@@ -29,7 +29,7 @@ Open an inspection scene and press **F6**. **E** opens the side doors and **Tab*
 | R211A | `scenes/r211_preview.tscn` | Welded body with closed inter-car doors. |
 | R211T | `scenes/r211t_preview.tscn` | Walk through all five cars within one unit. |
 
-[Fleet catalog and sources](https://github.com/Marat-ctrl/city-below/blob/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/fleet_catalog.md) · [R142 and R160 development report](https://github.com/Marat-ctrl/city-below/blob/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/handoff/2026-12-19-r142-r160.md) · [R211 models and test notes](https://github.com/Marat-ctrl/city-below/blob/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/handoff/2026-12-19-fleet.md)
+[Fleet catalog and sources](https://github.com/Marat-ctrl/city-below/blob/509381fb8239cdbdf7b6d145479630838e732fb0/docs/fleet_catalog.md) · [R142 and R160 development report](https://github.com/Marat-ctrl/city-below/blob/509381fb8239cdbdf7b6d145479630838e732fb0/docs/handoff/2026-12-19-r142-r160.md) · [R211 models and test notes](https://github.com/Marat-ctrl/city-below/blob/509381fb8239cdbdf7b6d145479630838e732fb0/docs/handoff/2026-12-19-fleet.md)
 
 ## Screenshots
 
@@ -37,11 +37,11 @@ Station shots were captured in Godot. The train images show the inspection model
 
 | Times Square–Bryant Park passage | Fleet catalog |
 | --- | --- |
-| ![The Bryant Park connector](https://raw.githubusercontent.com/Marat-ctrl/city-below/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/screenshots/times-square/06-east-connector.jpg) | ![The fleet catalog in the map menu](https://raw.githubusercontent.com/Marat-ctrl/city-below/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/screenshots/fleet/fleet-1920.jpg) |
+| ![The Bryant Park connector](https://raw.githubusercontent.com/Marat-ctrl/city-below/509381fb8239cdbdf7b6d145479630838e732fb0/docs/screenshots/times-square/06-east-connector.jpg) | ![The fleet catalog in the map menu](https://raw.githubusercontent.com/Marat-ctrl/city-below/509381fb8239cdbdf7b6d145479630838e732fb0/docs/screenshots/fleet/fleet-1920.jpg) |
 | **R142** | **R160B (Siemens)** |
-| ![Rebuilt R142 model](https://raw.githubusercontent.com/Marat-ctrl/city-below/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/screenshots/new-fleet/r142-exterior.jpg) | ![Rebuilt R160 model](https://raw.githubusercontent.com/Marat-ctrl/city-below/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/screenshots/new-fleet/r160-exterior.jpg) |
+| ![Rebuilt R142 model](https://raw.githubusercontent.com/Marat-ctrl/city-below/509381fb8239cdbdf7b6d145479630838e732fb0/docs/screenshots/new-fleet/r142-cab.jpg) | ![Rebuilt R160 model](https://raw.githubusercontent.com/Marat-ctrl/city-below/509381fb8239cdbdf7b6d145479630838e732fb0/docs/screenshots/new-fleet/r160-cab.jpg) |
 
-[Times Square walkthrough, sources and screenshots](https://github.com/Marat-ctrl/city-below/blob/0a845c1e22f0de4622c8cffc34bd9e0b7b5bbe28/docs/handoff/2026-12-19-times-square.md) · [Original line 1 demo](docs/full-line-1.md)
+[Times Square walkthrough, sources and screenshots](https://github.com/Marat-ctrl/city-below/blob/509381fb8239cdbdf7b6d145479630838e732fb0/docs/handoff/2026-12-19-times-square.md) · [Original line 1 demo](docs/full-line-1.md)
 
 ## Data and limitations
 
