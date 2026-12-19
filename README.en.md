@@ -29,6 +29,8 @@ To run from source, open `project.godot` in **Godot 4.7.2**, wait for the import
 | G | Toggle free flight |
 | Esc / click | Release / capture mouse |
 
+For a longer visual tour, open the [Russian homepage with 104 frames](README.md#станции-в-игре). Every thumbnail opens a full-size screenshot or render.
+
 ## From the street to the platform
 
 | South Ferry | Rector Street |

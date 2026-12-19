@@ -1,6 +1,6 @@
 # Галерея City Below
 
-[На главную](../../README.md) · [Скачать сборку](https://github.com/Marat-ctrl/city-below/releases/tag/v0.1.0-alpha.1)
+[Главная: 104 кадра прямо на странице](../../README.md#станции-в-игре) · [Скачать сборку](https://github.com/Marat-ctrl/city-below/releases/tag/v0.1.0-alpha.1)
 
 ## Кадры из игры
 
