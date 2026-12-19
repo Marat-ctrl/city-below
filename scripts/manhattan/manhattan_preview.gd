@@ -54,6 +54,10 @@ const TIMES_FOUR_TRACKS := {
 const TIMES_PLATFORM_M := 182.0
 const TIMES_PORTAL_HOLD_M := 24.0
 const TIMES_TRACK_BLEND_M := 124.0
+const TIMES_SHUTTLE := "902"
+const SHUTTLE_DOCK_HALF := TIMES_PLATFORM_M*.5
+const SHUTTLE_THROAT_END := SHUTTLE_DOCK_HALF+21.0
+const SHUTTLE_REJOIN := 245.0
 const CAPE := Vector2(40.70078,-74.01419)
 const PLATFORM_Y := 1.09
 const EYE := 1.64
@@ -1027,6 +1031,11 @@ func _line_one_right(route: String, point: Vector3, fallback: Vector3) -> Vector
 
 func _local_spacing(point: Vector3, family: String, route := "", variant := "") -> float:
     if citywide_mode:
+        if route=="GS" and by_id.has(TIMES_SHUTTLE):
+            var local := placements[by_id[TIMES_SHUTTLE]].affine_inverse()*point
+            if local.z>=SHUTTLE_DOCK_HALF and local.z<SHUTTLE_DOCK_HALF+65.0:
+                return lerpf(StationKit.TIMES_SQUARE_SHUTTLE_TRACK_OFFSET,StationKit.TRACK_X,
+                    smoothstep(SHUTTLE_DOCK_HALF,SHUTTLE_DOCK_HALF+65.0,local.z))
         if route=="1" and by_id.has(StationKit.MidtownArt.TIMES):
             var frame := placements[by_id[StationKit.MidtownArt.TIMES]]
             var local := frame.affine_inverse()*point
@@ -1107,6 +1116,13 @@ static func _station_axis_influence(frame: Transform3D, local: Vector3, heading:
 func _platform_axis(point: Vector3, family: String, route := "", heading := Vector3.ZERO, variant := "") -> Vector3:
     var fitted := _station_axis(point,family,route,heading)
     if not citywide_mode: return fitted
+    if route=="GS" and by_id.has(TIMES_SHUTTLE):
+        var shuttle := placements[by_id[TIMES_SHUTTLE]]
+        var local := shuttle.affine_inverse()*point
+        if local.z>=SHUTTLE_DOCK_HALF and local.z<SHUTTLE_REJOIN:
+            # Keep the dock and throat straight, then meet the existing route without a hard side cutoff.
+            local.x *= smoothstep(SHUTTLE_THROAT_END,SHUTTLE_REJOIN,local.z)
+            return shuttle*local
     if route in StationKit.Stillwell.AXIS and by_id.has("D43"):
         var frame := placements[by_id["D43"]]
         var local := frame.affine_inverse()*point
