@@ -21,6 +21,7 @@ const City := preload("res://scripts/manhattan/city_scope.gd")
 
 const TRACK_X := 1.905
 const PLATFORM_Y := 1.0922
+const TIMES_SQUARE_SHUTTLE_TRACK_OFFSET := 28.0 * .3048 * .5 + 1.43
 const ARCHER_TOP_Z := -29.0
 const ARCHER_BOTTOM_Z := -55.0
 const ARCHER_SHAFT_EDGE := 1.53
@@ -289,7 +290,7 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
             for side in [-1,1]:
                 _wall_segment(side, -_length*.5, _length*.5, 2.104, 4.208)
                 if _style == "modern":
-                    _box("large_tile", Vector3(side * (WALL_X - .030), 4.432, 0),
+                    _box("large_tile", Vector3(side * (_arc_half_span() - .15), 4.432, 0),
                         Vector3(.071, .482, _length), _finish)
         else:
             for side in [-1, 1]:
@@ -1364,10 +1365,14 @@ func _liner(side: int) -> void:
         Vector3(.209, top - low, PASSAGE_WIDTH + .03), _finish, true)
 
 
+func _arc_half_span() -> float:
+    return (_wall_x if _stop_id == "902" else WALL_X) + .12
+
+
 func _arc_height(x: float) -> float:
     var rise := 2.79 if _style == "vault" else 1.67
     var base_y := 4.07 if _style == "vault" else 4.49
-    return base_y + rise * sqrt(maxf(0.0, 1.0 - pow(x / (WALL_X + .12), 2)))
+    return base_y + rise * sqrt(maxf(0.0, 1.0 - pow(x / _arc_half_span(), 2)))
 
 
 func _fixture_hanger(x: float, bottom: float, z: float) -> void:
@@ -1375,7 +1380,7 @@ func _fixture_hanger(x: float, bottom: float, z: float) -> void:
     if _stop_id == LineOneArt.WTC:
         top = LineOneArt.WTC_CEILING-.072
     elif _style in ["modern", "vault"]:
-        var half_span := WALL_X + .12
+        var half_span := _arc_half_span()
         var step := half_span / 7.0
         var index := (x + half_span) / step
         var x0 := floorf(index) * step - half_span
@@ -1392,8 +1397,9 @@ func _roof() -> void:
         return
     if _style in ["modern", "vault"]:
         var points: Array[Vector2] = []
+        var half_span := _arc_half_span()
         for n in 15:
-            var x := lerpf(-WALL_X - .12, WALL_X + .12, n / 14.0)
+            var x := lerpf(-half_span, half_span, n / 14.0)
             points.append(Vector2(x, _arc_height(x)))
         for i in points.size() - 1:
             var cross := points[i + 1] - points[i]

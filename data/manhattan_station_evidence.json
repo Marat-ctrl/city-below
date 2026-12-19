@@ -1295,9 +1295,14 @@
     "902": {
       "style": "rebuilt",
       "form": "island",
-      "detail": "Wide curved island simplified in 2021, with a walking branch to Bryant Park.",
+      "tracks": 2,
+      "detail": "One straight island between shuttle tracks 1 and 4, with a walking branch to Bryant Park. The real berth serves six cars; the game deck retains the longer ten-car fit.",
       "color": "#b0ab9e",
       "sources": [
+        {
+          "url": "https://www.wsp.com/en-us/insights/times-square-shuttle-station-prepares-for-reconstruction",
+          "label": "WSP shuttle platform design and nominal 28 ft width"
+        },
         {
           "url": "https://naikgroup.com/project/grand-central-shuttle-ada-upgrade-and-modernization-at-times-square/",
           "label": "Naik design team's modernization and platform photographs"

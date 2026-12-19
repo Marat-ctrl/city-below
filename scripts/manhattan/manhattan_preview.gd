@@ -1052,6 +1052,7 @@ func _local_spacing(point: Vector3, family: String, route := "", variant := "") 
     var stop := String(rule[5])
     var authored := citywide_mode and AuthoredLineOne.supports(stop)
     var scale := AuthoredLineOne.track_offset(stop) if authored else 3.75
+    if citywide_mode and stop == "902": scale = StationKit.TIMES_SQUARE_SHUTTLE_TRACK_OFFSET
     if authored: half = float(AuthoredLineOne.HALF_RAIL_RENDER[stop])
     return lerpf(1.905,scale,1.0-smoothstep(half,half+65.0,absf(local.z)))
 
@@ -2426,6 +2427,9 @@ func _finish(station: Dictionary) -> Dictionary:
         result["queens_widths"] = Vector2(inner,outer)
         result["tracks"] = 4
         if id!=QueensBoulevard.ISLAND_STOP: result["platform_shift"] = outer-StationKit.TRACK_X
+    if citywide_mode and id == "902":
+        result["through_offset"] = StationKit.TIMES_SQUARE_SHUTTLE_TRACK_OFFSET
+        result["platform_shift"] = StationKit.TIMES_SQUARE_SHUTTLE_TRACK_OFFSET - 3.75
     return result
 
 func _attach_station_evidence(model: Node3D, station: Dictionary) -> void:
