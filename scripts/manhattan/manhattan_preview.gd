@@ -18,6 +18,7 @@ const ContinuousEntrance := preload("res://scripts/manhattan/continuous_entrance
 const Passage := preload("res://scripts/manhattan/transfer_kit.gd")
 const TransferPortal := preload("res://scripts/manhattan/transfer_portal.gd")
 const TrainService := preload("res://scripts/manhattan/network_service.gd")
+const StockDisplays := preload("res://scripts/manhattan/network_stock_displays.gd")
 const MapServiceFeed := preload("res://scripts/manhattan/map_service_feed.gd")
 const CityScope := preload("res://scripts/manhattan/city_scope.gd")
 const Arrivals := preload("res://scripts/manhattan/train_eta_widget.gd")
@@ -149,6 +150,8 @@ var daylight: DirectionalLight3D
 var passage_fill: OmniLight3D
 var exit_outdoors := false
 var current_index := -1
+@export var live_stock_by_path: Dictionary = {}
+var stock_displays := StockDisplays.new()
 var network_built := false
 var station_nodes := {}
 var transfer_portals: Dictionary[int,Node3D] = {}
@@ -374,8 +377,16 @@ func _load_network() -> void:
         pelham.attach_stations(placements,by_id)
     _put_widenings_in_cells()
     _index_transfers()
+    var decks: Dictionary = {}
+    var verify_stock := func(_route: String, _path: int, station_id: String, _direction: int,
+            _role: String, car_poses: Array[Transform3D], stock_id: String) -> bool:
+        if not decks.has(station_id): decks[station_id] = _preview_stock_deck(station_id)
+        return PassengerRide.formation_fits_platform(car_poses,decks[station_id],stock_id)
+    var requests := live_stock_by_path if citywide_mode else {}
     traffic.build(lines if citywide_mode else MapServiceFeed.game_lines(lines),stops,project,
-        _rail_level,_platform_axis,_local_spacing,_platform_lead,_allows_track_span,_line_one_path,_line_one_right,_terminal_crossover)
+        _rail_level,_platform_axis,_local_spacing,_platform_lead,_allows_track_span,_line_one_path,_line_one_right,_terminal_crossover,
+        requests,verify_stock)
+    train_draw.set_authored_display(stock_displays.for_service)
     if citywide_mode:
         traffic.enable_spacing()
         borough_map.set_outer_services([],[])
@@ -2409,6 +2420,15 @@ func _build_station_model(index: int, parent: Node3D, bryant_galleries: Dictiona
     parent.add_child(model)
     model.transform = placements[index]
     model.set_lighting_active(false)
+    var finish := _station_model_finish(index,model.global_transform,bryant_galleries)
+    model.build(station,finish)
+    model.set_meta("flight_floor_station",index)
+    return model
+
+
+func _station_model_finish(index: int, frame: Transform3D, bryant_galleries: Dictionary = {}) -> Dictionary:
+    var station: Dictionary = stops[index]
+    var id := String(station.id)
     var finish := _finish(station)
     if not bryant_galleries.is_empty(): finish["bryant_galleries"] = bryant_galleries
     if citywide_mode:
@@ -2438,15 +2458,24 @@ func _build_station_model(index: int, parent: Node3D, bryant_galleries: Dictiona
         if StationKit.East53.supports(id):
             finish["east_53_mezzanine"] = true
         if id==StationKit.East53.IND:
-            finish["east_53_side_exit"] = StreetBuilder.east_53_side_exit(model.global_transform)
+            finish["east_53_side_exit"] = StreetBuilder.east_53_side_exit(frame)
         if CityScope.is_archer_deck(id):
             finish["archer_deck"] = -1 if station.has("public_stop_id") else 1
             finish["jamaica_mezzanine"] = id in [CityScope.JAMAICA_UPPER,CityScope.JAMAICA_LOWER]
             finish["city_walk"] = false
-    if authored: finish["linked_street_art"] = _authored_entries.has(id)
-    model.build(station,finish)
-    model.set_meta("flight_floor_station",index)
-    return model
+    if citywide_mode and AuthoredLineOne.supports(id): finish["linked_street_art"] = _authored_entries.has(id)
+    return finish
+
+
+func _preview_stock_deck(station_id: String) -> Dictionary:
+    var index := int(by_id.get(station_id,-1))
+    if index < 0 or AuthoredLineOne.supports(station_id):
+        return {}
+    var reference := StationKit.new()
+    var frame: Transform3D = placements[index]
+    var geometry := reference.preview_boarding_geometry(stops[index],_station_model_finish(index,frame),frame)
+    reference.free()
+    return geometry
 
 
 func _walkable_transfer_targets(index: int) -> Array[int]:

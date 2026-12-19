@@ -219,66 +219,7 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     _shadow_anchor = Vector3.INF
     _last_light_view = Vector3.INF
     _label_count = 0
-    _name = str(station.get("name", station.get("stop_name", "Station")))
-    var id := str(station.get("id", station.get("stop_id", "")))
-    _stop_id = id
-    _routes = _normalize_routes(station.get("routes", profile.get("routes", [])))
-    _style = _choose_style(station, profile, id)
-    _setting = _deck_setting(station, profile)
-    _form = str(profile.get("form", "side"))
-    _newkirk_headhouse = bool(profile.get("newkirk_headhouse",false))
-    _brighton_public_z = float(profile.get("brighton_local_street",INF))
-    _lenox_145_sills = profile.get("lenox_145_sills",{})
-    var culver := bool(profile.get("culver_tracks",false))
-    _open_four_tracks = bool(profile.get("brighton_tracks",false)) or (culver and _style=="elevated")
-    _four_track_widths = profile.get("four_track_widths",Vector2.ZERO)
-    _subway_four_tracks = bool(profile.get("fourth_tracks",false)) or (culver and _style!="elevated") or _four_track_widths.x>0.0
-    _carroll_tracks = culver and id=="F21"
-    _pelham_tracks = bool(profile.get("pelham_tracks",profile.get("reversible_center",false)))
-    _willets_center = float(profile.get("willets_center",NAN))
-    _flushing_flyover = float(profile.get("flushing_flyover",0.0))
-    _flushing_flyover_x = float(profile.get("flushing_flyover_x",0.0))
-    _platform_shift = float(profile.get("platform_shift",0.0))
-    _edge_x = EDGE_X+_platform_shift
-    _wall_x = WALL_X+_platform_shift
-    _landing_x = LANDING_X if _subway_four_tracks or culver else LANDING_X+_platform_shift
-    _track_offset = float(profile.get("through_offset",1.905))
-    _bypass_offset = float(profile.get("bypass_offset",0.0))
-    if _four_track_widths.x>0.0:
-        if _form=="dual":
-            _track_offset = _four_track_widths.x
-            _edge_x = _four_track_widths.x+1.43
-            _wall_x = _four_track_widths.y-1.43
-            _platform_shift = (_wall_x+_edge_x)*.5-5.28
-        else:
-            _track_offset = _four_track_widths.y
-            _bypass_offset = _four_track_widths.x
-            _landing_x = LANDING_X+_platform_shift
-    if _pelham_tracks and _form=="dual":
-        _edge_x = 1.43
-        _wall_x = _track_offset-1.43
-        _platform_shift = (_wall_x+_edge_x)*.5-5.28
-    _continuous_band = bool(profile.get("continuous_band",true))
-    _connector_open = bool(profile.get("connector_open",true))
-    _column_free = bool(profile.get("column_free",false))
-    if _form == "island" and _track_offset < 3.4:
-        _form = "side"
-    if _style == "elevated" and not (_open_four_tracks or _pelham_tracks):
-        _form = "side"
-    set_meta("stair_bounds",[])
-    _raised_passage = _subway_four_tracks and (_form=="dual" or _carroll_tracks) and _connector_open
-    _west_fourth_lower = bool(profile.get("west_fourth_mezzanine",false)) and _stop_id==WestFourth.LOWER
-    _west_fourth_upper = bool(profile.get("west_fourth_mezzanine",false)) and _stop_id==WestFourth.UPPER
-    _east_53_irt = bool(profile.get("east_53_mezzanine",false)) and _stop_id==East53.LOCAL
-    _east_53_ind = bool(profile.get("east_53_mezzanine",false)) and _stop_id==East53.IND
-    _bryant_galleries = profile.get("bryant_galleries",{}) if _stop_id==BryantGalleries.STATION else {}
-    _crosswalk = _connector_open and profile.get("city_walk",false) and not _raised_passage and not _west_fourth_lower \
-        and not _east_53_ind and not profile.get("no_platform_crossover",false)
-    _archer_deck = int(profile.get("archer_deck",0))
-    _jamaica_mezzanine = bool(profile.get("jamaica_mezzanine",false))
-    var nominal := 166.0 if _is_numbered() else 182.0
-    _length = clampf(float(profile.get("platform_m", profile.get("length", station.get("platform_m", nominal)))), 145.0, 187.0)
-    _stagger = float(profile.get("platform_stagger_m",0.0))
+    var id := _configure_boarding_geometry(station,profile)
     _choose_palette(station, profile, id)
 
     if _stop_id == "D43":
@@ -380,6 +321,80 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     elif has_meta("station_art"):
         remove_meta("station_art")
 
+
+
+func _configure_boarding_geometry(station: Dictionary, profile: Dictionary) -> String:
+    _name = str(station.get("name", station.get("stop_name", "Station")))
+    var id := str(station.get("id", station.get("stop_id", "")))
+    _stop_id = id
+    _routes = _normalize_routes(station.get("routes", profile.get("routes", [])))
+    _style = _choose_style(station, profile, id)
+    _setting = _deck_setting(station, profile)
+    _form = str(profile.get("form", "side"))
+    _newkirk_headhouse = bool(profile.get("newkirk_headhouse",false))
+    _brighton_public_z = float(profile.get("brighton_local_street",INF))
+    _lenox_145_sills = profile.get("lenox_145_sills",{})
+    var culver := bool(profile.get("culver_tracks",false))
+    _open_four_tracks = bool(profile.get("brighton_tracks",false)) or (culver and _style=="elevated")
+    _four_track_widths = profile.get("four_track_widths",Vector2.ZERO)
+    _subway_four_tracks = bool(profile.get("fourth_tracks",false)) or (culver and _style!="elevated") or _four_track_widths.x>0.0
+    _carroll_tracks = culver and id=="F21"
+    _pelham_tracks = bool(profile.get("pelham_tracks",profile.get("reversible_center",false)))
+    _willets_center = float(profile.get("willets_center",NAN))
+    _flushing_flyover = float(profile.get("flushing_flyover",0.0))
+    _flushing_flyover_x = float(profile.get("flushing_flyover_x",0.0))
+    _platform_shift = float(profile.get("platform_shift",0.0))
+    _edge_x = EDGE_X+_platform_shift
+    _wall_x = WALL_X+_platform_shift
+    _landing_x = LANDING_X if _subway_four_tracks or culver else LANDING_X+_platform_shift
+    _track_offset = float(profile.get("through_offset",1.905))
+    _bypass_offset = float(profile.get("bypass_offset",0.0))
+    if _four_track_widths.x>0.0:
+        if _form=="dual":
+            _track_offset = _four_track_widths.x
+            _edge_x = _four_track_widths.x+1.43
+            _wall_x = _four_track_widths.y-1.43
+            _platform_shift = (_wall_x+_edge_x)*.5-5.28
+        else:
+            _track_offset = _four_track_widths.y
+            _bypass_offset = _four_track_widths.x
+            _landing_x = LANDING_X+_platform_shift
+    if _pelham_tracks and _form=="dual":
+        _edge_x = 1.43
+        _wall_x = _track_offset-1.43
+        _platform_shift = (_wall_x+_edge_x)*.5-5.28
+    _continuous_band = bool(profile.get("continuous_band",true))
+    _connector_open = bool(profile.get("connector_open",true))
+    _column_free = bool(profile.get("column_free",false))
+    if _form == "island" and _track_offset < 3.4:
+        _form = "side"
+    if _style == "elevated" and not (_open_four_tracks or _pelham_tracks):
+        _form = "side"
+    set_meta("stair_bounds",[])
+    _raised_passage = _subway_four_tracks and (_form=="dual" or _carroll_tracks) and _connector_open
+    _west_fourth_lower = bool(profile.get("west_fourth_mezzanine",false)) and _stop_id==WestFourth.LOWER
+    _west_fourth_upper = bool(profile.get("west_fourth_mezzanine",false)) and _stop_id==WestFourth.UPPER
+    _east_53_irt = bool(profile.get("east_53_mezzanine",false)) and _stop_id==East53.LOCAL
+    _east_53_ind = bool(profile.get("east_53_mezzanine",false)) and _stop_id==East53.IND
+    _bryant_galleries = profile.get("bryant_galleries",{}) if _stop_id==BryantGalleries.STATION else {}
+    _crosswalk = _connector_open and profile.get("city_walk",false) and not _raised_passage and not _west_fourth_lower \
+        and not _east_53_ind and not profile.get("no_platform_crossover",false)
+    _archer_deck = int(profile.get("archer_deck",0))
+    _jamaica_mezzanine = bool(profile.get("jamaica_mezzanine",false))
+    var nominal := 166.0 if _is_numbered() else 182.0
+    _length = clampf(float(profile.get("platform_m", profile.get("length", station.get("platform_m", nominal)))), 145.0, 187.0)
+    _stagger = float(profile.get("platform_stagger_m",0.0))
+    return id
+
+
+func preview_boarding_geometry(station: Dictionary, profile: Dictionary, frame: Transform3D) -> Dictionary:
+    _configure_boarding_geometry(station, profile)
+    if _stop_id == "D43":
+        _form = "terminal"
+        _crosswalk = true
+    if _crosswalk:
+        _store_stair_bounds()
+    return _boarding_geometry(frame)
 
 func _process(_delta: float) -> void:
     if is_visible_in_tree():
@@ -511,7 +526,11 @@ func _make_lighting() -> void:
 
 
 func boarding_geometry() -> Dictionary:
-    var geometry := {"stair_bounds":get_meta("stair_bounds",[]),"frame":global_transform,
+    return _boarding_geometry(global_transform)
+
+
+func _boarding_geometry(frame: Transform3D) -> Dictionary:
+    var geometry := {"stair_bounds":get_meta("stair_bounds",[]),"frame":frame,
         "form":_form,"edge":_track_offset-1.43 if _form=="island" else _edge_x,
         "island_edge":maxf(0.0,_bypass_offset-1.43),"outer":_wall_x,"half_length":.5*_length}
     if _stagger>0.0: geometry["stagger_m"] = _stagger
@@ -1026,12 +1045,17 @@ func _deck(kind: String, at: Vector3, size: Vector3, tint: Color, solid := false
             _station_slab(kind,Vector3((left+right)*.5,at.y,(first+last)*.5),Vector3(right-left,size.y,last-first),tint,solid)
         left = x+WELL_HALF
 
+func _store_stair_bounds() -> void:
+    var z := _hall_z()
+    set_meta("stair_bounds",_stair_centres().map(func(x: float) -> Rect2:
+        return Rect2(x-WELL_HALF-.08,z-HALL_HALF-.1,2*WELL_HALF+.16,RUN+2*HALL_HALF+.1)))
+
+
 func _platform_subway() -> void:
     var z := _hall_z()
     var y := Stillwell.MOUTH.y if _stop_id=="D43" else SUBWAY_FLOOR
     var centres := _stair_centres()
-    set_meta("stair_bounds",centres.map(func(x: float) -> Rect2:
-        return Rect2(x-WELL_HALF-.08,z-HALL_HALF-.1,2*WELL_HALF+.16,RUN+2*HALL_HALF+.1)))
+    _store_stair_bounds()
     var left := East53.LOCAL_MOUTH_X if _east_53_irt else float(centres[0])-WELL_HALF
     var right := LANDING_X if _form != "side" else float(centres[-1])+WELL_HALF
     if _stop_id=="D43": right = Stillwell.MOUTH.x
