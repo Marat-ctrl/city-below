@@ -41,7 +41,7 @@ func _run() -> void:
 	_check(metro.opened and not metro._minimap.is_visible_in_tree(), "full map keeps minimap hidden")
 	var grid := fleet_page.find_child("FleetCards", true, false) as GridContainer
 	_check(grid.columns == 5, "Full HD lays out five cards in one row")
-	for name: String in ["R62A", "R211A", "R211T", "R142", "R160B"]:
+	for name: String in ["R62A", "R211A", "R211T", "R142", "R160B", "R179", "R188"]:
 		var card := grid.get_node_or_null(name)
 		_check(card != null, "%s has its own card" % name)
 		if card == null:
@@ -61,7 +61,7 @@ func _run() -> void:
 	metro._place_minimap()
 	await process_frame
 	await process_frame
-	_check(grid.columns == 5, "1280 × 720 displays all five models in one row")
+	_check(grid.columns == 5, "1280 × 720 keeps five readable columns")
 	var last := grid.get_node_or_null("R160B") as Control
 	_check(last != null and last.get_rect().end.x <= grid.size.x + 0.1,
 		"1280 × 720 keeps the rightmost card within the scroll page")
@@ -75,7 +75,7 @@ func _run() -> void:
 	await process_frame
 	_check(grid.columns == 2 and grid.get_parent() is ScrollContainer,
 		"narrower windows use two scrollable columns")
-	for name: String in ["R211A", "R211T", "R142", "R160B"]:
+	for name: String in ["R211A", "R211T", "R142", "R160B", "R179", "R188"]:
 		var joint := grid.get_node(name).find_child("InsetView", true, false)
 		_check(joint != null and (joint.get_child(0) as TextureRect).texture != null
 			and joint.size.x > 0 and joint.size.y > 0,

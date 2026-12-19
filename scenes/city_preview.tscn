@@ -27,7 +27,11 @@ live_stock_by_path = {
 "C:0": "R211A",
 "D:0": "R211A",
 "H:0": "R211A",
-"G:0": "R211T"
+"G:0": "R211T",
+"J:0": "R179",
+"Z:0": "R179",
+"7:0": "R188",
+"7X:0": "R188"
 }
 
 [node name="Transit" type="Node3D" parent="."]

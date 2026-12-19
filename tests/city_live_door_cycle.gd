@@ -25,7 +25,8 @@ func _run() -> void:
     city.set_process(false)
     city.set_physics_process(false)
     for probe: Array in [["127","2","R142"],["D19","F","R160B"],
-            ["A42","A","R211A"],["G24","G","R211T"]]:
+            ["A42","A","R211A"],["G24","G","R211T"],["M21","J","R179"],["M21","Z","R179"],
+            ["723","7","R188"],["723","7X","R188"]]:
         _check_stop(city,probe[0],probe[1],probe[2])
     _check_visual_only(city.train_draw)
     print("Ordinary-game door cycles: %d/%d." % [checked-failures,checked])
@@ -52,12 +53,18 @@ func _check_stop(city: Node3D, station: String, route: String, model: String) ->
     expect(row.get("station_id") == station and row.get("dwell",false),model+" is physically dwelling")
     if row.is_empty(): return
     var eye: Vector3 = row.car_samples[0].position+Vector3(3.0,1.65,0)
+    for car: Dictionary in row.car_samples:
+        var pose := Transform3D(car.basis,car.position)
+        var side: int = city._visual_station_door_side(row,pose)
+        if side != 0:
+            eye = pose.origin+pose.basis.x*side*3.0+Vector3.UP*1.65
+            break
     city.body.global_position = eye-Vector3.UP*1.65
     city.camera.global_position = eye
     city.camera.make_current()
     for _step: int in 16:
         city._render_station_trains(.075)
-    expect(_leaf_travel(city.train_draw,run.id) > .3,model+" actually moves a door leaf from the ground camera")
+    expect(_leaf_travel(city.train_draw,run.id) > .3,model+" "+route+" at "+station+" actually moves a door leaf from the ground camera")
     if model != "R142": return
     city.train_draw.clear()
     city.fly_camera.global_position = eye

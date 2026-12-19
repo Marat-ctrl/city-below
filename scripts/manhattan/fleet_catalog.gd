@@ -43,6 +43,22 @@ const FLEET := [
 		"source": "https://www.flickr.com/photos/mtaphotos/55368738471/",
 		"source_label": "Источник: MTA",
 	},
+	{
+		"id": "R179", "image": "r179.jpg", "inset": "r179-interior.jpg", "status": "Не назначен",
+		"description": "Стальные вагоны Bombardier с закрытыми торцами",
+		"game": "Нет назначений в текущей сцене.",
+		"real": "На J и Z используются восьмивагонные составы.",
+		"source": "https://www.mta.info/document/152001#page=9",
+		"source_label": "Источник: MTA",
+	},
+	{
+		"id": "R188", "image": "r188.jpg", "inset": "r188-interior.jpg", "status": "Не назначен",
+		"description": "Одиннадцативагонный Kawasaki для Flushing Line",
+		"game": "Нет назначений в текущей сцене.",
+		"real": "Локальный и экспресс-маршруты 7.",
+		"source": "https://global.kawasaki.com/en/corp/newsroom/news/detail/new_york_city_transit_to_order_new_model_subway_cars.html",
+		"source_label": "Источник: Kawasaki",
+	},
 ]
 
 var _cards: GridContainer
@@ -73,14 +89,16 @@ func build() -> void:
 		var row := entry.duplicate()
 		if assigned_routes.has(row.id):
 			row.status = "В сети"
-			row.game = "Ходит по городскому расписанию: %s. Стенд F6 тоже доступен." % ", ".join(assigned_routes[row.id])
+			row.game = "Ходит по городскому расписанию: %s." % ", ".join(assigned_routes[row.id])
+			if row.id in ["R142", "R160B", "R211A", "R211T"]:
+				row.game += " Стенд F6 тоже доступен."
 		_cards.add_child(_card(row))
 
 
 func place(view_size: Vector2, factor: float) -> void:
 	if _cards == null:
 		return
-	_cards.columns = FLEET.size() if view_size.x >= 1200.0 else (2 if view_size.x >= 830.0 else 1)
+	_cards.columns = 5 if view_size.x >= 1200.0 else (2 if view_size.x >= 830.0 else 1)
 	for axis: String in ["h", "v"]:
 		_cards.add_theme_constant_override(axis + "_separation", roundi(12.0 * factor))
 	for picture: TextureRect in _pictures:
