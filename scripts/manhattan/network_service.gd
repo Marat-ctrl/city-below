@@ -221,7 +221,7 @@ func _check_stock_legs(corridor: Corridor, legs: Array[Dictionary], required: Ar
         validate_call: Callable, report: Dictionary) -> void:
     report.reason = ""
     var seen := {}
-    var reversed_at := {}
+    var checked_turnbacks := {}
     for leg: Dictionary in legs:
         var station := String(leg.get("station_id",""))
         var direction := int(leg.direction)
@@ -251,17 +251,25 @@ func _check_stock_legs(corridor: Corridor, legs: Array[Dictionary], required: Ar
                         "from_m":centre,"to_m":end})
                     if String(report.reason).is_empty(): report.reason = "incomplete_running_rail"
             Leg.TURNBACK:
-                if _has_terminal_road(corridor,station) and _rail_covers(corridor,at):
-                    reversed_at[station] = true
+                checked_turnbacks[station] = true
+                if not _has_terminal_road(corridor,station) or not _rail_covers(corridor,at):
+                    _stock_turnback_issue(report,station,"missing_physical_turnback")
+            Leg.OFFSTAGE:
+                checked_turnbacks[station] = true
+                _stock_turnback_issue(report,station,"offstage_reversal")
     for terminal: Variant in [required[0],required[-1]]:
-        if terminal not in corridor.terminuses or reversed_at.has(terminal): continue
-        report.rail_issues.append({"reason":"missing_physical_turnback","station_id":terminal})
-        if String(report.reason).is_empty(): report.reason = "missing_physical_turnback"
+        if terminal not in corridor.terminuses or checked_turnbacks.has(terminal): continue
+        _stock_turnback_issue(report,String(terminal),"missing_physical_turnback")
     for station: Variant in required:
         for direction in [-1,1]:
             if seen.has([String(station),direction]): continue
             report.failed_calls.append({"station_id":station,"direction":direction,"reason":"missing_call"})
             if String(report.reason).is_empty(): report.reason = "missing_verified_call"
+
+
+func _stock_turnback_issue(report: Dictionary, station: String, reason: String) -> void:
+    report.rail_issues.append({"reason":reason,"station_id":station})
+    if String(report.reason).is_empty(): report.reason = reason
 
 
 func enable_spacing(seed := true) -> void:

@@ -18,22 +18,31 @@ func expect(ok: bool, label: String) -> void:
         print("FAIL ",label)
 
 
-func make_service(route: String, request := {}, fit := Callable(), terminal := false) -> RefCounted:
+func make_service(route: String, request := {}, fit := Callable(), terminals := "physical") -> RefCounted:
     var service = Service.new()
     var stops := [
-        {"id":"A","lat":90.0 if terminal else 120.0,"lon":0.0,"routes":[route]},
+        {"id":"A","lat":120.0 if terminals == "crop" else 90.0,"lon":0.0,"routes":[route]},
         {"id":"B","lat":640.0,"lon":0.0,"routes":[route]},
-        {"id":"C","lat":1140.0 if terminal else 1120.0,"lon":0.0,"routes":[route]},
+        {"id":"C","lat":1120.0 if terminals == "crop" else 1140.0,"lon":0.0,"routes":[route]},
     ]
     var lines := [{"id":route,"paths":[[[0,0],[600,0],[1230,0]]],
-        "turnback_stops":["A","C"] if terminal else [],"path_call_ids":{0:["A","B","C"]}}]
+        "turnback_stops":[] if terminals == "crop" else ["A","C"],"path_call_ids":{0:["A","B","C"]}}]
     var project := func(lat: float,lon: float) -> Vector3: return Vector3(lon,0,lat)
     var elevation := func(_lat: float,_lon: float,_route: String) -> float: return 0.0
-    if request.is_empty():
-        service.build(lines,stops,project,elevation)
-    else:
-        service.call("build",lines,stops,project,elevation,Callable(),Callable(),Callable(),
-            Callable(),Callable(),Callable(),Callable(),request,fit)
+    var turnouts: Array[Dictionary] = []
+    if terminals == "physical":
+        turnouts = [
+            {"station_id":"A","berth_key":"fixture:A","orient_away_from_berth":true,
+                "diagonals":[PackedVector3Array([Vector3(-2,0,205),Vector3(2,0,250)]),
+                    PackedVector3Array([Vector3(2,0,205),Vector3(-2,0,250)])]},
+            {"station_id":"C","berth_key":"fixture:C","orient_away_from_berth":true,
+                "diagonals":[PackedVector3Array([Vector3(-2,0,1025),Vector3(2,0,980)]),
+                    PackedVector3Array([Vector3(2,0,1025),Vector3(-2,0,980)])]},
+        ]
+    service.build(lines,stops,project,elevation,Callable(),
+        func(_point: Vector3,_family: String) -> float: return 2.0,
+        Callable(),Callable(),Callable(),Callable(),
+        func(_route: String) -> Array[Dictionary]: return turnouts,request,fit)
     return service
 
 
@@ -133,7 +142,12 @@ func run() -> void:
     expect(short.stock_path_reports()["A:0"].reason == "platform_fit" and
         short.stock_path_reports()["A:0"].failed_calls.size() == 2,
         "an unsafe station holds the entire candidate path and records both directions")
-    var no_switch := make_service("2",{"2:0":"R142"},allow_fixture,true)
+    var truncated := make_service("2",{"2:0":"R142"},allow_fixture,"crop")
+    var rollback: Dictionary = truncated.stock_path_reports()["2:0"]
+    expect(not rollback.accepted and rollback.active_model == "R62A"
+        and rollback.rail_issues.any(func(issue: Dictionary) -> bool: return issue.reason == "offstage_reversal"),
+        "reachable platforms do not authorize a train that reverses outside modeled rail")
+    var no_switch := make_service("2",{"2:0":"R142"},allow_fixture,"logical")
     expect(no_switch.stock_path_reports()["2:0"].reason == "missing_physical_turnback",
         "logical terminal side switching does not certify a live replacement")
     print("Network stock adapter: %d checks, %d failures." % [checks,failures])

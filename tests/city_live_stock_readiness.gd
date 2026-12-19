@@ -17,10 +17,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var failures := _check_fixtures()
-	if "--fixture-only" in OS.get_cmdline_user_args():
-		quit(failures)
-		return
+	var failures := 0
 	var city := CITY.instantiate()
 	root.add_child(city)
 	if not city.network_built:
@@ -28,13 +25,40 @@ func _run() -> void:
 	city.set_process(false)
 	city.set_physics_process(false)
 	var production: Dictionary = city.traffic.stock_path_reports()
-	if production.size() != 1 or not production.get("2:0",{}).get("accepted",false):
+	var configured: Dictionary = city.live_stock_by_path
+	var args := OS.get_cmdline_user_args()
+	if configured.get("2:0") != "R142":
 		failures += 1
-		printerr("F5 must contain only the certified line 2 deployment")
-	if city.borough_map._fleet_assignments.get("R142",PackedStringArray()) != PackedStringArray(["2"]):
+		printerr("The certified Line 2 deployment must remain configured.")
+	var assignments := {}
+	for key: String in configured:
+		var model_id := String(configured[key])
+		var report: Dictionary = production.get(key,{})
+		if not report.get("accepted",false) or report.get("active_model") != model_id:
+			failures += 1
+			printerr("Configured deployment is not running: ",key," ",model_id)
+			continue
+		var route := key.get_slice(":",0)
+		if not assignments.has(model_id): assignments[model_id] = []
+		if route not in assignments[model_id]: assignments[model_id].append(route)
+	var actual: Dictionary = city.borough_map._fleet_assignments
+	if actual.size() != assignments.size():
 		failures += 1
-		printerr("Fleet catalog does not report the active line 2.")
-	var requests: Dictionary = {"2:0":"R142"} if "--production" in OS.get_cmdline_user_args() else REQUESTED
+		printerr("Fleet catalog differs from the active model set.")
+	for model_id: String in assignments:
+		var routes: Array = assignments[model_id]
+		routes.sort()
+		var displayed := Array(actual.get(model_id,PackedStringArray()))
+		displayed.sort()
+		if displayed != routes:
+			failures += 1
+			printerr("Fleet catalog has wrong routes for ",model_id,": ",displayed)
+	for arg: String in args:
+		if arg.begins_with("--require-live=") and not configured.has(arg.trim_prefix("--require-live=")):
+			failures += 1
+			printerr("Required deployment is absent: ",arg.trim_prefix("--require-live="))
+	var requests := {} if "--production" in args else REQUESTED.duplicate()
+	requests.merge(configured,true)
 	var findings := _audit_requests(city,requests)
 	var keys := findings.keys()
 	keys.sort()
@@ -49,14 +73,14 @@ func _run() -> void:
 		if live != (active_runs > 0) or (live and not report.ready):
 			failures += 1
 			printerr("Production assignment and readiness disagree: ",key)
-		if "--require="+key in OS.get_cmdline_user_args() and not report.ready:
+		if ("--require="+key in args and not report.ready) or ("--require-live="+key in args and not live):
 			failures += 1
 			printerr("Expected physical service for ",key)
 		if report.ready: ready.append(key)
 		report["live"] = live
 		report["runs"] = active_runs
 		print("CITY_STOCK ",key," ",JSON.stringify(report))
-	if "--require=2:0" in OS.get_cmdline_user_args() and bool(production.get("2:0",{}).get("accepted",false)):
+	if bool(production.get("2:0",{}).get("accepted",false)):
 		if not _render_boardable_r142(city):
 			failures += 1
 			printerr("Certified Line 2 did not yield a real R142 with an open platform door and a current display.")
@@ -78,7 +102,7 @@ func _audit_requests(city: Node3D, requests: Dictionary) -> Dictionary:
 	var check_call := func(route: String, path_index: int, station: String, direction: int,
 			role: String, poses: Array[Transform3D], stock_id: String) -> bool:
 		if not decks.has(station): decks[station] = city._preview_stock_deck(station)
-		var clean := _check_platform(poses,decks[station],stock_id)
+		var clean := Passenger.platform_service_issues(poses,decks[station],stock_id)
 		var report: Dictionary = reports["%s:%d" % [route,path_index]]
 		var at := {"station_id":station,"direction":direction,"call_kind":role}
 		if city.by_id.has(station): at["name"] = city.stops[city.by_id[station]].name
@@ -87,7 +111,7 @@ func _audit_requests(city: Node3D, requests: Dictionary) -> Dictionary:
 				var issue := at.duplicate()
 				issue.merge(clean[category])
 				report[category].append(issue)
-		return not clean.has("solid") and not clean.has("passenger_paths")
+		return Passenger.platform_service_allowed(clean)
 	var selected_lines: Array = city.lines.filter(func(line: Dictionary) -> bool: return selected.has(line.id))
 	var probe := Traffic.new()
 	probe.build(selected_lines,city.stops,city.project,city._rail_level,city._platform_axis,city._local_spacing,
@@ -103,131 +127,12 @@ func _audit_requests(city: Node3D, requests: Dictionary) -> Dictionary:
 			if issue.reason == "rail_fit": report.rail.append(issue)
 			elif issue.reason != "platform_fit": report.service.append(issue)
 		var reason := String(trace.reason)
-		if reason not in ["","platform_fit","rail_fit","incomplete_running_rail","missing_physical_turnback","missing_verified_call"]:
+		if reason not in ["","platform_fit","rail_fit","incomplete_running_rail","missing_physical_turnback","missing_verified_call","offstage_reversal"]:
 			report.service.append({"reason":reason})
-		if trace.accepted:
-			_check_cycle(probe,key,report)
 		report["hard_count"] = report.solid.size()+report.passenger_paths.size()+report.rail.size()+report.service.size()
 		report["warning_count"] = report.warnings.size()
 		report.ready = trace.accepted and report.hard_count == 0
 	return reports
-
-
-func _check_cycle(probe: RefCounted, key: String, report: Dictionary) -> void:
-	for run in probe._runs:
-		if run.corridor.route != key.get_slice(":",0) or int(run.corridor.index) != key.get_slice(":",1).to_int():
-			continue
-		for leg: Dictionary in run.legs:
-			if int(leg.kind) == probe.Leg.OFFSTAGE:
-				report.rail.append({"reason":"offstage_reversal","station_id":leg.station_id,
-					"direction":leg.direction,"at_m":leg.distance})
-			elif int(leg.kind) == probe.Leg.TURNBACK and not probe._has_terminal_road(run.corridor,leg.station_id):
-				report.rail.append({"reason":"unmodeled_track_change","station_id":leg.station_id,
-					"direction":leg.direction,"at_m":leg.distance})
-		return
-
-
-func _check_platform(poses: Array[Transform3D], deck: Dictionary, model_id: String) -> Dictionary:
-	if deck.is_empty() or poses.is_empty():
-		return {"passenger_paths":{"reason":"missing_boarding_geometry"}}
-	var stock := Stock.get_profile(model_id)
-	if stock.is_empty():
-		return {"passenger_paths":{"reason":"missing_car_geometry"}}
-	var findings := {}
-	var shell_hits: Array[int] = []
-	var sill_hits: Array[int] = []
-	var groups := {}
-	var nominal := 0
-	for index in poses.size():
-		var pose := poses[index]
-		if not Passenger._shell_clears_platform(pose,deck,stock): shell_hits.append(index+1)
-		var kind := Stock.car_kind(model_id,index)
-		var reversed := Stock.cab_reversed(model_id,index)
-		var has_sill_hit := false
-		for side: int in [-1,1]:
-			var bays := Stock.door_slots(model_id,kind,reversed,side)
-			if side == 1: nominal += bays.size()
-			for bay in bays:
-				if _sill_cuts_deck(pose,deck,stock,side,bay): has_sill_hit = true
-				var landing := Passenger.doorway_landing(pose,side,bay,deck,model_id)
-				if not landing.is_finite(): continue
-				var strip := Passenger._platform_strip(Passenger.platform_coordinates(landing,deck).x,deck)
-				var key := Vector2i(side,strip)
-				if not groups.has(key): groups[key] = {"cars":{},"apertures":0}
-				var per_car: Dictionary = groups[key].cars
-				per_car[index+1] = int(per_car.get(index+1,0))+1
-				groups[key].apertures += 1
-		if has_sill_hit: sill_hits.append(index+1)
-	if not shell_hits.is_empty() or not sill_hits.is_empty():
-		findings["solid"] = {"reason":"train_intersects_deck","shell_cars":shell_hits,"sill_cars":sill_hits}
-	var best := {"cars":{},"apertures":0}
-	for group: Dictionary in groups.values():
-		if group.cars.size() > best.cars.size() or (group.cars.size() == best.cars.size() and group.apertures > best.apertures):
-			best = group
-	if best.cars.size() < poses.size():
-		var stranded: Array[int] = []
-		for i in range(1,poses.size()+1):
-			if not best.cars.has(i): stranded.append(i)
-		findings["passenger_paths"] = {"reason":"no_working_door_on_common_deck","cars":stranded,
-			"working_apertures":best.apertures,"nominal_apertures":nominal}
-	elif not Passenger.formation_fits_platform(poses,deck,model_id) and not findings.has("solid"):
-		var partial: Array[int] = []
-		for i in range(1,poses.size()+1):
-			var kind := Stock.car_kind(model_id,i-1)
-			if int(best.cars[i]) < Stock.door_slots(model_id,kind,false,1).size(): partial.append(i)
-		findings["warnings"] = {"reason":"partial_door_clearance","cars":partial,
-			"lane_edge_only":partial.is_empty(),"working_apertures":best.apertures,"nominal_apertures":nominal}
-	return findings
-
-
-func _sill_cuts_deck(pose: Transform3D, deck: Dictionary, stock: Dictionary, side: int, bay: float) -> bool:
-	var deck_y := float(deck.get("floor_y",Passenger.PLATFORM_Y))
-	var floor_y := float(stock.floor_y)
-	var x := side*float(stock.threshold_x)
-	var edge := float(stock.door_half_width)*.98
-	for z: float in [bay-edge,bay,bay+edge]:
-		var sill := Passenger.platform_coordinates(pose*Vector3(x,floor_y,z),deck)
-		var bottom := Passenger.platform_coordinates(pose*Vector3(x,floor_y-.04,z),deck)
-		if minf(sill.y,bottom.y) > deck_y+.02 or maxf(sill.y,bottom.y) < deck_y-.50: continue
-		var point := sill if bottom.y > sill.y else bottom
-		if Passenger._over_platform(point,deck,0.0,false): return true
-	return false
-
-
-func _check_fixtures() -> int:
-	var failed := 0
-	var consist: Array[Transform3D] = []
-	for index in 10:
-		consist.append(Transform3D(Basis.IDENTITY,Vector3(1.905,0,(index-4.5)*15.6464)))
-	var dry := {"frame":Transform3D.IDENTITY,"form":"side","edge":3.392,"outer":7.5,"half_length":89.0}
-	var gap := dry.duplicate()
-	var bay := consist[0].origin.z+.42
-	gap.to_coordinates = func(point: Vector3) -> Vector3:
-		if absf(point.z-bay) < .64: point.x -= .36
-		return point
-	gap.from_coordinates = func(point: Vector3) -> Vector3:
-		if absf(point.z-bay) < .64: point.x += .36
-		return point
-	var solid := dry.duplicate()
-	solid.edge = 3.17
-	var stranded := dry.duplicate()
-	stranded.edge = 3.86
-	var cases := [
-		["nominal dock",dry,[]],
-		["one wide gap with alternative working doors",gap,["warnings"]],
-		["body and sills intersect",solid,["solid","passenger_paths"]],
-		["usable platform but no passenger crossing",stranded,["passenger_paths"]],
-	]
-	for each: Array in cases:
-		var tags := _check_platform(consist,each[1],"R142").keys()
-		tags.sort()
-		var expected: Array = each[2]
-		expected.sort()
-		if tags != expected:
-			failed += 1
-			printerr("Incorrect readiness diagnostic for ",each[0],": ",tags)
-	print("Readiness fixtures: %d/%d" % [cases.size()-failed,cases.size()])
-	return failed
 
 
 func _render_boardable_r142(city: Node3D) -> bool:

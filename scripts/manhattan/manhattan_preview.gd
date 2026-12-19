@@ -387,7 +387,8 @@ func _load_network() -> void:
     var verify_stock := func(_route: String, _path: int, station_id: String, _direction: int,
             _role: String, car_poses: Array[Transform3D], stock_id: String) -> bool:
         if not decks.has(station_id): decks[station_id] = _preview_stock_deck(station_id)
-        return PassengerRide.formation_fits_platform(car_poses,decks[station_id],stock_id)
+        var issues := PassengerRide.platform_service_issues(car_poses,decks[station_id],stock_id)
+        return PassengerRide.platform_service_allowed(issues)
     var requests := live_stock_by_path if citywide_mode else {}
     traffic.build(lines if citywide_mode else MapServiceFeed.game_lines(lines),stops,project,
         _rail_level,_platform_axis,_local_spacing,_platform_lead,_allows_track_span,_line_one_path,_line_one_right,_terminal_crossover,

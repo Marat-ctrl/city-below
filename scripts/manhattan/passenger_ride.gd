@@ -202,6 +202,81 @@ static func formation_fits_platform(poses: Array[Transform3D], platform: Diction
     return false
 
 
+static func platform_service_issues(poses: Array[Transform3D], deck: Dictionary, model_id: String) -> Dictionary:
+    if deck.is_empty() or poses.is_empty():
+        return {"passenger_paths":{"reason":"missing_boarding_geometry"}}
+    var stock := Stock.get_profile(model_id)
+    if stock.is_empty() or model_id == LEGACY_STOCK:
+        return {"passenger_paths":{"reason":"missing_car_geometry"}}
+    if poses.size() != Stock.consist_count(model_id) and not (model_id == "R211A" and poses.size() == 5):
+        return {"passenger_paths":{"reason":"incomplete_formation"}}
+    var findings := {}
+    var shell_hits: Array[int] = []
+    var sill_hits: Array[int] = []
+    var groups := {}
+    var nominal := 0
+    for index in poses.size():
+        var pose := poses[index]
+        if not _shell_clears_platform(pose,deck,stock): shell_hits.append(index+1)
+        var kind := Stock.car_kind(model_id,index)
+        var reversed := Stock.cab_reversed(model_id,index)
+        var has_sill_hit := false
+        for side: int in [-1,1]:
+            var bays := Stock.door_slots(model_id,kind,reversed,side)
+            if side == 1: nominal += bays.size()
+            for bay in bays:
+                if _sill_cuts_deck(pose,deck,stock,side,bay): has_sill_hit = true
+                var landing := doorway_landing(pose,side,bay,deck,model_id)
+                if not landing.is_finite(): continue
+                var strip := _platform_strip(platform_coordinates(landing,deck).x,deck)
+                var key := Vector2i(side,strip)
+                if not groups.has(key): groups[key] = {"cars":{},"apertures":0}
+                var per_car: Dictionary = groups[key].cars
+                per_car[index+1] = int(per_car.get(index+1,0))+1
+                groups[key].apertures += 1
+        if has_sill_hit: sill_hits.append(index+1)
+    if not shell_hits.is_empty() or not sill_hits.is_empty():
+        findings["solid"] = {"reason":"train_intersects_deck","shell_cars":shell_hits,"sill_cars":sill_hits}
+    # Every car needs a door on the same side and platform, not the opposite track.
+    var best := {"cars":{},"apertures":0}
+    for group: Dictionary in groups.values():
+        if group.cars.size() > best.cars.size() or (group.cars.size() == best.cars.size() and group.apertures > best.apertures):
+            best = group
+    if best.cars.size() < poses.size():
+        var stranded: Array[int] = []
+        for i in range(1,poses.size()+1):
+            if not best.cars.has(i): stranded.append(i)
+        findings["passenger_paths"] = {"reason":"no_working_door_on_common_deck","cars":stranded,
+            "working_apertures":best.apertures,"nominal_apertures":nominal}
+    elif not formation_fits_platform(poses,deck,model_id) and not findings.has("solid"):
+        var partial: Array[int] = []
+        for i in range(1,poses.size()+1):
+            var kind := Stock.car_kind(model_id,i-1)
+            if int(best.cars[i]) < Stock.door_slots(model_id,kind,Stock.cab_reversed(model_id,i-1),1).size():
+                partial.append(i)
+        findings["warnings"] = {"reason":"partial_door_clearance","cars":partial,
+            "lane_edge_only":partial.is_empty(),"working_apertures":best.apertures,"nominal_apertures":nominal}
+    return findings
+
+
+static func platform_service_allowed(issues: Dictionary) -> bool:
+    return not issues.has("solid") and not issues.has("passenger_paths")
+
+
+static func _sill_cuts_deck(pose: Transform3D, deck: Dictionary, stock: Dictionary, side: int, bay: float) -> bool:
+    var deck_y := float(deck.get("floor_y",PLATFORM_Y))
+    var floor_y := float(stock.floor_y)
+    var x := side*float(stock.threshold_x)
+    var edge := float(stock.door_half_width)*.98
+    for z: float in [bay-edge,bay,bay+edge]:
+        var sill := platform_coordinates(pose*Vector3(x,floor_y,z),deck)
+        var bottom := platform_coordinates(pose*Vector3(x,floor_y-.04,z),deck)
+        if minf(sill.y,bottom.y) > deck_y+.02 or maxf(sill.y,bottom.y) < deck_y-.50: continue
+        var point := sill if bottom.y > sill.y else bottom
+        if _over_platform(point,deck,0.0,false): return true
+    return false
+
+
 static func _shell_clears_platform(pose: Transform3D, platform: Dictionary, stock: Dictionary) -> bool:
     var half_width := float(stock.half_width)
     var half_length := float(stock.half_length)
