@@ -24,90 +24,100 @@ func run() -> void:
     if not city.network_built: await city.network_ready
     city.set_process(false)
     city.set_physics_process(false)
-    var west: int = city.by_id["A27"]
-    var seventh: int = city.by_id["127"]
-    var shuttle: int = city.by_id["902"]
-    var bryant: int = city.by_id["D16"]
-    var fifth: int = city.by_id["724"]
     capsule = city.body.get_rid()
+    var options := OS.get_cmdline_user_args()
+    var reverse := "--reverse" in options
+    var route := PackedStringArray(["A27","127","902","D16","724"])
+    if reverse: route.reverse()
+    var start_pin := EAST_PIN if reverse else WEST_PIN
+    var end_pin := WEST_PIN if reverse else EAST_PIN
+    var start_name := "Fifth Avenue" if reverse else "Port Authority"
+    var end_name := "Port Authority" if reverse else "Fifth Avenue"
+    if not await descend(city.by_id[route[0]],start_pin,start_name,not reverse): return
+    for i in range(1,route.size()):
+        var from: int = city.by_id[route[i-1]]
+        var to: int = city.by_id[route[i]]
+        if route[i-1]=="D16":
+            mark("Bryant Park south gallery to north gallery" if reverse else
+                "Bryant Park north gallery to south gallery")
+            if not city._has_bryant_galleries(from):
+                fail("the two public gallery mouths did not load")
+                return
+            if not await cross_bryant(from,route[i-2],route[i]): return
+        if not await paid(from,to): return
+    var sprint_exit := end_pin==EAST_PIN and "--sprint-fifth" in options
+    if not await ascend(city.by_id[route[-1]],end_pin,end_name,sprint_exit): return
+    print("%s to %s: 4 paid passages, 2 street thresholds, %d walking ticks, maximum stride %.3f m." %
+        [start_name,end_name,steps,max_stride])
+    quit()
 
-    mark("Port Authority sidewalk")
-    city.select_station(west)
-    if not city._load_nearby_mouth(west,WEST_PIN):
-        fail("could not load the documented street stair")
-        return
-    var street: Node3D = door(WEST_PIN)
-    if street == null:
-        fail("the selected stair has no scene node")
-        return
-    var west_pin: Vector3 = street.street_position()
-    var west_out: Vector3 = street.street_out()
-    var start := west_pin+west_out*1.95
+
+func descend(index: int, id: String, name: String, sprinting: bool) -> bool:
+    mark(name+" sidewalk")
+    city.select_station(index)
+    if not city._load_nearby_mouth(index,id):
+        return fail("could not load the documented street stair")
+    var street := door(id)
+    if not uses_published_pin(street,id):
+        return fail("the selected stair did not keep its documented point")
+    var threshold: Vector3 = street.street_position()
+    var outward: Vector3 = street.street_out()
+    var start := threshold+outward*1.95
     city._start_street(start)
     city._enable_city_street()
     await physics_frame
     await physics_frame
     if not floor_at(start):
-        fail("the starting sidewalk lacks floor")
-        return
-    if not await walk_to(west_pin-west_out*.49,false,false): return
-    if city.street_active or city.current_index!=west or city.street_entrance!=street:
-        fail("the sidewalk crossing did not enter the selected stair")
-        return
-
-    mark("Port Authority street descent")
+        return fail("the starting sidewalk lacks floor")
+    if not await walk_to(threshold-outward*.49,false,false): return false
+    if city.street_active or city.current_index!=index or city.street_entrance!=street:
+        return fail("the sidewalk crossing did not enter the selected stair")
+    mark(name+" street descent")
     var points: PackedVector3Array = street.walk_points()
     points.reverse()
-    if not await follow(points): return
+    if not await follow(points,false,sprinting): return false
     var landing: Vector3 = street.station_position()-street.station_out()*.48
-    if not await walk_to(landing): return
-    if city._inside_street_entrance or city.current_index!=west:
-        fail("the stair does not lead to the station landing")
-        return
+    if not await walk_to(landing): return false
+    if city._inside_street_entrance or city.current_index!=index:
+        return fail("the stair does not lead to the station landing")
+    return true
 
-    if not await paid(west,seventh): return
-    if not await paid(seventh,shuttle): return
-    if not await paid(shuttle,bryant): return
-    mark("Bryant Park north gallery to south gallery")
-    if not city._has_bryant_galleries(bryant):
-        fail("the two public gallery mouths did not load")
-        return
-    if not await cross_bryant(bryant,fifth): return
-    if not await paid(bryant,fifth): return
 
-    mark("Fifth Avenue street ascent")
+func ascend(index: int, id: String, name: String, sprinting: bool) -> bool:
+    mark(name+" street ascent")
     var feet: Vector3 = city.body.global_position
     city._transfer_key()
     var menu := city.transfer_menu as PopupMenu
     if not menu.visible:
-        fail("cannot reach the exit menu from the paid passage landing")
-        return
-    var selection: int = city._street_choices.find_custom(func(row: Dictionary) -> bool: return row.id==EAST_PIN)
+        return fail("cannot reach the exit menu from the paid passage landing")
+    var selection: int = city._street_choices.find_custom(func(row: Dictionary) -> bool: return row.id==id)
     if selection<0:
-        fail("the documented Fifth Avenue east stair is absent from the menu")
-        return
+        return fail("the documented stair is absent from the exit menu")
     menu.id_pressed.emit(10000+selection)
     menu.hide()
-    street = door(EAST_PIN)
-    if not selection_stayed_put(feet): return
-    if street == null or city.street_entrance != street:
-        fail("the selected exit cannot be loaded as a walk")
-        return
-    var east_pin: Vector3 = street.street_position()
-    var east_out: Vector3 = street.street_out()
+    var street := door(id)
+    if not selection_stayed_put(feet): return false
+    if not uses_published_pin(street,id) or city.street_entrance!=street:
+        return fail("the selected exit cannot be loaded at its documented point")
+    var threshold: Vector3 = street.street_position()
+    var outward: Vector3 = street.street_out()
     await physics_frame
     await physics_frame
-    var ascent: PackedVector3Array = street.walk_points()
-    print("EXIT pins ",ascent[-3]," / ",ascent[-2]," / ",ascent[-1]," toward ",east_out)
-    if not await follow(ascent,true,"--sprint-fifth" in OS.get_cmdline_user_args()): return
-    var end := east_pin+east_out*1.95
-    if not await walk_to(end,false,false): return
-    if not city.street_active or city.current_index!=fifth or city.street_entrance!=street or not floor_at(end):
-        fail("did not return to the Fifth Avenue sidewalk")
-        return
-    print("Port Authority to Fifth Avenue: 4 paid passages, 2 street thresholds, %d walking ticks, maximum stride %.3f m." %
-        [steps,max_stride])
-    quit()
+    if not await follow(street.walk_points(),true,sprinting): return false
+    var sidewalk := threshold+outward*1.95
+    if not await walk_to(sidewalk,false,false): return false
+    if not city.street_active or city.current_index!=index or city.street_entrance!=street or not floor_at(sidewalk):
+        return fail("did not return to the documented sidewalk")
+    return true
+
+
+func uses_published_pin(street: Node3D, id: String) -> bool:
+    if street==null: return false
+    var row: Dictionary = city._street_records.get(id,{})
+    if row.is_empty(): return false
+    var projected: Vector3 = city.project(row.lat,row.lon)
+    var actual: Vector3 = street.street_position()
+    return Vector2(projected.x,projected.z).distance_to(Vector2(actual.x,actual.z))<.01
 
 
 func door(id: String) -> Node3D:
@@ -147,20 +157,19 @@ func paid(from: int, to: int) -> bool:
     return true
 
 
-func cross_bryant(bryant: int, fifth: int) -> bool:
+func cross_bryant(bryant: int, incoming: String, outgoing: String) -> bool:
     var kit: Node3D = city.station_nodes[bryant]
-    var north: Dictionary = city._bryant_gallery_layout["902"]
-    var south: Dictionary = city._bryant_gallery_layout["724"]
-    var first: PackedVector3Array = north.stairs[1]
-    var next: PackedVector3Array = south.stairs[1]
-    var north_axis := Vector3(0,0,float(north.north))
+    var entry_gallery: Dictionary = city._bryant_gallery_layout[incoming]
+    var exit_gallery: Dictionary = city._bryant_gallery_layout[outgoing]
+    var first: PackedVector3Array = entry_gallery.stairs[1]
+    var next: PackedVector3Array = exit_gallery.stairs[1]
     var bypass: float = kit.boarding_geometry().edge+.405
-    var first_foot := first[0]-north_axis*.83
-    var next_foot := next[0]-north_axis*.83
-    var portal: Node3D = city._transfer_portal_for(bryant,fifth)
+    var first_foot := first[0]-Vector3(0,0,float(entry_gallery.north))*.83
+    var next_foot := next[0]-Vector3(0,0,float(exit_gallery.north))*.83
+    var portal: Node3D = city._transfer_portal_for(bryant,city.by_id[outgoing])
     return await follow(PackedVector3Array([
         city.body.global_position,
-        kit.to_global(Vector3(first[1].x,north.mouth.y,north.mouth.z)),
+        kit.to_global(Vector3(first[1].x,entry_gallery.mouth.y,entry_gallery.mouth.z)),
         kit.to_global(first[1]),
         kit.to_global(first[0]),
         kit.to_global(first_foot),
@@ -169,7 +178,7 @@ func cross_bryant(bryant: int, fifth: int) -> bool:
         kit.to_global(next_foot),
         kit.to_global(next[0]),
         kit.to_global(next[1]),
-        kit.to_global(Vector3(next[1].x,south.mouth.y,south.mouth.z)),
+        kit.to_global(Vector3(next[1].x,exit_gallery.mouth.y,exit_gallery.mouth.z)),
         portal.trigger_point()-portal.approach_direction()*.21,
     ]))
 
