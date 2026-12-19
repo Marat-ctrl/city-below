@@ -210,6 +210,12 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
         set_meta("level_variant","jamaica_mezzanine")
         set_meta("level_source",recipe.get("source",""))
         set_meta("approximate_geometry",true)
+    elif continuous and recipe.has("bryant_passage"):
+        _profile.clear()
+        set_meta("level_order","documented_order")
+        set_meta("level_variant",recipe.bryant_passage)
+        set_meta("level_source",recipe.get("source",""))
+        set_meta("approximate_geometry",true)
     elif continuous and recipe.get("west_fourth_mezzanine",false):
         set_meta("level_order","documented_order")
         set_meta("level_source",recipe.get("source",""))
@@ -296,7 +302,8 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
     if continuous:
         _seal_floor_joint(first,route[1])
         _seal_floor_joint(last,route[-2])
-    set_meta("route_note","Documented levels / schematic layout" if myrtle_mezzanines or not _profile.is_empty() else display_kind)
+    var has_documented_levels := myrtle_mezzanines or recipe.has("bryant_passage") or not _profile.is_empty()
+    set_meta("route_note","Documented levels / schematic layout" if has_documented_levels else display_kind)
     _finish_meshes()
 
 
@@ -424,13 +431,74 @@ func plan_myrtle_mezzanines(lower: Vector3, upper: Vector3, lower_out: Vector3, 
                     if _usable_route_length(route)<0.0: continue
                     var length := 0.0
                     for i in range(1,route.size()): length += route[i-1].distance_to(route[i])
-                    if length>=shortest or not _screen_myrtle(route,boxes,rail_blocked): continue
+                    if length>=shortest or not _screen_fixed_flights(route,boxes,rail_blocked): continue
                     best = route
                     shortest = length
     return best
 
 
-func _screen_myrtle(route: PackedVector3Array, keepouts: Array[Dictionary], rail_blocked: Callable) -> bool:
+# Bryant Park has distinct north and south paid approaches. Use modeled
+# clearances to set the gallery above the IND rails, not a surveyed elevation.
+func plan_bryant_passage(source: Vector3, bryant: Vector3, source_out: Vector3, bryant_out: Vector3,
+        roof_y: float, is_shuttle: bool, keepouts: Array[Dictionary], rail_blocked: Callable) -> PackedVector3Array:
+    if not source.is_finite() or not bryant.is_finite(): return PackedVector3Array()
+    var bryant_north := bryant_out.cross(Vector3.UP).normalized()
+    if bryant_north.z>0.0: bryant_north = -bryant_north
+    var bryant_flight := bryant_north if is_shuttle else -bryant_north
+    var source_cross := source_out.cross(Vector3.UP).normalized()
+    var heading := _flat_heading(source,bryant)
+    var across := Vector3.UP.cross(heading)
+    var bounds: Array[Dictionary] = []
+    for keepout in keepouts:
+        var volume := keepout.duplicate()
+        volume["inverse"] = (volume.frame as Transform3D).affine_inverse()
+        bounds.append(volume)
+    var best := INF
+    var best_route := PackedVector3Array()
+    for roof_gap: float in [.26,.36,.58,.80,1.12,1.70,2.60]:
+        var gallery_y := roof_y+roof_gap
+        var bryant_run := (gallery_y-bryant.y)/.421+2.0*HALF_WIDTH
+        var source_rise := absf(gallery_y-source.y)
+        var source_run := maxf(4.5,source_rise/.421+2.0*HALF_WIDTH)
+        var source_flights := _bryant_flights(source,source_out,source_cross,gallery_y,source_run,
+            [-PI,-PI-.4,-PI+.4,-PI-.68,-PI+.68,0.0,-.4,.4,-.68,.68],[0.0],bounds,rail_blocked)
+        var bryant_flights := _bryant_flights(bryant,bryant_out,bryant_flight,gallery_y,bryant_run,
+            [0.0,.23,.44,.63,.82,-.23,-.44,-.63,-.82],[0.0,12.0,25.0],bounds,rail_blocked)
+        for start: PackedVector3Array in source_flights:
+            for finish: PackedVector3Array in bryant_flights:
+                var source_top := start[-1]
+                var bryant_top := finish[-1]
+                for elbow: float in [0.0,8.0,-8.0,17.0,-17.0,30.0,-30.0,50.0,-50.0]:
+                    var path := start.duplicate()
+                    if not is_zero_approx(elbow):
+                        path.append(source_top.lerp(bryant_top,.5)+across*elbow)
+                    path.append_array([bryant_top,finish[1],bryant])
+                    var length := _usable_route_length(path)
+                    var run := length+2.0*HALF_WIDTH*(path.size()-3)+start[0].distance_to(start[1])+finish[0].distance_to(finish[1])
+                    if length<0.0 or run>=best:
+                        continue
+                    if not _screen_fixed_flights(path,bounds,rail_blocked): continue
+                    best = run
+                    best_route = path
+    return best_route
+
+
+func _bryant_flights(portal: Vector3, outward: Vector3, flight: Vector3, gallery_y: float, run: float,
+        angles: Array[float], extra_runs: Array[float], bounds: Array[Dictionary], rail_blocked: Callable) -> Array[PackedVector3Array]:
+    var flights: Array[PackedVector3Array] = []
+    for lead: float in [4.25,5.4,8.0,12.0,18.0,26.0]:
+        var landing := portal+outward*lead
+        for angle: float in angles:
+            var direction := flight.rotated(Vector3.UP,angle)
+            for extra: float in extra_runs:
+                var top := landing+direction*(run+extra)
+                top.y = gallery_y
+                var path := PackedVector3Array([portal,landing,top])
+                if _screen_fixed_flights(path,bounds,rail_blocked): flights.append(path)
+    return flights
+
+
+func _screen_fixed_flights(route: PackedVector3Array, keepouts: Array[Dictionary], rail_blocked: Callable) -> bool:
     for i in range(1,route.size()):
         var a := route[i-1]
         var b := route[i]

@@ -64,6 +64,7 @@ const FAMILIES := {
 }
 const ELEVATED_ONE := ["116","108","107","106","104","103","101"]
 
+const TRANSFER_KEEPOUT_TOP := 6.7
 # GTFS describes fare-paid reachability, not an independent hallway per pair.
 const TIMES_SQUARE_STOPS := ["127","725","902","A27","R16"]
 const TIMES_SQUARE_CONCOURSE_BRANCHES := ["127|725","127|902","127|A27","127|R16"]
@@ -2299,8 +2300,10 @@ static func _world_transfer_recipe(a: String, b: String, recipe: Dictionary) -> 
             profile["title"] = "W 41 St passage · Times Sq / Port Authority"
         "902|D16":
             profile["title"] = "42 St Connector · Shuttle / Bryant Park"
+            profile["bryant_passage"] = "north_connector"
         "724|D16":
             profile["title"] = "Bryant Park south mezzanine · 5 Av"
+            profile["bryant_passage"] = "south_mezzanine"
     if _transfer_key_pair(a,b) == "235|R31":
         profile["source"] = ATLANTIC_UNDERPASS
         profile["underpass_depth"] = 7.0
@@ -2314,9 +2317,10 @@ func _plan_world_transfers(roster: Array[int]) -> void:
         var station: Node3D = station_nodes[index]
         keepouts.append({"frame":station.global_transform,
             "half_length":.5*float(station.get_meta("platform_length_m",166.0)),
-            "half_width":7.5,"bottom":-1.3,"top":6.7})
+            "half_width":7.5,"bottom":-1.3,"top":TRANSFER_KEEPOUT_TOP})
     var planner := Passage.new()
     var rail_blocked := func(point: Vector3) -> bool: return Passage.blocked_by_rails(point,track_mesh)
+    var nearby_rails := StreetBuilder.RailIndex.new(track_mesh)
     for index in roster:
         for target in available_transfers(index):
             if target <= index or not station_nodes.has(target): continue
@@ -2358,6 +2362,14 @@ func _plan_world_transfers(roster: Array[int]) -> void:
                 ao = origin.global_basis*StationKit.East53.outward(local_a)
                 bo = destination.global_basis*StationKit.East53.outward(not local_a)
                 path = planner.plan_continuous(a,b,ao,bo,keepouts,recipe,a_id,b_id,rail_blocked)
+            elif recipe.has("bryant_passage"):
+                var is_source_first := a_id!="D16"
+                var bryant := destination if is_source_first else origin
+                path = planner.plan_bryant_passage(_landing(origin) if is_source_first else _landing(destination),
+                    _landing(bryant),ao if is_source_first else bo,bo if is_source_first else ao,
+                    bryant.global_position.y+TRANSFER_KEEPOUT_TOP,recipe.bryant_passage=="north_connector",
+                    keepouts,nearby_rails.blocked)
+                if not is_source_first: path.reverse()
             elif _is_archer_deck(index) and _is_archer_deck(target):
                 path = planner.plan_archer_flight(origin.to_global(origin.archer_transfer_landing()),
                     destination.to_global(destination.archer_transfer_landing()),a_id,b_id,recipe,rail_blocked)
