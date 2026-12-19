@@ -210,6 +210,7 @@ func _ready() -> void:
     terrain.add_child(street_paving)
     street_paving.hide()
     train_draw.name = "RunningTrains"
+    train_draw.set_bogie_sampler(traffic.bogie_pose_at)
     (fleet_root if fleet_root != null else self).add_child(train_draw)
     _make_world()
     _make_observer()

@@ -161,6 +161,7 @@ var _spares: Dictionary = {}
 var _stock_scenes: Dictionary = {}
 var _authored_batches: Dictionary = {}
 var _display_provider: Callable
+var _bogie_sampler: Callable
 var _door_cars: Array[Dictionary] = []
 var _open_sides: Dictionary = {}
 var _visible_consists: Array[String] = []
@@ -186,6 +187,9 @@ func set_authored_display(provider: Callable) -> void:
     # The provider returns a stable key plus overrides by native material name.
     _display_provider = provider
 
+
+func set_bogie_sampler(sample: Callable) -> void:
+    _bogie_sampler = sample
 
 func pin_passenger(train_id: String, car_index: int) -> void:
     _passenger_id = train_id
@@ -515,11 +519,12 @@ func _update_detail(car: Dictionary, delta: float, lit: bool, sample_pose: Calla
         detail.position_car(pose,float(car.lamp),side,side != 0,open_delta)
     var train_id := String(row.id)
     var size: Dictionary = car.profile
-    if sample_pose.is_valid():
+    var running_gear := _bogie_sampler if is_authored else sample_pose
+    if running_gear.is_valid():
         var offset := float(car.travel_index)*float(size.car_pitch)
         var span := DetailCar.HALF_TRUCK_SPACING if not is_authored else float(size.half_truck_span)
-        var forward_truck: Transform3D = sample_pose.call(train_id,offset-span)
-        var trailing_truck: Transform3D = sample_pose.call(train_id,offset+span)
+        var forward_truck: Transform3D = running_gear.call(train_id,offset-span)
+        var trailing_truck: Transform3D = running_gear.call(train_id,offset+span)
         detail.follow_track(forward_truck,trailing_truck,int(row.get("direction",1)))
     else:
         detail.reset_trucks()

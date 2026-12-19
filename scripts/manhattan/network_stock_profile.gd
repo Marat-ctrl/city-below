@@ -22,7 +22,7 @@ const GEOMETRY := {
     },
     "R142":{
         "asset_prefix":"res://assets/trains/r142/r142","car_pitch":15.6464,"consist_count":10,
-        "half_truck_span":5.4864,"half_width":1.34,"half_length":7.635,"car_height":3.622675,
+        "half_truck_span":5.4864,"bogie_wheelbase":2.0828,"half_width":1.34,"half_length":7.635,"car_height":3.622675,
         "floor_y":1.13665,"door_half_width":.6858,"door_height":1.905,"door_travel":.699,
         "threshold_x":1.33985,"aisle_half_width":.66,"cab_partition_z":-6.28,
         "cab_left":[-4.55,.42,5.37],"cab_right":[-4.55,.42,5.37],
@@ -30,7 +30,7 @@ const GEOMETRY := {
     },
     "R160B":{
         "asset_prefix":"res://assets/trains/r160/r160","car_pitch":18.352,"consist_count":10,
-        "half_truck_span":6.7945,"half_width":1.48945,"half_length":9.02,"car_height":3.665,
+        "half_truck_span":6.7945,"bogie_wheelbase":2.0828,"half_width":1.48945,"half_length":9.02,"car_height":3.665,
         "floor_y":1.1557,"door_half_width":.635,"door_height":1.905,"door_travel":.648,
         "threshold_x":1.524,"aisle_half_width":.72,"cab_partition_z":-7.22,
         "cab_left":[-6.00,-1.70,2.59,6.88],"cab_right":[-6.00,-1.70,2.59,6.88],
@@ -38,7 +38,7 @@ const GEOMETRY := {
     },
     "R211A":{
         "asset_prefix":"res://assets/trains/r211/r211a","car_pitch":18.4404,"consist_count":10,
-        "half_truck_span":6.7945,"half_width":1.49225,"half_length":8.97,"car_height":3.6652,
+        "half_truck_span":6.7945,"bogie_wheelbase":2.0828,"half_width":1.49225,"half_length":8.97,"car_height":3.6652,
         "floor_y":1.1557,"door_half_width":.7366,"door_height":1.905,"door_travel":.744,
         "threshold_x":1.524,"aisle_half_width":.72,"cab_partition_z":-7.20,
         "cab_left":[-6.0902,-1.7722,2.5458,6.8638],"cab_right":[-6.0902,-1.7722,2.5458,6.8638],
@@ -46,7 +46,7 @@ const GEOMETRY := {
     },
     "R211T":{
         "asset_prefix":"res://assets/trains/r211t/r211t","car_pitch":18.4404,"consist_count":5,
-        "half_truck_span":6.7945,"half_width":1.49225,"half_length":8.97,"car_height":3.6652,
+        "half_truck_span":6.7945,"bogie_wheelbase":2.0828,"half_width":1.49225,"half_length":8.97,"car_height":3.6652,
         "floor_y":1.1557,"door_half_width":.7366,"door_height":1.905,"door_travel":.744,
         "threshold_x":1.524,"aisle_half_width":.72,"cab_partition_z":-7.20,
         "cab_left":[-6.0902,-1.7722,2.5458,6.8638],"cab_right":[-6.0902,-1.7722,2.5458,6.8638],

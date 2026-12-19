@@ -64,6 +64,7 @@ class Corridor:
     var car_pitch := CAR_PITCH
     var car_count := CAR_COUNT
     var half_truck_span := HALF_TRUCK_SPAN
+    var bogie_wheelbase := 0.0
     var half_body_centres := HALF_BODY_CENTRES
     var half_consist := HALF_CONSIST
     var half_width := HALF_WIDTH
@@ -73,6 +74,7 @@ class Corridor:
         car_pitch = float(profile.car_pitch)
         car_count = Stock.consist_count(model_id,route)
         half_truck_span = float(profile.half_truck_span)
+        bogie_wheelbase = float(profile.get("bogie_wheelbase",0.0))
         half_body_centres = .5 * car_pitch * (car_count-1)
         half_consist = .5 * car_pitch * car_count
         half_width = maxf(float(profile.half_width),float(profile.threshold_x))
@@ -602,6 +604,14 @@ func pose_at(id: String, offset_m: float) -> Transform3D:
     var run: Run = head.run
     return _pose(run.corridor,float(head.distance)-offset_m*int(head.direction),head.direction,head.track_side)
 
+
+func bogie_pose_at(id: String, offset_m: float) -> Transform3D:
+    _refresh_heads()
+    var head: Dictionary = _spotted.get(id,{})
+    if head.is_empty(): return Transform3D(Basis.IDENTITY,Vector3.INF)
+    var run: Run = head.run
+    var direction := int(head.direction)
+    return _bogie_pose(run.corridor,float(head.distance)-offset_m*direction,direction,head.track_side)
 
 func ride_state(train_id: String, car_index: int = 0) -> Dictionary:
     var run: Run = _runs_by_id.get(train_id)
@@ -1488,6 +1498,32 @@ func _pose(corridor: Corridor, distance: float, direction: int, side: float) -> 
     var right := heading.cross(Vector3.UP).normalized()
     var up := right.cross(heading).normalized()
     return Transform3D(Basis(right,up,-heading),centre)
+
+
+func _bogie_pose(corridor: Corridor, distance: float, direction: int, side: float) -> Transform3D:
+    var wheelbase := corridor.bogie_wheelbase
+    if wheelbase <= 0.0: return Transform3D(Basis.IDENTITY,Vector3.INF)
+    var spread := 0.5*wheelbase
+    var ahead := _track_point(corridor,distance+spread,side)
+    var behind := _track_point(corridor,distance-spread,side)
+    var chord := ahead-behind
+    var chord_length := chord.length()
+    # Chainage belongs to the centre line; parallel and turnout rails can have
+    # a different arc length. Fit the fixed axle spacing on the selected rail.
+    for _step: int in 2:
+        if absf(chord_length-wheelbase) <= .002 or chord_length < .10: break
+        var corrected := clampf(spread*wheelbase/chord_length,.35*wheelbase,.75*wheelbase)
+        if is_equal_approx(corrected,spread): break
+        spread = corrected
+        ahead = _track_point(corridor,distance+spread,side)
+        behind = _track_point(corridor,distance-spread,side)
+        chord = ahead-behind
+        chord_length = chord.length()
+    var heading := chord.normalized()*direction
+    var right := heading.cross(Vector3.UP).normalized()
+    if right.is_zero_approx(): return Transform3D(Basis.IDENTITY,Vector3.INF)
+    var up := right.cross(heading).normalized()
+    return Transform3D(Basis(right,up,-heading),(ahead+behind)*.5)
 
 
 func _physical_car_pose(corridor: Corridor, front: float, direction: int, track_side: float,
