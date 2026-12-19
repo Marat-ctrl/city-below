@@ -1817,13 +1817,16 @@ func _add_platform_markers() -> void:
         var stopping: Array = (["4","5"] if is_zero_approx(x) else ["2","3","4"]) if _form=="mixed" else _routes
         for offset: float in [-11.7,11.7]:
             var z := _platform_center_z(signf(x))+offset
-            var center := Vector3(x, marker_y, z)
             var backplate := _board_size(_name, stopping.size(), 3.02, true)
+            var height := marker_y
+            if _stop_id == TimesSquareArt.PORT_AUTHORITY:
+                height = minf(marker_y,3.79-backplate.y*.5)
+            var center := Vector3(x, height, z)
             _place_board(center, Basis.IDENTITY, backplate, false)
             _board_face(center, Basis.IDENTITY, _name, stopping, backplate, true)
             _board_face(center, Basis(Vector3.UP, PI), _name, stopping, backplate, true)
             for end: float in [-.30, .30]:
-                _fixture_hanger(x + end * backplate.x, marker_y + backplate.y * .5, z)
+                _fixture_hanger(x + end * backplate.x, height + backplate.y * .5, z)
             _platform_sign_count += 1
 
 

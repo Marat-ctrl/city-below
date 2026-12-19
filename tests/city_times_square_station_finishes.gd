@@ -69,8 +69,13 @@ func verify_station(model: Node3D, stop_id: String, finish: Array) -> void:
     expect(lights.size()==9,stop_id+" existing fixture pool")
     expect(lights.all(func(lamp: Light3D) -> bool: return lamp.light_color == finish[3]),
         stop_id+" family-specific lamp tint")
-    expect(art.find_children("PlatformMarker*","Label3D",false,false).size()>=4,
-        stop_id+" station name and route markers still present")
+    var markers := art.find_children("PlatformMarker*","Label3D",false,false)
+    expect(markers.size()>=4,stop_id+" station name and route markers still present")
+    if stop_id == "A27":
+        expect(markers.all(func(marker: Label3D) -> bool:
+            var half_title := .22 if "\n" in marker.text else .11
+            return marker.position.y+half_title < 3.815),
+            "Port Authority titles stay below the overhead beam")
     expect(int(model.get_meta("station_detail_batches",0))<=45,stop_id+" batched details")
     expect(int(model.get_meta("station_detail_instances",0))<=1250,stop_id+" detail instance limit")
     if stop_id!="127":
