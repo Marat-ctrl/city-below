@@ -9,9 +9,11 @@
 - **R211T.** Испытательный состав с четырьмя открытыми переходами внутри пятивагонной секции. [NYCT подтверждает R211T на G](https://www.mta.info/document/167241#page=9); [документ декабря 2026 года](https://www.mta.info/document/228881#page=28) указывает пятивагонные составы на G. [Начало эксплуатации на C](https://www.mta.info/document/163121#page=32) относится к февралю 2024 года и не выдаётся за текущее распределение.
 - **R142.** Отдельный стенд на основе новой модели. Старый одновагонный прототип остаётся в `scenes/r142_preview.tscn`. [MTA показывает R142 на 5](https://future.mta.info/documents/MTA%202050%20-%20Modernizing%20Signals-Making%20Service%20More%20Reliable.pdf#page=15). Линии [2](https://commons.wikimedia.org/wiki/File:R142_Flatbush_2_at_Pelham.jpg) и [4](https://commons.wikimedia.org/wiki/File:R142_4_Train_002.jpg) подтверждают датированные снимки R142. Это примеры, а не актуальная ведомость всех рейсов.
 
-- **R160B Siemens.** На отдельном стенде, не в городском расписании. [Снимок MTA от июля 2026 года](https://www.flickr.com/photos/mtaphotos/55368738471/) показывает семейство R160 на F, а [снимок декабря 2021 года](https://commons.wikimedia.org/wiki/File:Kawasaki_R160B-2_(Siemens)_on_the_F_train._(71_Ave).jpg) фиксирует там конкретно Siemens. [Реестр MTA](https://data.ny.gov/Transportation/MTA-Subway-Rolling-Stock/kir5-i9xt) подтверждает номера и типы вагонов двух секций, а не назначения на маршруты.
+- **R160B Siemens.** На отдельном стенде, не в городском расписании. [Снимок MTA от июля 2026 года](https://www.flickr.com/photos/mtaphotos/55368738471/) показывает семейство R160 на F, а [полная поездка F от 20 февраля 2026 года](https://www.youtube.com/watch?v=OPrXB1s6uZI) фиксирует там конкретно Siemens. [Реестр MTA](https://data.ny.gov/Transportation/MTA-Subway-Rolling-Stock/kir5-i9xt) подтверждает номера и типы вагонов двух секций, а не назначения на маршруты.
 
 Кадры в `assets/ui/fleet` сняты с моделей проекта. R62A и врезки салонов R142 и R160B отрендерены в Godot. Экстерьеры R142, R160B, R211A и R211T сняты в Blender.
+
+[Каких типов вагонов ещё нет и где ходят имеющиеся модели](trains/fleet-coverage.md).
 
 ## Стенды R142 и R160B
 
