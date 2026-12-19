@@ -43,7 +43,7 @@ const TRACK_SLAB_TOP := -.48
 const TRACK_SLAB_THICKNESS := .28
 const EDGE_X := TRACK_X + 1.43
 # Track-center to curb in the modeled straight F berths, not a field measurement.
-const INNER_COPING_GAPS := {"D17":1.604,"D18":1.604,"F22":1.604,"F23":1.604}
+const INNER_COPING_GAPS := {"D17":1.604,"D18":1.604,"D19":1.604,"F22":1.604,"F23":1.604}
 const WALL_X := 6.63
 const OUTER_TRACK_X := WALL_X + 1.42
 const PASSAGE_Z := -18.0
