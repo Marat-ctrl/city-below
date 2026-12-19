@@ -178,7 +178,8 @@ static func _boardable_edges(platform: Dictionary) -> Array[Vector2]:
 
 
 static func _over_platform(local: Vector3, platform: Dictionary, margin: float) -> bool:
-    if absf(local.z) > float(platform.half_length)-margin: return false
+    var lengthwise := local.z+signf(local.x)*float(platform.get("stagger_m",0.0))
+    if absf(lengthwise) > float(platform.half_length)-margin: return false
     # Platform margins may be relaxed for the walking threshold, but the
     # passenger capsule must never enter a stair opening or its guard wall.
     if platform.has("stair_bounds"):

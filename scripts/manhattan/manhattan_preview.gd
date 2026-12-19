@@ -40,6 +40,14 @@ const Flatbush := preload("res://scripts/manhattan/flatbush_tracks.gd")
 const Brighton := preload("res://scripts/manhattan/brighton_tracks.gd")
 const RailCorridors := preload("res://scripts/manhattan/rail_corridors.gd")
 const SharedRail := preload("res://scripts/manhattan/shared_platform_rails.gd")
+# Representative service, using modeled distances rather than surveyed dimensions.
+const TIMES_FOUR_TRACKS := {
+    "R16":{"routes":["N","Q","R","W"],"express":"Q","outer":8.05,"stagger":0.0},
+    "A27":{"routes":["A","C","E"],"express":"A","outer":13.0,"stagger":76.0},
+}
+const TIMES_PLATFORM_M := 182.0
+const TIMES_PORTAL_HOLD_M := 24.0
+const TIMES_TRACK_BLEND_M := 124.0
 const CAPE := Vector2(40.70078,-74.01419)
 const PLATFORM_Y := 1.09
 const EYE := 1.64
@@ -331,6 +339,10 @@ func _load_network() -> void:
     if citywide_mode:
         for i in placements.size():
             stops[i]["service_platform_center"] = placements[i].origin
+            var id := String(stops[i].id)
+            if id=="A27":
+                stops[i]["service_platform_frame"] = placements[i]
+                stops[i]["service_stagger_m"] = TIMES_FOUR_TRACKS[id].stagger
         shared_rail.configure(stops,placements,project,route_level,track_mesh._family)
         brighton.configure(placements,by_id)
         culver.configure_platforms(by_id,placements)
@@ -946,6 +958,7 @@ func _put_widenings_in_cells() -> void:
         var families := shared_rail.ownership(station,track_mesh._family) \
             if citywide_mode else [track_mesh._family(route)]
         var id := String(station.id)
+        if citywide_mode and TIMES_FOUR_TRACKS.has(id): half += float(TIMES_FOUR_TRACKS[id].stagger)
         if citywide_mode and (Brighton.four_tracks(id) or id=="D26"): families.append("Brighton")
         if citywide_mode and Fourth.has_station(id): families.append("Fourth Avenue")
         if citywide_mode and Culver.has_station(id): families.append("Culver")
@@ -1013,6 +1026,9 @@ func _local_spacing(point: Vector3, family: String, route := "", variant := "") 
         if route in StationKit.Stillwell.AXIS and by_id.has("D43"):
             var d := point.distance_to(placements[by_id["D43"]].origin)
             if d<188: return lerpf(StationKit.Stillwell.HALF_PAIR,1.905,smoothstep(98,188,d))
+        var times := _times_rail(point,route)
+        if not times.is_empty():
+            return lerpf(StationKit.TRACK_X,float(times.outer),times.weight) if route!=times.express else StationKit.TRACK_X
         var flushing_width := flushing.spacing(point,route)
         if is_finite(flushing_width): return flushing_width
         var queens_width := queens_boulevard.spacing(point,route,variant)
@@ -1056,6 +1072,20 @@ func _local_spacing(point: Vector3, family: String, route := "", variant := "") 
     if authored: half = float(AuthoredLineOne.HALF_RAIL_RENDER[stop])
     return lerpf(1.905,scale,1.0-smoothstep(half,half+65.0,absf(local.z)))
 
+func _times_rail(point: Vector3, route: String) -> Dictionary:
+    for id: String in TIMES_FOUR_TRACKS:
+        var deck: Dictionary = TIMES_FOUR_TRACKS[id]
+        if route not in deck.routes or not by_id.has(id): continue
+        var frame := placements[by_id[id]]
+        var at := frame.affine_inverse()*point
+        var hold := TIMES_PLATFORM_M*.5+float(deck.stagger)+TIMES_PORTAL_HOLD_M
+        if absf(at.x)>24.0 or absf(at.y)>3.0 or absf(at.z)>=hold+TIMES_TRACK_BLEND_M: return {}
+        var weight := (1.0-smoothstep(hold,hold+TIMES_TRACK_BLEND_M,absf(at.z))) \
+            *(1.0-smoothstep(14.0,24.0,absf(at.x)))
+        return {"center":frame*Vector3(0,0,at.z),"weight":weight,"outer":deck.outer,"express":deck.express}
+    return {}
+
+
 static func _station_axis_influence(frame: Transform3D, local: Vector3, heading: Vector3) -> float:
     if heading==Vector3.ZERO: return 1.0
     var angled := smoothstep(.54,.78,absf(frame.basis.z.dot(heading)))
@@ -1072,6 +1102,8 @@ func _platform_axis(point: Vector3, family: String, route := "", heading := Vect
         if local.length_squared()<220*220:
             var target := frame*Vector3(StationKit.Stillwell.AXIS[route],0,local.z)
             return target.lerp(fitted,smoothstep(95,220,local.length()))
+    var times := _times_rail(point,route)
+    if not times.is_empty(): return fitted.lerp(times.center,times.weight)
     fitted = flatbush.align(point,fitted,route,variant)
     fitted = flushing.align(point,pelham.align(point,fitted,route),route)
     return queens_boulevard.align(point,fitted,route,variant)
@@ -2424,12 +2456,16 @@ func _finish(station: Dictionary) -> Dictionary:
         var inner := queens_boulevard.station_width(id,"express")
         result["form"] = "dual" if id==QueensBoulevard.ISLAND_STOP else "side"
         result["style"] = "ind"
-        result["queens_widths"] = Vector2(inner,outer)
+        result["four_track_widths"] = Vector2(inner,outer)
         result["tracks"] = 4
         if id!=QueensBoulevard.ISLAND_STOP: result["platform_shift"] = outer-StationKit.TRACK_X
     if citywide_mode and id == "902":
         result["through_offset"] = StationKit.TIMES_SQUARE_SHUTTLE_TRACK_OFFSET
         result["platform_shift"] = StationKit.TIMES_SQUARE_SHUTTLE_TRACK_OFFSET - 3.75
+    if citywide_mode and TIMES_FOUR_TRACKS.has(id):
+        var deck: Dictionary = TIMES_FOUR_TRACKS[id]
+        result.merge({"form":"dual","tracks":4,"platform_m":TIMES_PLATFORM_M,
+            "four_track_widths":Vector2(StationKit.TRACK_X,deck.outer),"platform_stagger_m":deck.stagger},true)
     return result
 
 func _attach_station_evidence(model: Node3D, station: Dictionary) -> void:

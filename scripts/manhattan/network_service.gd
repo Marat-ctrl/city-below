@@ -933,11 +933,25 @@ func _locate_calls(corridor: Corridor, stops: Array, project: Callable, required
             var deck := _closest_along(corridor,platform,distance)
             if deck.y < ANCHOR_RADIUS*ANCHOR_RADIUS and absf(deck.x-distance)<150.0:
                 distance = deck.x
-        nearest_per_complex[complex] = {"id":id,"distance":distance,"offset":closest.y}
+        var berth := {"id":id,"distance":distance,"offset":closest.y}
+        var stagger := float(stop.get("service_stagger_m",0.0))
+        if stagger>0.0 and corridor.traffic_source!="overview_only":
+            berth["directional_distances"] = _directional_berths(corridor,stop.service_platform_frame,stagger,distance)
+        nearest_per_complex[complex] = berth
     var calls: Array[Dictionary] = []
     for call_at: Dictionary in nearest_per_complex.values(): calls.append(call_at)
     calls.sort_custom(func (a: Dictionary,b: Dictionary) -> bool: return a.distance<b.distance)
     return calls
+
+
+func _directional_berths(corridor: Corridor, frame: Transform3D, stagger: float, distance: float) -> Dictionary:
+    var berths := {}
+    var inverse := frame.affine_inverse()
+    for direction in [-1,1]:
+        var track := inverse*_track_point(corridor,distance,direction)
+        var center := frame*Vector3(0,0,-signf(track.x)*stagger)
+        berths[direction] = _closest_along(corridor,center,distance).x
+    return berths
 
 
 func _closest_along(corridor: Corridor, point: Vector3, around := NAN) -> Vector2:
@@ -1073,8 +1087,9 @@ func _add_direction(corridor: Corridor, legs: Array[Dictionary], calls: Array[Di
     var to := float(arrival.center)+direction*HALF_BODY_CENTRES
     for i in range(1,calls.size()-1):
         var call_at: Dictionary = calls[i if direction>0 else calls.size()-1-i]
-        var centre := _fit_stop_center(corridor,float(call_at.distance))
-        if not is_finite(centre): centre = float(call_at.distance)
+        var wanted := float(call_at.get("directional_distances",{}).get(direction,call_at.distance))
+        var centre := _fit_stop_center(corridor,wanted)
+        if not is_finite(centre): centre = wanted
         var anchor := centre+direction*HALF_BODY_CENTRES
         if (anchor-from)*direction <= .1 or (to-anchor)*direction <= .1: continue
         _add_motion(legs,from,anchor,direction)

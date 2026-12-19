@@ -95,6 +95,9 @@ static func landing(city: Node, index: int) -> Vector3:
     if stop.id=="G06": return StationKit.archer_street_landing()
     if stop.id==StationKit.East53.IND: return StationKit.East53.street_mouth(StationKit.PLATFORM_Y)
     var finish: Dictionary = city._finish(stop)
+    var track_widths: Vector2 = finish.get("four_track_widths",Vector2.ZERO)
+    if finish.form=="dual" and track_widths.x>0.0:
+        return StationKit.four_track_landing(String(stop.id),track_widths.y,float(finish.get("platform_stagger_m",0.0)))
     var y := StationKit.PLATFORM_Y + StationKit.LANDING_RISE
     if stop.environment != "tunnel":
         y = StationKit.PLATFORM_Y - StationKit.LANDING_RISE
