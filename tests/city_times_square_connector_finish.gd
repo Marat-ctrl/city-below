@@ -45,5 +45,8 @@ func run() -> void:
         expect(has_white_tile == eastern, str(pair) + " separate white tile wall")
         expect(has_dark_floor == eastern, str(pair) + " dark tiled floor")
         expect(has_overhead_steel == eastern, str(pair) + " overhead framing")
-    print("Times Square connector finishes: 12 checks, ", failures, " failures.")
+        if eastern:
+            var guides := passage.find_children("PassageGuide*", "Label3D", true, false)
+            expect(guides.size() >= 6, str(pair) + " repeated signs across the long passage")
+    print("Times Square connector finishes: 14 checks, ", failures, " failures.")
     quit(failures)

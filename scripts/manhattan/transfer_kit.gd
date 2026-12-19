@@ -280,6 +280,8 @@ func build(a: Vector3, b: Vector3, title: String, kind: String = "schematic",
         last_name = "Exit" if name.is_empty() else "Exit   " + name
     _wayfinding(first,route[1],last_name,first_name,to_routes,from_routes)
     _wayfinding(last,route[-2],first_name,last_name,from_routes,to_routes)
+    if _east_connector:
+        _connector_guides(route,first_name,last_name,from_routes,to_routes)
     var walk_through := bool(recipe.get("walk_through",false)) and not is_public_exit
     _portal_frame(first,route[1])
     if not continuous:
@@ -1336,6 +1338,20 @@ func _wayfinding(from: Vector3, toward: Vector3, onward: String, reverse: String
         _box("portal",hanger,Vector3(.036,bracket_top-bracket_base,.038),forward)
     _guide_face(center-forward*.046,-forward,"↑   " + onward,onward_routes)
     _guide_face(center+forward*.046,forward,"↑   " + reverse,reverse_routes)
+
+
+func _connector_guides(route: PackedVector3Array, first_name: String, last_name: String,
+        from_routes: Array[String], to_routes: Array[String]) -> void:
+    for i in range(1,route.size()):
+        var a := route[i-1]
+        var b := route[i]
+        var heading := _flat_heading(a,b)
+        var length := Vector2(a.x-b.x,a.z-b.z).length()
+        if length < 29.0 or absf(a.y-b.y) > 1.0: continue
+        var gaps := maxi(2,ceili(length/36.0))
+        for marker in range(1,gaps):
+            var at := a.lerp(b,float(marker)/gaps)
+            _wayfinding(at-heading*2.84,at+heading*3.0,last_name,first_name,to_routes,from_routes)
 
 
 func _floor_below_sign(at: Vector3) -> Vector3:
