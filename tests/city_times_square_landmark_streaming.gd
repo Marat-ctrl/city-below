@@ -37,6 +37,8 @@ func run() -> void:
                 "the %s zone has two exterior models" % zone)
             if group != null:
                 buildings.append_array(group.get_children())
+        await physics_frame
+        await physics_frame
         check_walking(scene,buildings)
         check_footprints(scene,buildings)
         expect(district.find_children("*","CollisionObject3D",true,false).is_empty(),
@@ -134,9 +136,22 @@ func check_walking(scene: Node3D, buildings: Array[Node]) -> void:
             var actual: Vector3 = scene.body.global_position
             var feet := Vector2(actual.x,actual.z)
             if not scene.street_active: continue
+            var open_sidewalk := false
+            for extra: float in [0.0,1.0,2.0,3.0,4.0,6.0]:
+                var outside := start+outward*extra
+                var sidewalk_y: float = scene.terrain.ground_at(outside.x,outside.y)
+                if not is_finite(sidewalk_y): continue
+                var street_landing: Dictionary = scene._flight_landing(Vector3(outside.x,sidewalk_y+1.70,outside.y))
+                if street_landing.get("street",false):
+                    open_sidewalk = true
+                    break
+            # Shared lot boundaries can face a neighboring building rather than public sidewalk.
+            if not open_sidewalk: continue
             expect(start.distance_to(feet)>.20 and feet.distance_to(stop)<.04,
                 "%s live player walks forward but stops at the facade" % building.name)
             expect(not Geometry2D.is_point_in_polygon(feet,shape),"%s is solid at street level" % building.name)
+            var landing: Dictionary = scene._flight_landing(Vector3(end.x,grade+1.70,end.y))
+            expect(landing.is_empty(),"%s interior cannot be entered by landing the free camera" % building.name)
             saw_wall = true
             break
         expect(saw_wall,"%s had a viable street-level collision check" % building.name)

@@ -1413,6 +1413,9 @@ func _flight_landing(eye: Vector3) -> Dictionary:
                 return owner
     if not is_finite(grade) or eye.y < grade-.08: return {}
     var feet := Vector3(eye.x,grade+.026,eye.z)
+    if citywide_mode:
+        _update_times_square_landmarks(feet)
+        if _landmark_footprints.contains(Vector2(feet.x,feet.z)): return {}
     if terrain.street_open_at(feet) or not _flight_has_room(feet): return {}
     return {"feet":feet,"street":true}
 

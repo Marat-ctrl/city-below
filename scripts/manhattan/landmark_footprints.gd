@@ -43,6 +43,14 @@ func add_outline(ring: PackedVector2Array, radius := .26) -> bool:
     return true
 
 
+func contains(point: Vector2) -> bool:
+    if not point.is_finite(): return false
+    for outline: Outline in _outlines:
+        if outline.bounds.has_point(point) and Geometry2D.is_point_in_polygon(point,outline.points):
+            return true
+    return false
+
+
 func constrain(from: Vector2, to: Vector2) -> Vector2:
     if not from.is_finite() or not to.is_finite(): return from
     if _outlines.is_empty() or from.distance_squared_to(to)<.0000000001: return to
