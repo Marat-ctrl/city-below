@@ -108,3 +108,12 @@ GTFS описывает доступные пересадки, но не рас�
 - Под навесом входа Broadway Plaza добавлен один цилиндрический светильник по [фото открытия MTA](https://www.flickr.com/photos/mtaphotos/52077996641/). Это лёгкая модель без теней или новой коллизии; расположение модели на решётке приблизительное. Все 18 проверок пола прошли, положение лестницы не менялось.
 - На лестнице к южному острову A/C/E в Port Authority появились табличка **Downtown & Brooklyn**, тёмные стойки и металлический поручень по [фото лестницы, январь 2025](https://commons.wikimedia.org/wiki/File:Stairs_to_downtown_A_C_E_platform_at_42nd_Street_Port_Authority_Bus_Terminal.jpg). В Godot прошли 27 проверок, включая зазор между вывеской и плиточной стеной. [Кадр из игры](../screenshots/times-square/26-port-authority-downtown-stair.jpg); в нём ещё виден старый тёмный проём над лестницей, проверяем его отдельно.
 - На платформе 7 тоньше и светлее затирка между серыми плитками, меньше резкого контраста вдаль. [Игровой кадр](../screenshots/times-square/27-flushing-platform-floor.jpg) и [референс пола](https://commons.wikimedia.org/wiki/File:Times_Square_-_42nd_Street_-_Flushing_Line_Platform.jpg). Размер плитки, геометрия, освещение и материалы остальных платформ не менялись.
+
+## Потолки у лестниц
+
+В двух группах, N/Q/R/W и A/C/E, убраны чёрные провалы над лестницами. Прежний широкий вырез в потолке визуально закрыт до двух отдельных проёмов над маршами. Уровни, ступени, ширина прохода, физические границы и свет оставлены старыми. Это игровая отделка: точная конструкция реальных потолков не подтверждена.
+
+- Broadway, тот же ракурс: [до](../screenshots/times-square/28-broadway-mezzanine-before.jpg) и [после](../screenshots/times-square/29-broadway-mezzanine-after.jpg).
+- Port Authority, вид с указателем A/C/E: [до](../screenshots/times-square/26-port-authority-downtown-stair.jpg) и [после](../screenshots/times-square/30-port-authority-stair-enclosure.jpg).
+
+В Godot прошли 32 проверки: на обоих маршах каждой группы остались прежние ступени и свободная высота. Новых физических потолков или преград нет.
