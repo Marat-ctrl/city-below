@@ -65,9 +65,11 @@ func _run() -> void:
 	await process_frame
 	_check(grid.columns == 2 and grid.get_parent() is ScrollContainer,
 		"narrower windows use two scrollable columns")
-	var joint := grid.get_node("R211T").find_child("GangwayImage", true, false)
-	_check(joint != null and (joint.get_child(0) as TextureRect).texture != null,
-		"the R211T card shows its open gangway in an additional rendered image")
+	for name: String in ["R211A", "R211T"]:
+		var joint := grid.get_node(name).find_child("EndView", true, false)
+		_check(joint != null and (joint.get_child(0) as TextureRect).texture != null
+			and joint.size.x > 0 and joint.size.y > 0,
+			"%s has a visible rendered inset that shows its car end" % name)
 	_press(KEY_ESCAPE)
 	_check(not metro.opened, "Escape closes the full map from the catalog")
 	_press(KEY_M)

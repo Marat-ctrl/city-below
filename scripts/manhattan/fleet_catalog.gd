@@ -7,12 +7,12 @@ const FLEET := [
 		"id": "R62A", "image": "r62a.jpg", "status": "В сети",
 		"description": "Стальные вагоны номерных линий",
 		"game": "Линия 1; на других маршрутах эта модель служит временной заменой.",
-		"real": "1 и 6. На 3 MTA указывает семейство R62/R62A без уточнения подтипа.",
+		"real": "Подтверждённые примеры: 1, 6 и 42 St Shuttle (S).",
 		"source": "https://data.ntsb.gov/Docket/Document/docBLOB?FileExtension=pdf&FileName=Manhattan%2C+NY+Factual+Final+revision-Rel.pdf&ID=17753558#page=5",
 		"source_label": "Источник: NTSB",
 	},
 	{
-		"id": "R211A", "image": "r211a.jpg", "status": "На стенде",
+		"id": "R211A", "image": "r211a.jpg", "inset": "r211a-interior.jpg", "status": "На стенде",
 		"description": "Вагоны с закрытыми торцами",
 		"game": "Отдельный стенд в Godot. В городском расписании модели пока нет.",
 		"real": "Подтверждённые примеры: A, B, D и шаттл Rockaway Park (S).",
@@ -31,15 +31,15 @@ const FLEET := [
 		"id": "R142", "image": "r142.jpg", "status": "Прототип",
 		"description": "Вагон Bombardier с цифровыми табло",
 		"game": "Ранний испытательный поезд. Не ходит по расписанию города.",
-		"real": "R142 подтверждён на 5. MTA также указывает семейство R142/R142A на 2 и 4.",
-		"source": "https://www.governor.ny.gov/news/governor-hochul-announces-mta-seeking-companies-build-2390-subway-cars-largest-subway-car",
-		"source_label": "Источник: штат Нью-Йорк",
+		"real": "Подтверждённые примеры: 2, 4 и 5.",
+		"source": "https://future.mta.info/documents/MTA%202050%20-%20Modernizing%20Signals-Making%20Service%20More%20Reliable.pdf#page=15",
+		"source_label": "Источник: MTA",
 	},
 ]
 
 var _cards: GridContainer
 var _pictures: Array[TextureRect] = []
-var _interior_inset: PanelContainer
+var _interior_insets: Array[PanelContainer] = []
 
 
 func build() -> void:
@@ -72,11 +72,11 @@ func place(view_size: Vector2, factor: float) -> void:
 		_cards.add_theme_constant_override(axis + "_separation", roundi(12.0 * factor))
 	for picture: TextureRect in _pictures:
 		picture.custom_minimum_size.y = roundf(158.0 * factor)
-	if _interior_inset != null:
-		_interior_inset.offset_left = 6.0 * factor
-		_interior_inset.offset_right = 92.0 * factor
-		_interior_inset.offset_top = -64.0 * factor
-		_interior_inset.offset_bottom = -6.0 * factor
+	for inset: PanelContainer in _interior_insets:
+		inset.offset_left = 6.0 * factor
+		inset.offset_right = 92.0 * factor
+		inset.offset_top = -64.0 * factor
+		inset.offset_bottom = -6.0 * factor
 
 
 func _card(row: Dictionary) -> Control:
@@ -137,21 +137,22 @@ func _card(row: Dictionary) -> Control:
 
 
 func _add_interior_view(picture: TextureRect, image: String) -> void:
-	_interior_inset = PanelContainer.new()
-	_interior_inset.name = "GangwayImage"
-	_interior_inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var inset := PanelContainer.new()
+	inset.name = "EndView"
+	inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_interior_insets.append(inset)
 	var frame := Glass.pane(Glass.MAP_PANEL, Glass.EDGE, 4)
 	for side: String in ["left", "top", "right", "bottom"]:
 		frame.set("content_margin_" + side, 2.0)
-	_interior_inset.add_theme_stylebox_override("panel", frame)
-	picture.add_child(_interior_inset)
-	_interior_inset.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	inset.add_theme_stylebox_override("panel", frame)
+	picture.add_child(inset)
+	inset.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	var photo := TextureRect.new()
 	photo.texture = load(IMAGES + image) as Texture2D
 	photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_interior_inset.add_child(photo)
+	inset.add_child(photo)
 
 
 func _label(words: String, font_px: int, color: Color) -> Label:
