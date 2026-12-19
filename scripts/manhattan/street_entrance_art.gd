@@ -225,6 +225,34 @@ func _plaza_glass_roof(half: float, depth: float, front: float, steel: Color) ->
     glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     glass.visibility_range_end = 88.0
     _root.add_child(glass)
+    _plaza_downlight(grid[2][2].lerp(grid[3][2],.54)-Vector3.UP*.052,steel)
+
+
+func _plaza_downlight(at: Vector3, steel: Color) -> void:
+    var fixture := Node3D.new()
+    fixture.name = "CanopyDownlight"
+    fixture.position = at
+    _root.add_child(fixture)
+    var finish := StandardMaterial3D.new()
+    finish.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    finish.albedo_color = Color("#ffe2ac")
+    const HOUSING_HEIGHT := .22
+    for spec: Array in [["Housing",.055,HOUSING_HEIGHT,-HOUSING_HEIGHT*.5,_finish(steel)],
+            ["Lens",.039,.009,-HOUSING_HEIGHT-.002,finish]]:
+        var cylinder := CylinderMesh.new()
+        cylinder.top_radius = spec[1]
+        cylinder.bottom_radius = spec[1]
+        cylinder.height = spec[2]
+        cylinder.radial_segments = 12
+        cylinder.rings = 0
+        var part := MeshInstance3D.new()
+        part.name = spec[0]
+        part.position.y = spec[3]
+        part.mesh = cylinder
+        part.material_override = spec[4]
+        part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        part.visibility_range_end = 34.0
+        fixture.add_child(part)
 
 
 func _plaza_approach_pavers(ground_at: Callable) -> void:

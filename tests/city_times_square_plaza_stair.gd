@@ -42,6 +42,12 @@ func run() -> void:
             var bounds := canopy.mesh.get_aabb()
             expect(vertices.size()>=48 and bounds.size.x>3.0 and bounds.size.z>2.0 and bounds.size.y>.04,
                 "the overhead silhouette spans the stair and has raised triangular facets")
+        var light := frontage.get_node_or_null("CanopyDownlight") as Node3D if frontage else null
+        expect(light!=null and light.position.y>3.0 and light.position.z<-.4,
+            "the downlight hangs beneath the canopy lattice, clear of the stair")
+        if light:
+            expect(light.get_children().all(func(part: Node) -> bool: return part is MeshInstance3D),
+                "the downlight is visual only")
         var paving := frontage.get_node_or_null("PlazaPavers") as MeshInstance3D if frontage else null
         expect(paving!=null,"the Broadway Plaza approach uses a paving finish")
         if paving:
