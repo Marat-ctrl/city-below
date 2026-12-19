@@ -42,6 +42,24 @@ def check_glb(path,kind,tier):
     else:
         assert "Serial_Plates" not in nodes
     if tier=="near":
+        label_index = next(i for i,m in enumerate(doc["materials"])
+                           if m["name"]=="R142 Detail Raster Labels")
+        label = doc["materials"][label_index]
+        texture = label["pbrMetallicRoughness"]["baseColorTexture"]
+        atlas = doc["images"][doc["textures"][texture["index"]]["source"]]
+        assert atlas["name"]=="R142 Detail Label Atlas" and "bufferView" in atlas
+        assert not label.get("doubleSided",False)
+        expected_leaves = {name for name in nodes if re.fullmatch(r"Door_[LR]_0[1-3]_[FR]",name)}
+        mapped_leaves = set()
+        for mesh,_,parts,door in glb.instances():
+            for part in parts:
+                if part.get("material")!=label_index:
+                    continue
+                assert "TEXCOORD_0" in part["attributes"],mesh
+                if door:
+                    assert len(glb.read(part["indices"])) == 6,(door,mesh)
+                    mapped_leaves.add(door)
+        assert mapped_leaves == expected_leaves
         for side in ("L","R"):
             for i,center in enumerate(CENTERS[kind][side],1):
                 leaf = [nodes[f"Door_{side}_{i:02d}_{t}"] for t in ("F","R")]
@@ -78,10 +96,20 @@ def check_native(path,kind):
     bpy.context.view_layer.update()
     graph = bpy.context.evaluated_depsgraph_get()
     static_meshes, moving_meshes = [],[]
+    labels = Counter()
     for part in bpy.context.scene.objects:
         assert part.type != "FONT"
         if part.type != "MESH":
             continue
+        if key := part.get("raster_label_tile"):
+            labels[key] += 1
+            assert len(part.data.polygons) == 1
+            assert len(part.data.vertices) == (32 if key=="operator" else 4)
+            assert all(0<=coord<=1 for loop in part.data.uv_layers["UVMap"].data for coord in loop.uv),part.name
+            shader = part.data.materials[0].node_tree.nodes["Principled BSDF"]
+            assert shader.inputs["Base Color"].links[0].from_node.image.packed_file
+            if key=="door_warning":
+                assert part.parent and "travel_m" in part.parent,part.name
         evaluated = part.evaluated_get(graph)
         mesh = evaluated.to_mesh()
         mesh.calc_loop_triangles()
@@ -143,6 +171,13 @@ def check_native(path,kind):
                     if leaf[0] is not None and (liner[0] is None or leaf[3]+.002<liner[3]):
                         failures.append(("door visible in open pocket",side,i,dy,h,door_names[leaf[2]]))
     assert not failures,(len(failures),failures[:25])
+    expect = {"operator":4,"door_warning":12,"strip":4,"diagram":2,"intercom":2,
+              "electrical":2,"end1":2,"end2":2,
+              **{side+str(n):1 for side in ("L","R") for n in range(1,4)}}
+    if kind=="A":
+        expect["instruments"] = 1
+    assert labels==expect,labels
+    counts["raster_label_faces"] = sum(labels.values())
     return dict(counts)
 
 

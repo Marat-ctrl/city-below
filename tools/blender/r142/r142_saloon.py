@@ -6,6 +6,72 @@ R142_interior.jpg and R142NYCSubwayCarInterior.JPG. Photos are references only.
 The interior fit, cab part detailing and individual bench widths are approximations.
 """
 
+from math import cos,pi,sin
+from mathutils import Vector
+
+from r142_geometry import Panels
+
+
+def _molded_bank(name,side,begin,end,material):
+    # The unbucketed R142 bench rolls through its lip and back in one shell.
+    profile = [
+        (.809,.377),(.779,.387),(.761,.406),(.756,.429),(.765,.452),
+        (.783,.465),(.824,.468),(.908,.448),(.988,.453),(1.064,.486),
+        (1.108,.530),(1.147,.610),(1.171,.716),(1.183,.819),
+        (1.196,.881),(1.221,.891),(1.235,.876),(1.232,.814),
+        (1.219,.688),(1.195,.546),(1.155,.467),(1.088,.414),(1.020,.383),
+    ]
+    notch = .014
+    strips = [(begin,.91),(begin+.006,.972),(begin+notch,1.0),
+              (end-notch,1.0),(end-.006,.972),(end,.91)]
+    rings = [[(side*(.995+(x-.995)*t),y,FLOOR+.606+(z-.606)*t) for x,z in profile]
+             for y,t in strips]
+    shell = Panels()
+    shell.add(list(reversed(rings[0])),"Seal")
+    for first,second in zip(rings,rings[1:]):
+        for i in range(len(profile)):
+            j=(i+1)%len(profile)
+            shell.add([first[i],first[j],second[j],second[i]],"Molding")
+    shell.add(rings[-1],"Seal")
+    result = shell.make(name,[material],make_outer=True)
+    for polygon in result.data.polygons:
+        polygon.use_smooth = len(polygon.vertices)==4
+    return result
+
+
+def _continuous_tube(name,coords,radius,material):
+    original = [Vector(p) for p in coords]
+    points = [original[0]]
+    for i in range(1,len(original)-1):
+        a,b,c = original[i-1:i+2]
+        cut = min((b-a).length,(c-b).length,.091)*.32
+        p = b+(a-b).normalized()*cut
+        q = b+(c-b).normalized()*cut
+        points.extend((p,(p+2*b+q)*.25,q))
+    points.append(original[-1])
+    rounds = []
+    basis = None
+    for i,point in enumerate(points):
+        tangent = (points[min(i+1,len(points)-1)]-points[max(0,i-1)]).normalized()
+        if basis is None:
+            base = Vector((0,0,1)) if abs(tangent.z)<.90 else Vector((1,0,0))
+            basis = tangent.cross(base).normalized()
+        basis = (basis-tangent*basis.dot(tangent)).normalized()
+        along = tangent.cross(basis).normalized()
+        rounds.append([point+radius*(basis*cos(2*pi*j/12)+along*sin(2*pi*j/12)) for j in range(12)])
+    pipe = Panels()
+    pipe.add(list(reversed(rounds[0])),"Cap")
+    for first,second in zip(rounds,rounds[1:]):
+        for i in range(12):
+            j = (i+1)%12
+            pipe.add([first[i],first[j],second[j],second[i]],"Tube")
+    pipe.add(rounds[-1],"Cap")
+    result = pipe.make(name,[material],make_outer=True)
+    for polygon in result.data.polygons:
+        polygon.use_smooth = len(polygon.vertices)==4
+    return result
+
+
 FLOOR = 1.13665
 HIGH = 3.28295
 LOW = 3.15595
@@ -22,7 +88,8 @@ def build(kind, tier, doors, box, cyl, mat):
         return
     near = tier == "near"
     a_car = str(kind).upper() == "A"
-    seats = mat("R142 pale blue molded bench", (.241, .348, .449, 1), rough=.36)
+    seat_color = (.187,.276,.384,1) if near else (.241,.348,.449,1)
+    seats = mat("R142 pale blue molded bench", seat_color, rough=.30 if near else .36)
     under = mat("R142 bench undershell", (.092, .106, .115, 1), rough=.53)
     steel = mat("R142 satin stainless grabs", (.58, .60, .61, 1), metal=.72, rough=.30)
     trim = mat("R142 ivory interior fittings", (.69, .69, .62, 1), rough=.47)
@@ -31,6 +98,9 @@ def build(kind, tier, doors, box, cyl, mat):
     rod_vertices = RODS if near else 8
 
     def tube(name, points, radius, material=steel):
+        if near and len(points)>2:
+            _continuous_tube(name,points,radius,material)
+            return
         for i, (start, end) in enumerate(zip(points, points[1:]), 1):
             cyl(f"{name} {i}", start, end, radius, material, vertices=rod_vertices)
 
@@ -48,16 +118,15 @@ def build(kind, tier, doors, box, cyl, mat):
             return
         box(f"{name} cantilever casing", (side * 1.073, mid, FLOOR+.305),
             (.282, length-.035, .200), under, bevel=.046 if near else .023)
+        if near:
+            _molded_bank(f"{name} smooth molded fiberglass",side,begin,end,seats)
+            return
         pan = box(f"{name} one-piece seat pan", (side * .997, mid, FLOOR+.427),
-                  (.472, length, .079), seats, bevel=.033 if near else .022)
+                  (.472, length, .079), seats, bevel=.022)
         pan.rotation_euler.y = side*.042
         back = box(f"{name} continuous back", (side * 1.165, mid, FLOOR+.666),
-                   (.103, length, .438), seats, bevel=.040 if near else .026)
+                   (.103, length, .438), seats, bevel=.026)
         back.rotation_euler.y = side*.156
-        if near:
-            curve = box(f"{name} lower seat cove", (side * 1.113, mid, FLOOR+.502),
-                        (.143, length-.018, .125), seats, bevel=.040)
-            curve.rotation_euler.y = side*.53
 
     def screen(name, side, y):
         # The steel ladder screen at the seat end slopes up toward the wall.
