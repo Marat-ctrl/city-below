@@ -57,7 +57,7 @@ const BOARD_CULL_DISTANCE := 94.0
 const BOARD_FONT_SIZE := 48
 const BADGE_ROW_PITCH := .205
 const EXPRESS_MARKERS := ["6X", "7X", "FX"]
-const SHADOW_BATCHES := ["column", "metal_column", "furniture", EarlyIrtArt.IRON]
+const SHADOW_BATCHES := ["column", "metal_column", "furniture", EarlyIrtArt.IRON, TimesSquareArt.PLATFORM_STEEL]
 const ROUTE_COLORS := {
     "1": "ee352e", "2": "ee352e", "3": "ee352e",
     "4": "00933c", "5": "00933c", "6": "00933c",
@@ -1085,6 +1085,11 @@ func _platform(side: int) -> void:
             var h := lamp_y - PLATFORM_Y + .22
             var px := outer - side * .48
             var column_position := Vector3(px,cy,z)
+            if TimesSquareArt.uses_flanged_columns(_stop_id):
+                var envelope := Vector3(.30,h,.263)
+                _solid(column_position,envelope)
+                TimesSquareArt.platform_column(self,_stop_id,column_position,envelope,j,PLATFORM_Y,_girder)
+                continue
             var round_iron := EarlyIrtArt.supports(_stop_id)
             if round_iron:
                 _solid(column_position,Vector3(.30,h,.263))
@@ -1996,7 +2001,7 @@ func _commit_batches() -> void:
         obj.cast_shadow = (GeometryInstance3D.SHADOW_CASTING_SETTING_ON if not detail and kind in SHADOW_BATCHES
             else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
         if detail:
-            obj.visibility_range_end = DETAIL_CULL_DISTANCE
+            obj.visibility_range_end = 32.0 if kind == TimesSquareArt.COLUMN_SPLICE else DETAIL_CULL_DISTANCE
             obj.visibility_range_end_margin = 7.0
             detail_instances += batch.instance_count
             detail_batches += 1
@@ -2008,9 +2013,13 @@ func _commit_batches() -> void:
     _batches.clear()
 
 
-static func _base_mesh(kind: String) -> PrimitiveMesh:
+static func _base_mesh(kind: String) -> Mesh:
     if _bases.has(kind):
-        return _bases[kind] as PrimitiveMesh
+        return _bases[kind] as Mesh
+    var flanged_column := TimesSquareArt.column_mesh(kind)
+    if flanged_column != null:
+        _bases[kind] = flanged_column
+        return flanged_column
     var shape_is_round := kind in ["badge","chambers_pipe",PennArt.HEX,EarlyIrtArt.IRON]
     var mesh: PrimitiveMesh = CylinderMesh.new() if shape_is_round else BoxMesh.new()
     if mesh is CylinderMesh:

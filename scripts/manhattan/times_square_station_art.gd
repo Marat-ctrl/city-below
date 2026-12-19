@@ -51,6 +51,9 @@ const MOSAIC := "varick_frieze"
 const WARNING := "times_track_warning"
 const PLATE := "wayfinding"
 const FLOOR := "times_square_floor"
+const PLATFORM_STEEL := "times_platform_steel"
+const COLUMN_SPLICE := "times_column_splice"
+const BROADWAY_UPPER_PAINT := Color("#bcb39e")
 const SHUTTLE_SOFFIT := "shuttle_platform_soffit"
 const SHUTTLE_STEEL := "shuttle_roof_steel"
 const SHUTTLE_SLAB_UNDERSIDE := 4.12
@@ -155,17 +158,89 @@ static func _heritage(kit: Node3D, stop_id: String, side: int, wall_x: float, z_
         letters.visibility_range_end = 42.0
 
 
-static func column(kit: Node3D, stop_id: String, at: Vector3, size: Vector3, seq: int, deck: float) -> void:
-    var top := at.y + size.y*.5
-    if stop_id == SHUTTLE:
-        _shuttle_column_head(kit,at,size,top)
-        return
-    if stop_id not in [BROADWAY, FLUSHING, PORT_AUTHORITY, BRYANT, FIFTH]:
-        return
+static func uses_flanged_columns(stop_id: String) -> bool:
+    return stop_id in [SEVENTH, BROADWAY]
+
+
+static func platform_column(kit: Node3D, stop_id: String, at: Vector3, size: Vector3,
+        seq: int, deck: float, lower_paint: Color) -> void:
+    var bottom := at.y-size.y*.5
+    var top := at.y+size.y*.5
     if stop_id == BROADWAY:
-        var split := minf(deck + 1.66,top-.10)
-        kit._detail_box("metal",Vector3(at.x,(split+top)*.5,at.z),
-            Vector3(size.x+.014,top-split,size.z+.018),Color("#bcb39e"))
+        var split := minf(deck+1.66,top-.10)
+        _steel_segment(kit,at,size,bottom,split,lower_paint)
+        _steel_segment(kit,at,size,split,top,BROADWAY_UPPER_PAINT)
+    else:
+        _steel_segment(kit,at,size,bottom,top,lower_paint)
+        for end: float in [-1,1]:
+            var face := Basis(Vector3.UP,0.0 if end>0.0 else PI)
+            var plate := Vector3(at.x,top-.183,at.z+end*(size.z*.5+.002))
+            kit._instance(COLUMN_SPLICE,plate,face.scaled_local(Vector3(size.x-.042,.245,.023)),
+                lower_paint.lightened(.07),true)
+    kit._detail_box("metal",Vector3(at.x,deck+.022,at.z),Vector3(size.x,.044,size.z),
+        lower_paint.darkened(.10))
+    if posmod(seq,2 if stop_id==SEVENTH else 3)!=0:
+        return
+    var is_irt := stop_id == SEVENTH
+    var use_station_name := is_irt and posmod(seq,4)==2
+    for end: float in [-1,1]:
+        var plate := Vector3(at.x,deck+(1.57 if is_irt else 1.65),at.z+end*(size.z*.5+.009))
+        kit._detail_box(PLATE,plate,Vector3(.247,.242,.016),Color("#212427"))
+        var face := Basis(Vector3.UP,0.0 if end>0.0 else PI)
+        var legend := kit._label(plate+Vector3.BACK*end*.011,face,
+            "Times\nSquare" if use_station_name else "42\nStreet",.00205,Color("#fbf9f2"),
+            31,"MidtownColumnFace" if is_irt else "TimesColumnPlate") as Label3D
+        legend.outline_size = 0
+        legend.visibility_range_end = 27.0
+
+
+static func _steel_segment(kit: Node3D, at: Vector3, size: Vector3, bottom: float, top: float, paint: Color) -> void:
+    kit._box(PLATFORM_STEEL,Vector3(at.x,(bottom+top)*.5,at.z),Vector3(size.x,top-bottom,size.z),paint)
+
+
+static func column_mesh(kind: String) -> ArrayMesh:
+    if kind not in [PLATFORM_STEEL, COLUMN_SPLICE]:
+        return null
+    var surface := SurfaceTool.new()
+    surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var box := BoxMesh.new()
+    if kind == PLATFORM_STEEL:
+        # Flanges face along the platform; the inset web faces the tracks.
+        _mesh_box(surface,box,Vector3.ZERO,Vector3(.22,1.0,.78))
+        for end: float in [-1,1]:
+            _mesh_box(surface,box,Vector3(0,0,end*.43),Vector3(1,1,.14))
+    else:
+        _mesh_box(surface,box,Vector3(0,0,.146),Vector3(1,1,.292))
+        var rivet := CylinderMesh.new()
+        rivet.radial_segments = 8
+        rivet.rings = 0
+        rivet.cap_bottom = false
+        rivet.height = 1.0
+        rivet.top_radius = .44
+        rivet.bottom_radius = .50
+        var head := Basis(Vector3.RIGHT,PI*.5).scaled_local(Vector3(.068,.43,.075))
+        for x: float in [-.279,.279]:
+            for y: float in [-.337,-.112,.112,.337]:
+                surface.append_from(rivet,0,Transform3D(head,Vector3(x,y,.435)))
+    var mesh := surface.commit()
+    var paint := StandardMaterial3D.new()
+    paint.vertex_color_use_as_albedo = true
+    paint.roughness = .62
+    paint.metallic = .10
+    mesh.surface_set_material(0,paint)
+    return mesh
+
+
+static func _mesh_box(surface: SurfaceTool, box: BoxMesh, at: Vector3, size: Vector3) -> void:
+    surface.append_from(box,0,Transform3D(Basis.IDENTITY.scaled_local(size),at))
+
+
+static func column(kit: Node3D, stop_id: String, at: Vector3, size: Vector3, seq: int, deck: float) -> void:
+    if stop_id == SHUTTLE:
+        _shuttle_column_head(kit,at,size,at.y+size.y*.5)
+        return
+    if stop_id not in [FLUSHING, PORT_AUTHORITY, BRYANT, FIFTH]:
+        return
     if stop_id == FLUSHING:
         _rivet_column(kit,at,size,deck)
     if posmod(seq,3) != 0:

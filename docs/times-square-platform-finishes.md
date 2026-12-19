@@ -12,6 +12,12 @@ The finish kit covers the five operating subway platform families in complex 611
 
 No reference photos or contemporary public art are included as game textures. Plaque forms, tile scale and paint colors are modeled approximations. Column signs identify the stop without arrows; use the game's signed public passage mouths for directions, not a generic platform sign. The wall ribbons and plate backings share station mesh batches, while the labels and smaller detail cells have distance limits. The fixture pool, shadow budget and collision shapes are unchanged by this module.
 
+### Platform steel at eye level
+
+The 1/2/3 and N/Q/R/W island columns now show the recessed web between the painted flanges instead of solid rectangular posts. The green 1/2/3 columns have paired rivet rows on their upper splice plates, visible in the [MTA platform photograph, October 2021](https://commons.wikimedia.org/wiki/File:MTA_Leadership_and_Members_of_%22Mask_Force%22_Hand_out_Thousands_of_Pink_Masks_in_Honor_of_Breast_Cancer_Awareness_Month_(51606490372).jpg) and in [D. Benjamin Miller's 2022 photograph of an arriving 3](https://commons.wikimedia.org/wiki/File:3_train_arrives_at_42nd_St-Times_Square,_December_23,_2022.jpg). The Broadway columns keep their cream-over-blue finish. The black station plates face along the platforms, as seen in the [1/2/3 platform photograph](https://commons.wikimedia.org/wiki/File:Times_Square-42nd_Street_(Broadway-Seventh_Avenue_Line).jpg) and [N/Q/R/W platform photograph](https://commons.wikimedia.org/wiki/File:Times_Sq-42nd_St_td_37_-_BMT_Broadway.jpg). Section and splice dimensions are modeled, not surveyed. The column colliders, rails, approach paths and lamps are unchanged.
+
+Run the two-shell regression with `godot --headless --path . --script res://tests/city_times_square_eye_level.gd`.
+
 Run the in-game smoke test with `godot --headless --path . --script res://tests/city_times_square_station_finishes.gd`.
 
 ## Bryant Park and the Shuttle roof
