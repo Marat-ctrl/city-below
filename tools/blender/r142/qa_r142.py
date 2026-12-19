@@ -31,9 +31,17 @@ def check_glb(path,kind,tier):
     assert len(names)==(12 if tier=="near" else 0),names
     assert abs(nodes["Truck_Front"]["translation"][2]+TRUCK)<1e-5
     assert abs(nodes["Truck_Rear"]["translation"][2]-TRUCK)<1e-5
+    materials = {m["name"]:m for m in doc["materials"]}
+    if kind=="A":
+        carrier = materials["R142 Red Lamp Carrier"]["pbrMetallicRoughness"]
+        red,green,blue,alpha = carrier["baseColorFactor"]
+        assert .17<red<.35 and red>4*max(green,blue) and alpha==1.0,carrier
+        assert carrier["metallicFactor"]<.4,carrier
+        assert "R142 Coated Fiberglass Bonnet" in materials
+    else:
+        assert "R142 Red Lamp Carrier" not in materials
     if tier!="far":
         assert "Glazing" in nodes and "Serial_Plates" in nodes
-        materials = {m["name"]:m for m in doc["materials"]}
         for key in ("baseColorTexture","metallicRoughnessTexture"):
             assert key in materials["R142 Brushed Stainless"]["pbrMetallicRoughness"]
         assert "baseColorTexture" in materials["R142 Serial Plate"]["pbrMetallicRoughness"]
