@@ -1083,6 +1083,8 @@ func _line_one_path(route: String, points: PackedVector3Array) -> PackedVector3A
     if route == "1" and is_instance_valid(_authored_link):
         return _authored_link.splice(route,points)
     var fitted := shared_rail.smooth_approach(route,points) if citywide_mode else points
+    if citywide_mode and route in CulverLocal.ROUTES:
+        fitted = culver_local.fit_bergen(fitted)
     if citywide_mode and route=="G" and by_id.has("G24") and by_id.has("G26"):
         fitted = crosstown_north.fit(fitted,project,placements[by_id["G24"]],placements[by_id["G26"]])
         var frames := {}
@@ -2741,7 +2743,7 @@ func _finish(station: Dictionary) -> Dictionary:
         result.merge({"form":"island" if section.is_island else "side","style":"ind","tracks":2,
             "through_offset":section.rail_offset(0.0),"island_coping_clearance_m":CulverLocal.COPING_M,
             "inner_coping_gap_m":CulverLocal.COPING_M,"island_mezzanine":section.is_island,
-            "public_mezzanine":true,"public_platform_curve":section},true)
+            "public_mezzanine":id!=CulverLocal.BERGEN,"public_platform_curve":section},true)
     if citywide_mode and id==HoytCore.STATION and hoyt_core.configured:
         result.merge({"form":"dual","style":"ind","tracks":4,"platform_m":182.0,
             "four_track_widths":Vector2(HoytCore.G_HALF,HoytCore.AC_HALF),

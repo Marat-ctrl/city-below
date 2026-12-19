@@ -1,19 +1,23 @@
 extends RefCounted
 
 const ARCHIVE := preload("res://data/mta_culver_local_platforms.json")
-const STATIONS := ["F25","F26"]
+const BERGEN := "F20"
+const STATIONS := [BERGEN,"F25","F26"]
 const ROUTES := ["F","G"]
 # Game coping allowance measured from the running center, not an as-built curb.
 const COPING_M := 1.604
 const DOCK_M := 94.0
 const APPROACH_M := 178.0
 const DEFAULT_TRACK_M := 1.905
+const BERGEN_JOIN_MARGIN_M := 2.75
+const BERGEN_DOCK_M := 103.0
 
 
 class Section extends RefCounted:
     var frame: Transform3D
     var rows: Array[Vector3] = []
     var is_island: bool
+    var joined_m := NAN
 
     func _section(z: float) -> Vector2:
         if z <= rows[0].x:
@@ -86,8 +90,14 @@ class Section extends RefCounted:
     func approach_weight(point: Vector3) -> float:
         var local := frame.affine_inverse()*point
         var across := absf(local.x-railway_center(local.z).x)
-        if absf(local.y)>6.0 or across>31.0 or absf(local.z)>=APPROACH_M: return 0.0
-        return (1.0-smoothstep(DOCK_M,APPROACH_M,absf(local.z)))*(1.0-smoothstep(18.0,31.0,across))
+        if absf(local.y)>6.0 or across>31.0: return 0.0
+        var hold := DOCK_M
+        var end := APPROACH_M
+        if is_finite(joined_m) and local.z*joined_m>0.0:
+            # Stay beyond both published joins; the earlier crossings are outside this fit.
+            hold = BERGEN_DOCK_M
+            end = absf(joined_m)-BERGEN_JOIN_MARGIN_M
+        return (1.0-smoothstep(hold,end,absf(local.z)))*(1.0-smoothstep(18.0,31.0,across))
 
 
 var sections: Dictionary[String,Section] = {}
@@ -104,6 +114,10 @@ func fit_frame(id: String, previous: Transform3D, project: Callable) -> Transfor
     var section := Section.new()
     section.frame = Transform3D(Basis(Vector3.UP.cross(forward),Vector3.UP,forward),center)
     section.is_island = id=="F25"
+    if id==BERGEN:
+        var joins: Array = station.joined_m
+        var nearest := minf(absf(float(joins[0])),absf(float(joins[1])))
+        section.joined_m = nearest*signf(float(joins[0]))*sign
     for row: Array in station.sections:
         section.rows.append(Vector3(sign*float(row[0]),sign*float(row[1]),float(row[2])))
     if sign < 0: section.rows.reverse()
@@ -120,12 +134,34 @@ func choose(point: Vector3) -> Section:
 
 func align(point: Vector3, fitted: Vector3) -> Vector3:
     var section := choose(point)
-    if section == null: return fitted
+    if section == null or is_finite(section.joined_m): return fitted
+    return _fit_point(section,point,fitted)
+
+
+func _fit_point(section: Section, point: Vector3, fitted: Vector3) -> Vector3:
     var local := section.frame.affine_inverse()*point
     var target := section.frame*section.railway_center(local.z)
     # The crossing references are XY only; the established model holds the dock's datum.
     target.y = section.frame.origin.y
     return fitted.lerp(target,section.approach_weight(point))
+
+
+func fit_bergen(path: PackedVector3Array) -> PackedVector3Array:
+    var section: Section = sections.get(BERGEN)
+    if section==null or path.size()<2: return path
+    var adjusted := PackedVector3Array([_fit_point(section,path[0],path[0])])
+    var center := section.frame.origin
+    for i in range(1,path.size()):
+        var a := path[i-1]
+        var b := path[i]
+        if a.distance_to(center)>APPROACH_M+24.0 and b.distance_to(center)>APPROACH_M+24.0:
+            adjusted.append(b)
+            continue
+        var steps := maxi(1,ceili(a.distance_to(b)/2.0))
+        for step in range(1,steps+1):
+            var point := a.lerp(b,float(step)/steps)
+            adjusted.append(_fit_point(section,point,point))
+    return adjusted
 
 
 func spacing(point: Vector3) -> float:

@@ -18,3 +18,15 @@ The baseline failed 19 of the 46 topology and floor checks. After the change, th
 | Ten-car R160B on F | 40/40, 36/40 | 40/40, 35/40 |
 
 At the remaining failed bays, the curved pose puts the sill too close to the coping or slightly over it. These counts are from the game's current stop centers; they are not acceptable substitutes for a later berth and clearance check. The route and stock assignment tables are unchanged.
+
+## Bergen St and its local approach
+
+[NYCT's review of the F](https://www.nysenate.gov/sites/default/files/flinereport_0.pdf#page=4) confirms that the F and G share the local roads from Bergen to Church Av. [Footnote 3](https://www.nysenate.gov/sites/default/files/flinereport_0.pdf#page=6) places the public local platforms above the closed express platforms at Bergen. The updated archive retains only local B1/B2 transects and verifies the two E1/E2 endpoint joins against their respective roads. Both joins are about 119 m from the station section. The approach fit starts 2.75 m closer to the station than the nearer of the two, so the earlier crossings between Hoyt and the joins are not part of this change.
+
+F and G use the same local alignment through both side platforms. The physical slab and boarding coordinates use the same curve as the running rails. The two track centers are about 4.05 m apart at the station; height, platform length and the 1.604 m coping offset are model dimensions. Existing public entrances and paid access are retained; this does not add a mezzanine, an express stop, a switch or a fleet assignment.
+
+```sh
+godot --headless --path . --single-threaded-scene --fixed-fps 60 -s res://tests/city_bergen_local_merge.gd
+```
+
+The Bergen test passed 124 checks. The worst F/G centerline difference at its sampled sections dropped from 0.682 m to 0.034 m. All six directional calls retained or gained 30 usable legacy doors. Both five-car R211T candidate calls and all four ten-car R160B candidate calls fit the station with every modeled doorway clear. The earlier G crossings at Brighton, on either side of Hoyt and before the Culver joins are plan intersections only in the public LRS. Their vertical ordering was not used here.
