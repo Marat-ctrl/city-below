@@ -1074,7 +1074,11 @@ func _line_one_path(route: String, points: PackedVector3Array) -> PackedVector3A
         return _authored_link.splice(route,points)
     var fitted := shared_rail.smooth_approach(route,points) if citywide_mode else points
     if citywide_mode and route=="G" and by_id.has("G24") and by_id.has("G26"):
-        return crosstown_north.fit(fitted,project,placements[by_id["G24"]],placements[by_id["G26"]])
+        fitted = crosstown_north.fit(fitted,project,placements[by_id["G24"]],placements[by_id["G26"]])
+        var frames := {}
+        for stop in ["G26","G28","G29","G30","G31","G32","G33"]:
+            if by_id.has(stop): frames[stop] = placements[by_id[stop]]
+        return crosstown_north.fit_middle(fitted,project,frames)
     return fitted
 
 
@@ -1088,6 +1092,9 @@ func _local_spacing(point: Vector3, family: String, route := "", variant := "") 
         if route in CulverLocal.ROUTES:
             var local_width := culver_local.spacing(point)
             if is_finite(local_width): return local_width
+        if route=="G":
+            var crosstown := crosstown_north.spacing(point)
+            if is_finite(crosstown): return crosstown
         if route=="G" and by_id.has(CourtSquareG.STATION):
             var court_spacing := CourtSquareG.spacing(placements[by_id[CourtSquareG.STATION]],point)
             if is_finite(court_spacing): return court_spacing
