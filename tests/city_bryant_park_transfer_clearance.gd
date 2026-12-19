@@ -40,7 +40,7 @@ func run() -> void:
         var route: PackedVector3Array = city.active_passage.walk_points()
         var path: PackedVector3Array = city._world_transfer_paths[Vector2i(stop,bryant)]
         var station: Node3D = city.station_nodes[bryant]
-        var landing: Vector3 = city._landing(station)
+        var landing: Vector3 = city._transfer_portal_for(bryant,stop).global_position
         var north := station.global_basis.z
         if north.z>0.0: north = -north
         var station_flight := path[-3]-path[-2]
@@ -61,8 +61,11 @@ func run() -> void:
         expect(city.active_passage.get_meta("approximate_geometry",false),link.stop+" geometry is not treated as surveyed")
         expect(path[-1].distance_to(landing)<.025,link.stop+" joins Bryant Park without moving the station portal")
         expect(path[-3].y>station.global_position.y+6.7,link.stop+" gallery stays above the modeled IND station roof")
-        expect(station_flight.y>3.0 and station_flight.dot(north)*link.side>7.0,
-            link.stop+" descends to Bryant Park from its own north/south side")
+        if city._has_bryant_galleries(bryant):
+            expect(path[-1].y>station.global_position.y+6.7,link.stop+" enters its own upper gallery")
+        else:
+            expect(station_flight.y>3.0 and station_flight.dot(north)*link.side>7.0,
+                link.stop+" descends to Bryant Park from its own north/south side")
         expect(run_m<float(link.max_run),link.stop+" does not take a long detour")
         print("%s → D16: %.1f m, %d/%d rail clearance samples blocked." % [link.stop,run_m,hits,samples])
     print("Bryant Park rail clearance: %d failures." % failures)

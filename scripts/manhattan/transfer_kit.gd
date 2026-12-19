@@ -491,6 +491,38 @@ func plan_bryant_passage(source: Vector3, bryant: Vector3, source_out: Vector3, 
     return best_route
 
 
+func plan_bryant_gallery(source: Vector3, gallery: Vector3, source_out: Vector3, gallery_out: Vector3,
+        keepouts: Array[Dictionary], rail_blocked: Callable) -> PackedVector3Array:
+    var bounds: Array[Dictionary] = []
+    for keepout in keepouts:
+        var volume := keepout.duplicate()
+        volume["inverse"] = (volume.frame as Transform3D).affine_inverse()
+        bounds.append(volume)
+    var source_cross := source_out.cross(Vector3.UP).normalized()
+    var lateral := Vector3.UP.cross(_flat_heading(source,gallery))
+    var run := maxf(4.5,absf(gallery.y-source.y)/.413+2.0*HALF_WIDTH)
+    var flights := _bryant_flights(source,source_out,source_cross,gallery.y,run,
+        [0.0,-.4,.4,-.68,.68,PI,PI-.4,PI+.4,PI-.68,PI+.68],[0.0,12.0,27.0],bounds,rail_blocked)
+    var best := INF
+    var best_route := PackedVector3Array()
+    for flight: PackedVector3Array in flights:
+        var top := flight[-1]
+        for lead: float in [4.25,5.4,8.0,12.0,18.0,26.0,38.0]:
+            var landing := gallery+gallery_out*lead
+            for elbow: float in [0.0,8.0,-8.0,17.0,-17.0,30.0,-30.0,50.0,-50.0]:
+                var path := flight.duplicate()
+                if not is_zero_approx(elbow):
+                    path.append(top.lerp(landing,.5)+lateral*elbow)
+                path.append_array([landing,gallery])
+                var length := _usable_route_length(path)
+                var distance := length+2.0*HALF_WIDTH*(path.size()-3)+flight[0].distance_to(flight[1])+lead
+                if length<0.0 or distance>=best: continue
+                if not _screen_fixed_flights(path,bounds,rail_blocked): continue
+                best = distance
+                best_route = path
+    return best_route
+
+
 func _bryant_flights(portal: Vector3, outward: Vector3, flight: Vector3, gallery_y: float, run: float,
         angles: Array[float], extra_runs: Array[float], bounds: Array[Dictionary], rail_blocked: Callable) -> Array[PackedVector3Array]:
     var flights: Array[PackedVector3Array] = []

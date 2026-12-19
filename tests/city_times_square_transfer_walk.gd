@@ -34,7 +34,7 @@ func run() -> void:
             var reverse: PackedVector3Array = scene._world_transfer_paths[Vector2i(j,i)].duplicate()
             reverse.reverse()
             assert(path==reverse)
-            var portal: Node3D = scene.transfer_portals[i]
+            var portal: Node3D = scene._transfer_portal_for(i,j)
             scene.body.global_position = portal.trigger_point()+Vector3.UP*.025
             scene.body.velocity = Vector3.ZERO
             var before: Vector3 = scene.body.global_position
@@ -47,7 +47,7 @@ func run() -> void:
                 continue
             var route: PackedVector3Array = scene.active_passage.walk_points()
             route.insert(0,path[0]-portal.approach_direction()*.70)
-            route.append(path[-1]-scene.transfer_portals[j].approach_direction()*.70)
+            route.append(path[-1]-scene._transfer_portal_for(j,i).approach_direction()*.70)
             await physics_frame
             await physics_frame
             var space := root.world_3d.direct_space_state

@@ -17,6 +17,7 @@ const TimesSquareArt := preload("res://scripts/manhattan/times_square_station_ar
 const EarlyIrtArt := preload("res://scripts/manhattan/original_irt_station_art.gd")
 const WestFourth := preload("res://scripts/manhattan/west_fourth_mezzanine.gd")
 const East53 := preload("res://scripts/manhattan/east_fifty_third.gd")
+const BryantGalleries := preload("res://scripts/manhattan/bryant_park_galleries.gd")
 const City := preload("res://scripts/manhattan/city_scope.gd")
 
 const TRACK_X := 1.905
@@ -177,6 +178,7 @@ var _west_fourth_lower := false
 var _west_fourth_upper := false
 var _east_53_irt := false
 var _east_53_ind := false
+var _bryant_galleries: Dictionary = {}
 var _connector_open := true
 var _column_free := false
 var _length := 167.0
@@ -268,6 +270,7 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     _west_fourth_upper = bool(profile.get("west_fourth_mezzanine",false)) and _stop_id==WestFourth.UPPER
     _east_53_irt = bool(profile.get("east_53_mezzanine",false)) and _stop_id==East53.LOCAL
     _east_53_ind = bool(profile.get("east_53_mezzanine",false)) and _stop_id==East53.IND
+    _bryant_galleries = profile.get("bryant_galleries",{}) if _stop_id==BryantGalleries.STATION else {}
     _crosswalk = _connector_open and profile.get("city_walk",false) and not _raised_passage and not _west_fourth_lower \
         and not _east_53_ind and not profile.get("no_platform_crossover",false)
     _archer_deck = int(profile.get("archer_deck",0))
@@ -314,6 +317,7 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
     if is_finite(_willets_center): _willets_island()
     if _flushing_flyover>0.0: _flushing_upper_tracks()
     if _crosswalk: _platform_subway()
+    if not _bryant_galleries.is_empty(): BryantGalleries.build(self,_bryant_galleries)
     if _form=="side" and _bypass_offset>0.0 and _four_track_widths.x==0.0: _bypass_partition()
     if _raised_passage: _mezzanine_over_tracks()
     if _west_fourth_lower:
@@ -612,7 +616,9 @@ func _station_slab(kind: String, at: Vector3, size: Vector3, tint: Color, solid:
 
 
 func _ceiling_slab(kind: String, at: Vector3, size: Vector3, tint: Color) -> void:
-    if _raised_passage:
+    if not _bryant_galleries.is_empty():
+        BryantGalleries.ceiling(self,_bryant_galleries,kind,at,size,tint)
+    elif _raised_passage:
         var z := _mezzanine_z()-HALL_HALF-.13
         _shaft_slab(kind,at,size,tint,false,Rect2(-_wall_x-.55,z,2.0*_wall_x+1.10,2.0*HALL_HALF+RUN+.26))
     elif _east_53_ind:
@@ -1050,6 +1056,7 @@ func _platform(side: int) -> void:
     for j in range(-floori(_length / 11.0), floori(_length / 11.0) + 1):
         var z := center_z+j*5.5
         if _west_fourth_lower and WestFourth.stair_clear(z): continue
+        if BryantGalleries.overlaps_stair(_bryant_galleries,z,1.3): continue
         if _newkirk_headhouse and _newkirk_stair_span(z,1.3): continue
         if absf(z-_brighton_public_z)<BrightonLocal.CLEARANCE: continue
         if _style == "elevated" and absf(z) > 30.5:
@@ -1065,6 +1072,7 @@ func _platform(side: int) -> void:
             var z := center_z+6.096*j+2.45
             if _crosswalk and _hall_z()-2 < z and z < _hall_z()+12: continue
             if _west_fourth_lower and WestFourth.stair_clear(z): continue
+            if BryantGalleries.overlaps_stair(_bryant_galleries,z,.45): continue
             if _connector_open and side > 0 and absf(z - passage_z(_stop_id)) < 2.4:
                 continue
             if _newkirk_headhouse and _newkirk_stair_span(z,.45): continue
@@ -1465,7 +1473,7 @@ func _roof() -> void:
                 and z >= ChambersMezzanine.STAIR_TOP-.14 and z <= ChambersMezzanine.STAIR_BOTTOM+.14:
             continue
         _ceiling_slab("structure", Vector3(0, 3.936, z), Vector3(span_width * 2.03, .183, .144), _girder)
-        if _archer_deck == 0 and not _raised_passage and not _west_fourth_lower and not _east_53_ind:
+        if _archer_deck == 0 and not _raised_passage and not _west_fourth_lower and not _east_53_ind and _bryant_galleries.is_empty():
             _detail_box("metal", Vector3(0, 3.834, z), Vector3(_wall_x * 2.03, .028, .267), _girder.lightened(.107))
         else:
             _ceiling_slab("metal", Vector3(0, 3.834, z), Vector3(_wall_x * 2.03, .028, .267), _girder.lightened(.107))

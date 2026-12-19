@@ -139,6 +139,8 @@ var current_index := -1
 var network_built := false
 var station_nodes := {}
 var transfer_portals: Dictionary[int,Node3D] = {}
+var _bryant_gallery_portals: Dictionary[int,Node3D] = {}
+var _bryant_gallery_layout: Dictionary = {}
 var _separate_exit_portals: Dictionary[int,Node3D] = {}
 var _east_53_side_exit: Node3D
 var _world_transfer_paths: Dictionary[Vector2i,PackedVector3Array] = {}
@@ -2184,6 +2186,8 @@ func _make_complex(key: String) -> void:
         old.queue_free()
     station_nodes.clear()
     transfer_portals.clear()
+    _bryant_gallery_portals.clear()
+    _bryant_gallery_layout.clear()
     _separate_exit_portals.clear()
     _east_53_side_exit = null
     _world_transfer_paths.clear()
@@ -2216,7 +2220,7 @@ func _make_complex(key: String) -> void:
             _make_transfer_portal(i)
     if citywide_mode: _sync_street_links()
 
-func _build_station_model(index: int, parent: Node3D) -> Node3D:
+func _build_station_model(index: int, parent: Node3D, bryant_galleries: Dictionary = {}) -> Node3D:
     var station: Dictionary = stops[index]
     var id := String(station.id)
     var authored := citywide_mode and AuthoredLineOne.supports(id)
@@ -2226,6 +2230,7 @@ func _build_station_model(index: int, parent: Node3D) -> Node3D:
     model.transform = placements[index]
     model.set_lighting_active(false)
     var finish := _finish(station)
+    if not bryant_galleries.is_empty(): finish["bryant_galleries"] = bryant_galleries
     if citywide_mode:
         finish["city_walk"] = true
         finish["connector_open"] = neighbors.has(index) or not StreetBuilder.options(self,index).is_empty()
@@ -2322,6 +2327,39 @@ static func _world_transfer_recipe(a: String, b: String, recipe: Dictionary) -> 
     return profile
 
 
+func _try_bryant_galleries(planner: Node3D, keepouts: Array[Dictionary], rail_blocked: Callable) -> void:
+    var bryant := int(by_id.get(StationKit.BryantGalleries.STATION,-1))
+    if not station_nodes.has(bryant): return
+    var kit: Node3D = station_nodes[bryant]
+    var north_pin: Dictionary = _street_records.get(StationKit.BryantGalleries.NORTH_STREET_PIN,{})
+    var south_pin: Dictionary = _street_records.get(StationKit.BryantGalleries.SOUTH_STREET_PIN,{})
+    if north_pin.is_empty() or south_pin.is_empty(): return
+    var design := StationKit.BryantGalleries.layout(kit.global_transform,project(north_pin.lat,north_pin.lon),
+        project(south_pin.lat,south_pin.lon),kit.boarding_geometry(),StationKit.LANDING_X,StationKit.PLATFORM_Y,
+        TRANSFER_KEEPOUT_TOP+.36)
+    if design.is_empty(): return
+    var paths: Dictionary[Vector2i,PackedVector3Array] = {}
+    for id: String in StationKit.BryantGalleries.TARGETS:
+        var target := int(by_id.get(id,-1))
+        if not station_nodes.has(target) or target not in available_transfers(bryant): return
+        var model: Node3D = station_nodes[target]
+        var gallery: Dictionary = design[id]
+        var path: PackedVector3Array = planner.plan_bryant_gallery(_landing(model),kit.to_global(gallery.mouth),
+            model.global_basis.x,kit.global_basis*Vector3(gallery.out),keepouts,rail_blocked)
+        if path.size()<4: return
+        paths[Vector2i(target,bryant)] = path
+        var reverse := path.duplicate()
+        reverse.reverse()
+        paths[Vector2i(bryant,target)] = reverse
+    _bryant_gallery_layout = design
+    _world_transfer_paths.merge(paths)
+    members.remove_child(kit)
+    kit.queue_free()
+    var replacement := _build_station_model(bryant,members,design)
+    _attach_station_evidence(replacement,stops[bryant])
+    station_nodes[bryant] = replacement
+
+
 func _plan_world_transfers(roster: Array[int]) -> void:
     var keepouts: Array[Dictionary] = []
     for index in roster:
@@ -2332,9 +2370,11 @@ func _plan_world_transfers(roster: Array[int]) -> void:
     var planner := Passage.new()
     var rail_blocked := func(point: Vector3) -> bool: return Passage.blocked_by_rails(point,track_mesh)
     var nearby_rails := StreetBuilder.RailIndex.new(track_mesh)
+    _try_bryant_galleries(planner,keepouts,nearby_rails.blocked)
     for index in roster:
         for target in available_transfers(index):
-            if target <= index or not station_nodes.has(target): continue
+            if target <= index or not station_nodes.has(target) or _world_transfer_paths.has(Vector2i(index,target)):
+                continue
             var from: Dictionary = stops[index]
             var to: Dictionary = stops[target]
             var a_id := String(from.id)
@@ -2549,6 +2589,29 @@ func _has_separate_transfer(index: int) -> bool:
     return _is_archer_deck(index) or _is_west_fourth(index) or _is_east_53(index)
 
 
+func _has_bryant_galleries(index: int) -> bool:
+    return index>=0 and not _bryant_gallery_layout.is_empty() and stops[index].id==StationKit.BryantGalleries.STATION
+
+
+func _transfer_portal_for(index: int, target: int) -> Node3D:
+    if _has_bryant_galleries(index) and _bryant_gallery_portals.has(target):
+        return _bryant_gallery_portals[target]
+    return transfer_portals.get(index)
+
+
+func _make_bryant_gallery_portals(model: Node3D) -> void:
+    for id: String in StationKit.BryantGalleries.TARGETS:
+        var gallery: Dictionary = _bryant_gallery_layout[id]
+        var mouth := TransferPortal.new()
+        mouth.name = "PaidGallery_"+id
+        model.add_child(mouth)
+        mouth.position = gallery.mouth
+        mouth.rotation.y = 0.0 if float(gallery.out.x)>0.0 else PI
+        var is_shuttle := id==StationKit.BryantGalleries.SHUTTLE
+        mouth.build("Times Sq" if is_shuttle else "5 Av","S" if is_shuttle else "7 / 7X")
+        _bryant_gallery_portals[by_id[id]] = mouth
+
+
 func _make_transfer_portal(index: int) -> void:
     var model := station_nodes[index] as Node3D
     var form := String(model.get_meta("station_form","side"))
@@ -2600,7 +2663,11 @@ func _make_transfer_portal(index: int) -> void:
             _east_53_side_exit.position = side_exit.mouth
             _east_53_side_exit.rotation.y = atan2(-out.z,out.x)
             _east_53_side_exit.build("3 Av / Exit","",false,false)
-    portal.build(sign," / ".join(routes),compact,shares_deck)
+    if _has_bryant_galleries(index):
+        portal.build("Exit","",false,false)
+        _make_bryant_gallery_portals(model)
+    else:
+        portal.build(sign," / ".join(routes),compact,shares_deck)
     transfer_portals[index] = portal
 
 
@@ -2616,6 +2683,11 @@ static func _crossed_portal(a: Vector3, b: Vector3, point: Vector3, forward: Vec
 
 func _walk_station_portal(a: Vector3, b: Vector3) -> bool:
     if controls_blocked() or not transfer_portals.has(current_index): return false
+    if _has_bryant_galleries(current_index):
+        for target: int in _bryant_gallery_portals:
+            var mouth: Node3D = _bryant_gallery_portals[target]
+            if mouth.visible and _crossed_portal(a,b,mouth.trigger_point(),mouth.approach_direction(),mouth.trigger_half_width()):
+                return start_transfer(target)
     if _is_east_53(current_index) and stops[current_index].id==StationKit.East53.IND:
         var side := _east_53_side_exit
         if is_instance_valid(side) and side.visible and _crossed_portal(a,b,side.trigger_point(),side.approach_direction(),side.trigger_half_width()):
@@ -2634,7 +2706,7 @@ func _walk_station_portal(a: Vector3, b: Vector3) -> bool:
     if _has_separate_transfer(current_index):
         return not destinations.is_empty() and start_transfer(destinations[0])
     if citywide_mode and not AuthoredLineOne.supports(stops[current_index].id):
-        _open_transfer_choices(destinations)
+        _open_transfer_choices([] if _has_bryant_galleries(current_index) else destinations)
         return true
     if destinations.is_empty(): return false
     if destinations.size() == 1: return start_transfer(destinations[0])
@@ -2798,7 +2870,15 @@ func _transfer_key() -> void:
     if citywide_mode:
         if not street_active and not fullscreen_passage() and transfer_portals.has(current_index):
             var gate: Node3D = transfer_portals[current_index]
-            if _has_separate_transfer(current_index):
+            if _has_bryant_galleries(current_index):
+                for target: int in _bryant_gallery_portals:
+                    var mouth: Node3D = _bryant_gallery_portals[target]
+                    if mouth.visible and body.global_position.distance_to(mouth.trigger_point())<2.7:
+                        start_transfer(target)
+                        return
+                if gate.visible and body.global_position.distance_to(gate.trigger_point())<2.7:
+                    _open_transfer_choices([])
+            elif _has_separate_transfer(current_index):
                 var exit: Node3D = _separate_exit_portals.get(current_index)
                 if is_instance_valid(exit) and exit.visible and body.global_position.distance_to(exit.trigger_point())<2.7:
                     _open_transfer_choices([])
@@ -2907,9 +2987,9 @@ func start_transfer(target: int) -> bool:
 
 func _start_world_transfer(target: int) -> bool:
     var key := Vector2i(current_index,target)
-    if not _world_transfer_paths.has(key) or not transfer_portals.has(current_index): return false
-    var mouth: Node3D = transfer_portals[current_index]
-    if body.global_position.distance_to(mouth.trigger_point()) > 2.7: return false
+    if not _world_transfer_paths.has(key): return false
+    var mouth := _transfer_portal_for(current_index,target)
+    if mouth==null or body.global_position.distance_to(mouth.trigger_point())>2.7: return false
     if transfer_layouts.get(key) == "shared_platform":
         # Queensboro Plaza shares a deck. Switch the departure board in place.
         _show_station(target,false)
@@ -2961,7 +3041,8 @@ func _stream_transfer_halls(feet: Vector3) -> void:
         # Keep the hall visible along the straight approach, including a look
         # back from the turn. Only its near landing needs active collision.
         if distance < 3.35:
-            if station.process_mode == Node.PROCESS_MODE_DISABLED or transfer_portals[index].visible:
+            var other := _world_passage_to if index==_world_passage_from else _world_passage_from
+            if station.process_mode == Node.PROCESS_MODE_DISABLED or _transfer_portal_for(index,other).visible:
                 _reveal_link_side(index)
         else:
             if station.process_mode != Node.PROCESS_MODE_DISABLED:
@@ -2975,7 +3056,8 @@ func _reveal_link_side(index: int) -> void:
     station.show()
     station.process_mode = Node.PROCESS_MODE_INHERIT
     station.set_lighting_active(true)
-    var portal: Node3D = transfer_portals.get(index)
+    var other := _world_passage_to if index==_world_passage_from else _world_passage_from
+    var portal := _transfer_portal_for(index,other)
     if portal != null:
         portal.hide()
         portal.process_mode = Node.PROCESS_MODE_DISABLED
@@ -3005,7 +3087,8 @@ func _discard_world_passage() -> void:
         remove_child(_world_passage)
         _world_passage.queue_free()
     for index in [_world_passage_from,_world_passage_to]:
-        var portal: Node3D = transfer_portals.get(index)
+        var other := _world_passage_to if index==_world_passage_from else _world_passage_from
+        var portal := _transfer_portal_for(index,other)
         if portal != null:
             portal.process_mode = Node.PROCESS_MODE_INHERIT
             portal.show()

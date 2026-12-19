@@ -111,20 +111,17 @@ func verify_all_mouths() -> void:
         desk_ok = expect(is_instance_valid(portal),id+" official source has a public mouth","graph") and desk_ok
         if not desk_ok: continue
         desk_ok = expect(model.find_child("TransferThreshold",true,false)==null,id+" legacy solid barrier removed","legacy") and desk_ok
-        var codes := {}
         var saw_sign := false
         for sign: Label3D in portal.find_children("*","Label3D",true,false):
-            if sign.has_meta("route_code"):
-                codes[str(sign.get_meta("route_code"))] = true
-            elif not sign.text.is_empty() and not sign.text.begins_with("E "):
+            if not sign.has_meta("route_code") and not sign.text.is_empty() and not sign.text.begins_with("E "):
                 saw_sign = true
         desk_ok = expect(saw_sign,id+" new physical caption is not the legacy E TRANSFER","sign") and desk_ok
-        var wanted := {}
         for target: int in groups[from]:
             directions += 1
-            for code: String in scene.stops[target].routes:
-                var normalized := "S" if code in ["GS","FS","H"] else code
-                wanted[normalized] = true
+            var approach: Node3D = scene._transfer_portal_for(from,target)
+            var codes := {}
+            for sign: Label3D in approach.find_children("*","Label3D",true,false):
+                if sign.has_meta("route_code"): codes[String(sign.get_meta("route_code"))] = true
             var usable := true
             for route: String in scene.stops[target].routes:
                 if ("S" if route in ["GS","FS","H"] else route) not in codes: usable = false
