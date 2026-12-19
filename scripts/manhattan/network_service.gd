@@ -975,7 +975,7 @@ func _bind_passenger_crossover(corridor: Corridor, published: Dictionary, berth_
 func _bind_passenger_movement(corridor: Corridor, published: Dictionary, berth_chain: float) -> void:
     var on_arrival := bool(published.get("movement_on_arrival",false))
     var oriented := _orient_turnout(corridor,published,published.movement_path,berth_chain,on_arrival)
-    var movement := _fit_crossover_diagonal(corridor,oriented)
+    var movement := _fit_crossover_diagonal(corridor,oriented,true)
     var phase := 1 if on_arrival else -1
     if movement.is_empty() or movement.entry_side!=movement.direction*phase: return
     var departure := -int(movement.direction)*phase
@@ -1004,7 +1004,8 @@ func _passenger_turnout(published: Dictionary, movement: Dictionary, roads: Arra
         "gate":(gate+12.0)*departure,"departure_road":movement,"diagonals":roads}
 
 
-func _fit_crossover_diagonal(corridor: Corridor, source: PackedVector3Array) -> Dictionary:
+func _fit_crossover_diagonal(corridor: Corridor, source: PackedVector3Array,
+        preserve_middle := false) -> Dictionary:
     if source.size()<2: return {}
     var start := _horizontal_chainage(corridor,source[0])
     var finish := _horizontal_chainage(corridor,source[-1])
@@ -1016,13 +1017,17 @@ func _fit_crossover_diagonal(corridor: Corridor, source: PackedVector3Array) -> 
     var exit := _track_point(corridor,finish,-side)
     var entry_shift := (entry-source[0]).slide(Vector3.UP)
     var exit_shift := (exit-source[-1]).slide(Vector3.UP)
-    if maxf(entry_shift.length(),exit_shift.length())>7.5: return {}
+    var max_fit := maxf(entry_shift.length(),exit_shift.length())
+    if max_fit > (2.05 if preserve_middle else 7.5): return {}
     var marks := PackedFloat64Array()
     var controls := PackedVector3Array()
     for i in source.size():
         var at := _horizontal_chainage(corridor,source[i])
         var mix := (at-start)/(finish-start)
-        var point := source[i]+entry_shift.lerp(exit_shift,mix)
+        var correction := entry_shift.lerp(exit_shift,mix)
+        if preserve_middle:
+            correction = entry_shift*(1.0-smoothstep(0.0,.22,mix))+exit_shift*smoothstep(.78,1.0,mix)
+        var point := source[i]+correction
         point.y = _sample_center(corridor,at).y
         marks.append(at*direction)
         controls.append(point)
@@ -1050,7 +1055,7 @@ func _fit_crossover_diagonal(corridor: Corridor, source: PackedVector3Array) -> 
     samples.append(exit)
     chain.append(finish*direction)
     return {"start":start,"finish":finish,"direction":direction,"entry_side":side,"points":samples,
-        "metres":chain,"max_xy_fit_m":maxf(entry_shift.length(),exit_shift.length())}
+        "metres":chain,"max_xy_fit_m":max_fit}
 
 
 func _nearer_road(corridor: Corridor, chain: float, point: Vector3) -> int:
