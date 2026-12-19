@@ -2,6 +2,12 @@ extends Node3D
 
 const SOURCE := preload("res://assets/trains/r62a.glb")
 const DetailCar := preload("res://scripts/manhattan/network_detail_car.gd")
+const AuthoredCar := preload("res://scripts/manhattan/network_authored_car.gd")
+const AuthoredLOD := preload("res://scripts/manhattan/network_authored_lod.gd")
+const Stock := preload("res://scripts/manhattan/network_stock_profile.gd")
+const PassengerRide := preload("res://scripts/manhattan/passenger_ride.gd")
+const AUTHORED_DETAIL_METERS := 26.0
+const AUTHORED_DETAIL_TARGET := 4
 const DETAIL_CARS := 10
 const DETAIL_METERS := 48.0
 const CLOSE_HULL_METERS := 11.5
@@ -151,11 +157,15 @@ static var _detail_skin: ShaderMaterial
 static var _detail_glass: ShaderMaterial
 var _source: Node3D
 var _detailed: Dictionary = {}
-var _spares: Dictionary = {true: [], false: []}
+var _spares: Dictionary = {}
+var _stock_scenes: Dictionary = {}
+var _authored_batches: Dictionary = {}
+var _display_provider: Callable
 var _door_cars: Array[Dictionary] = []
 var _open_sides: Dictionary = {}
 var _visible_consists: Array[String] = []
 var _poses: Dictionary = {}
+var _pose_profiles: Dictionary = {}
 var _passenger_id := ""
 var _passenger_car := -1
 var _batches: Array[MultiMeshInstance3D] = []
@@ -170,6 +180,11 @@ func _ready() -> void:
 func _exit_tree() -> void:
     if is_instance_valid(_source):
         _source.free()
+
+
+func set_authored_display(provider: Callable) -> void:
+    # The provider returns a stable key plus overrides by native material name.
+    _display_provider = provider
 
 
 func pin_passenger(train_id: String, car_index: int) -> void:
@@ -208,13 +223,16 @@ func visible_consist_ids() -> Array[String]:
 func blocks_walking_step(from: Vector3, to: Vector3, radius := .26, allow_open_doors := true) -> bool:
     for key in _poses:
         var pose: Transform3D = _poses[key]
-        if pose.origin.distance_squared_to(from) > 101.0:
+        var profile: Dictionary = _pose_profiles.get(key,{})
+        var reach := float(profile.get("half_length",DetailCar.BODY_HALF_LENGTH))+2.6
+        if pose.origin.distance_squared_to(from) > reach*reach:
             continue
         var inverse := pose.affine_inverse()
         var doorway: Dictionary = _open_sides.get(key,{}) if allow_open_doors else {}
         var slots: Array[float] = []
         if not doorway.is_empty(): slots = doorway.slots
-        if DetailCar.hull_blocks_step(inverse * from,inverse * to,radius,int(doorway.get("side",0)),slots):
+        var model_id := String(profile.get("id",Stock.LEGACY))
+        if PassengerRide.hull_blocks_step(inverse*from,inverse*to,radius,int(doorway.get("side",0)),slots,model_id):
             return true
     return false
 
@@ -229,6 +247,7 @@ func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callabl
     var visible: Array[Dictionary] = []
     var visible_consists: Array[String] = []
     _poses.clear()
+    _pose_profiles.clear()
     _door_cars.clear()
     _open_sides.clear()
     for candidate in candidates:
@@ -237,6 +256,7 @@ func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callabl
         for car: Dictionary in candidate.cars:
             var key := String(car.id)
             _poses[key] = car.pose
+            _pose_profiles[key] = car.profile
             car.detail_door = _platform_door(car,platform_center,platform_id,door_side,door_slots) \
                 if key == pinned_key or float(car.distance) < DETAIL_METERS + LOD_MARGIN else {}
             visible.append(car)
@@ -265,18 +285,27 @@ func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callabl
         if kind == Wagon.A_REVERSED:
             pose.basis = pose.basis.rotated(pose.basis.y.normalized(),PI)
         var tier := _lod(float(car.distance),int(_previous_lod.get(key,-1)))
+        var authored := String(car.model_id) != Stock.LEGACY
+        if authored:
+            tier = maxi(1,tier)
         if tier == 0 and tier_totals[0] >= NEAR_CAR_BUDGET:
             tier = 1
         if tier == 1 and tier_totals[1] >= MIDDLE_CAR_BUDGET:
             tier = 2
-        var batch_index := tier + (LOD_TIERS if kind == Wagon.B else 0)
+        var batch_index := _authored_batch(car,tier) if authored else tier + (LOD_TIERS if kind == Wagon.B else 0)
+        if batch_index < 0: continue
+        if used.size() < _batches.size():
+            used.resize(_batches.size())
+            bounds.resize(_batches.size())
         var batch := _batches[batch_index].multimesh
         var slot := used[batch_index]
         var local_pose := inverse*pose
-        var box := AABB(local_pose.origin-Vector3(8.2,1.0,8.2),Vector3(16.4,5.6,16.4))
+        var length := 0.7+float(car.profile.half_length)
+        var box := AABB(local_pose.origin-Vector3(length,1.0,length),Vector3(2.0*length,5.6,2.0*length))
         bounds[batch_index] = box if slot == 0 else bounds[batch_index].merge(box)
         batch.set_instance_transform(slot,local_pose)
-        batch.set_instance_custom_data(slot,Color(float(car.route_slot),float(car.lamp),float(car.physical_index),1))
+        if not authored:
+            batch.set_instance_custom_data(slot,Color(float(car.route_slot),float(car.lamp),float(car.physical_index),1))
         used[batch_index] += 1
         tier_totals[tier] += 1
         kept[key] = tier
@@ -291,30 +320,43 @@ func update_trains(rows: Array, viewer: Vector3, sample_pose: Callable = Callabl
 
 func _nearby_consists(rows: Array, viewer: Vector3, sample_pose: Callable, pinned_key: String) -> Array[Dictionary]:
     var candidates: Array[Dictionary] = []
-    var limit := DRAW_METERS + CAR_PITCH * MAX_CARS
     for row: Dictionary in rows:
         var id := String(row.id)
+        var model_id := String(row.get("model_id",Stock.LEGACY))
+        var profile := Stock.get_profile(model_id)
+        if profile.is_empty(): continue
+        var count := clampi(int(row.get("cars",4)),1,MAX_CARS)
+        var limit := DRAW_METERS + float(profile.car_pitch) * count
         var head: Vector3 = row.position
         if id != _passenger_id and head.distance_squared_to(viewer) >= limit * limit:
             continue
-        var count := clampi(int(row.get("cars",4)),1,MAX_CARS)
+        var display: Dictionary = _display_provider.call(row) \
+            if model_id != Stock.LEGACY and _display_provider.is_valid() else {}
         var route_slot := _route_slot(String(row.route))
         var direction := int(row.get("direction",1))
         var nearest := INF
         var cars: Array[Dictionary] = []
         for i in count:
-            var travel_pose := _car_pose(row,i,sample_pose)
-            var distance := DetailCar.distance_to_surface(viewer,travel_pose)
-            var physical_index := count-1-i if direction < 0 else i
+            var travel_pose := _car_pose(row,i,sample_pose,float(profile.car_pitch))
+            var distance := _distance_to_surface(viewer,travel_pose,profile)
+            var samples: Array = row.get("car_samples",[])
+            var sample: Dictionary = samples[i] if i < samples.size() else {}
+            var physical_index := int(sample.get("car_index",count-1-i if direction < 0 else i))
             var key := _key(id,physical_index)
             if distance > DRAW_METERS and key != pinned_key:
                 continue
             var canonical_pose := travel_pose
             if direction < 0:
                 canonical_pose.basis = canonical_pose.basis.rotated(canonical_pose.basis.y.normalized(),PI)
+            var kind := formation_at(physical_index,count)
+            if model_id != Stock.LEGACY:
+                var body_type := String(sample.get("car_kind",Stock.car_kind(model_id,physical_index)))
+                var reversed := bool(sample.get("cab_reversed",Stock.cab_reversed(model_id,physical_index)))
+                kind = Wagon.B if body_type == "B" else Wagon.A_REVERSED if reversed else Wagon.A
             cars.append({"id":key,"train":row,"pose":canonical_pose,
-                "physical_index":physical_index,"travel_index":i,"kind":formation_at(physical_index,count),
-                "distance":distance,"route_slot":route_slot,
+                "physical_index":physical_index,"travel_index":i,"kind":kind,
+                "distance":distance,"route_slot":route_slot,"model_id":model_id,"profile":profile,
+                "display":display,"serial":int(sample.get("serial",0)),
                 "lamp":1.0 if i == 0 else -1.0 if i == count - 1 else 0.0})
             nearest = minf(nearest,distance)
         if not cars.is_empty():
@@ -342,16 +384,26 @@ func _detail_selection(visible: Array[Dictionary], pinned_key: String) -> Dictio
         if key == pinned_key or distance <= CLOSE_HULL_METERS \
                 or (distance <= CLOSE_PLATFORM_METERS and not car.detail_door.is_empty()):
             slots[key] = true
-        elif distance <= DETAIL_METERS + (LOD_MARGIN if _detailed.has(key) else 0.0):
-            preferred.append(car)
+        else:
+            var reach := DETAIL_METERS if car.model_id == Stock.LEGACY else AUTHORED_DETAIL_METERS
+            if distance <= reach + (LOD_MARGIN if _detailed.has(key) else 0.0):
+                preferred.append(car)
     preferred.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
         var first := float(a.distance) - (3.0 if _detailed.has(a.id) else 0.0)
         var second := float(b.distance) - (3.0 if _detailed.has(b.id) else 0.0)
         return String(a.id) < String(b.id) if is_equal_approx(first,second) else first < second)
     # The normal budget applies outside arm's reach. No distant mesh can take
     # a real car away from a player inspecting the hull or approaching a door.
-    for i in mini(preferred.size(),maxi(0,DETAIL_CARS - slots.size())):
-        slots[preferred[i].id] = true
+    var authored_count := 0
+    for car: Dictionary in visible:
+        if slots.has(car.id) and car.model_id != Stock.LEGACY:
+            authored_count += 1
+    for car: Dictionary in preferred:
+        if slots.size() >= DETAIL_CARS: break
+        if car.model_id != Stock.LEGACY:
+            if authored_count >= AUTHORED_DETAIL_TARGET: continue
+            authored_count += 1
+        slots[car.id] = true
     return slots
 
 
@@ -380,21 +432,26 @@ func _platform_door(car: Dictionary, platform_center: Vector3, platform_id: Stri
     var pose: Transform3D = car.pose
     var side := 0
     if door_side.is_valid():
-        side = clampi(int(door_side.call(row,pose)),-1,1)
+        var args := [row,pose]
+        if door_side.get_argument_count() >= 3: args.append(car.physical_index)
+        side = clampi(int(door_side.callv(args)),-1,1)
     elif platform_center.is_finite():
         side = int(signf(pose.basis.x.dot(platform_center-pose.origin)))
     if side == 0:
         return {}
-    var slots: Array[float] = DetailCar.DOOR_BAYS
+    var type := "B" if int(car.kind) == Wagon.B else "A"
+    var slots: Array[float] = Stock.door_slots(car.model_id,type,int(car.kind) == Wagon.A_REVERSED,side)
     if door_slots.is_valid():
-        slots = []
-        slots.assign(door_slots.call(row,pose,side))
+        var args := [row,pose,side]
+        if door_slots.get_argument_count() >= 4: args.append(car.physical_index)
+        slots.assign(door_slots.callv(args))
     return {"side":side,"slots":slots} if not slots.is_empty() else {}
 
 
 func reset_after_time_warp() -> void:
     _visible_consists.clear()
     _poses.clear()
+    _pose_profiles.clear()
     _door_cars.clear()
     _open_sides.clear()
     for state: Dictionary in _detailed.values():
@@ -409,6 +466,7 @@ func clear() -> void:
         _release_detail(key)
     _previous_lod.clear()
     _poses.clear()
+    _pose_profiles.clear()
     _door_cars.clear()
     _open_sides.clear()
     set_meta("visible_trains", 0)
@@ -423,12 +481,21 @@ func _update_detail(car: Dictionary, delta: float, lit: bool, sample_pose: Calla
     var kind := int(car.kind)
     var reversed := kind == Wagon.A_REVERSED
     var cab := kind != Wagon.B
+    var stock := String(car.model_id)
+    var is_authored := stock != Stock.LEGACY
     var state: Dictionary = _detailed.get(key,{})
+    if not state.is_empty() and state.stock != stock:
+        _release_detail(key)
+        state = {}
     var promoted := state.is_empty()
     if promoted:
-        var node := _borrow_detail(cab)
-        node.show_car(index,reversed,int(car.route_slot),float(car.lamp))
-        state = {"node": node, "cab": cab}
+        var node := _borrow_detail(car.profile,cab)
+        if node == null: return
+        if is_authored:
+            node.prepare(int(car.serial),reversed)
+        else:
+            node.show_car(index,reversed,int(car.route_slot),float(car.lamp))
+        state = {"node":node,"cab":cab,"stock":stock}
         _detailed[key] = state
     var detail: Node3D = state.node
     var pose: Transform3D = car.pose
@@ -437,37 +504,57 @@ func _update_detail(car: Dictionary, delta: float, lit: bool, sample_pose: Calla
     var open_delta := delta
     if promoted and side != 0:
         open_delta = maxf(delta,clampf(float(row.get("dwell_elapsed",0.0)),0.0,DetailCar.DOOR_SECONDS))
-    detail.position_car(pose,float(car.lamp),side,side != 0,open_delta)
+    if is_authored:
+        var display: Dictionary = car.display
+        var display_key := String(display.get("key",""))
+        if not state.has("display_key") or String(state.display_key) != display_key:
+            detail.set_display_materials(display.get("materials",{}))
+            state["display_key"] = display_key
+        detail.position_car(pose,float(car.lamp),side,side != 0,open_delta,door.get("slots",[]))
+    else:
+        detail.position_car(pose,float(car.lamp),side,side != 0,open_delta)
     var train_id := String(row.id)
+    var size: Dictionary = car.profile
     if sample_pose.is_valid():
-        var offset := float(car.travel_index)*CAR_PITCH
-        var forward_truck: Transform3D = sample_pose.call(train_id,offset-DetailCar.HALF_TRUCK_SPACING)
-        var trailing_truck: Transform3D = sample_pose.call(train_id,offset+DetailCar.HALF_TRUCK_SPACING)
+        var offset := float(car.travel_index)*float(size.car_pitch)
+        var span := DetailCar.HALF_TRUCK_SPACING if not is_authored else float(size.half_truck_span)
+        var forward_truck: Transform3D = sample_pose.call(train_id,offset-span)
+        var trailing_truck: Transform3D = sample_pose.call(train_id,offset+span)
         detail.follow_track(forward_truck,trailing_truck,int(row.get("direction",1)))
     else:
         detail.reset_trucks()
-    var preceding: Vector3 = _coupler_anchor(train_id,index-1,DetailCar.HALF_LINK_SPACING)
-    var following: Vector3 = _coupler_anchor(train_id,index+1,-DetailCar.HALF_LINK_SPACING)
-    detail.follow_couplers(preceding,following)
+    if not is_authored:
+        var preceding := _coupler_anchor(train_id,index-1,DetailCar.HALF_LINK_SPACING)
+        var following := _coupler_anchor(train_id,index+1,-DetailCar.HALF_LINK_SPACING)
+        detail.follow_couplers(preceding,following)
     detail.set_saloon_lit(lit)
     if side != 0 and detail.opening >= .9:
         if bool(row.get("boards",true)):
             _open_sides[key] = door
         _door_cars.append({"id":String(row.id),"route":String(row.route),"car_index":index,
+            "model_id":stock,"car_kind":"A" if cab else "B","cab_reversed":reversed,
             "pose":pose,"side":side,"slots":door.slots,"opening":detail.opening,
             "boards":bool(row.get("boards",true)),"exit_only":bool(row.get("exit_only",false))})
 
 
-func _borrow_detail(cab: bool) -> Node3D:
-    var pool: Array = _spares[cab]
+func _borrow_detail(profile: Dictionary, cab: bool) -> Node3D:
+    var model_id := String(profile.id)
+    var pool: Array = _spares.get(_pool_key(model_id,cab),[])
     if not pool.is_empty():
         return pool.pop_back()
+    if model_id != Stock.LEGACY:
+        var source := _stock_scene(profile,cab)
+        if source == null: return null
+        var authored := AuthoredCar.new()
+        add_child(authored,true)
+        authored.configure(source,profile,cab)
+        return authored
     if not is_instance_valid(_source):
         _source = SOURCE.instantiate()
     var detail := DetailCar.new()
     detail.name = "FullR62A"
-    add_child(detail, true)
-    detail.configure(_source.get_node("CarA" if cab else "CarB"), _detail_skin, _detail_glass)
+    add_child(detail,true)
+    detail.configure(_source.get_node("CarA" if cab else "CarB"),_detail_skin,_detail_glass)
     return detail
 
 
@@ -476,25 +563,68 @@ func _release_detail(key: String) -> void:
     var node: Node3D = state.node
     node.visible = false
     node.set_saloon_lit(false)
-    _spares[bool(state.cab)].append(node)
+    var bucket := _pool_key(state.stock,state.cab)
+    if not _spares.has(bucket): _spares[bucket] = []
+    _spares[bucket].append(node)
     _detailed.erase(key)
+
+
+func _pool_key(stock: String, cab: bool) -> String:
+    return stock+"A" if cab else stock+"B"
+
+
+func _stock_scene(profile: Dictionary, cab: bool, suffix := "") -> PackedScene:
+    var path: String = profile.asset_prefix + ("-cab" if cab else "-intermediate") + suffix + ".glb"
+    if not _stock_scenes.has(path):
+        _stock_scenes[path] = load(path) if ResourceLoader.exists(path) else null
+    return _stock_scenes[path]
+
+
+func _authored_batch(car: Dictionary, tier: int) -> int:
+    var display: Dictionary = car.display
+    var cab := int(car.kind) != Wagon.B
+    var key := "%s/%d/%s" % [_pool_key(car.model_id,cab),tier,String(display.get("key",""))]
+    if _authored_batches.has(key): return int(_authored_batches[key])
+    var scene := _stock_scene(car.profile,cab,"-mid" if tier == 1 else "-lod")
+    if scene == null: return -1
+    var batch := MultiMesh.new()
+    batch.transform_format = MultiMesh.TRANSFORM_3D
+    batch.mesh = AuthoredLOD.bake(scene,display.get("materials",{}))
+    batch.instance_count = MAX_TRAINS*MAX_CARS
+    batch.visible_instance_count = 0
+    var node := MultiMeshInstance3D.new()
+    node.name = "Stock"+_pool_key(car.model_id,cab)+("Mid" if tier == 1 else "Far")
+    node.set_meta("model_id",car.model_id)
+    node.multimesh = batch
+    node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(node,true)
+    var index := _batches.size()
+    _batches.append(node)
+    _authored_batches[key] = index
+    return index
+
+
+static func _distance_to_surface(point: Vector3, pose: Transform3D, profile: Dictionary) -> float:
+    var local := pose.affine_inverse() * point
+    var bounds := Vector3(profile.half_width,0.5*float(profile.car_height),profile.half_length)
+    return ((local-Vector3.UP*bounds.y).abs()-bounds).max(Vector3.ZERO).length()
 
 
 func _key(id: String, car_index: int) -> String:
     return "%s/%d" % [id, car_index]
 
 
-func _car_pose(row: Dictionary, index: int, sample_pose: Callable) -> Transform3D:
+func _car_pose(row: Dictionary, index: int, sample_pose: Callable, pitch := CAR_PITCH) -> Transform3D:
     var samples: Array = row.get("car_samples", [])
     if index < samples.size():
         var sample: Dictionary = samples[index]
         return Transform3D(sample["basis"], sample["position"])
     if sample_pose.is_valid():
-        var sampled: Transform3D = sample_pose.call(String(row["id"]), float(index) * CAR_PITCH)
+        var sampled: Transform3D = sample_pose.call(String(row["id"]), float(index) * pitch)
         return sampled
     var basis: Basis = row["basis"]
     var position: Vector3 = row["position"]
-    return Transform3D(basis, position + basis.z * (float(index) * CAR_PITCH))
+    return Transform3D(basis, position + basis.z * (float(index) * pitch))
 
 
 func _lod(distance: float, previous: int) -> int:

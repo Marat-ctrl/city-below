@@ -22,6 +22,7 @@ var _guard: MeshInstance3D
 var _serial_plate: MeshInstance3D
 var _serial_source: BaseMaterial3D
 var _sign_meshes: Array[MeshInstance3D] = []
+var _display_surfaces: Array[Dictionary] = []
 var _has_red_guard := false
 var _is_lit := false
 
@@ -213,6 +214,12 @@ func _apply_serial(serial: int) -> void:
 
 
 func set_display_materials(materials_by_name: Dictionary) -> void:
+	for prior: Dictionary in _display_surfaces:
+		var face: MeshInstance3D = prior.face
+		face.set_surface_override_material(int(prior.surface),null)
+	_display_surfaces.clear()
+	if materials_by_name.is_empty():
+		return
 	for part: MeshInstance3D in _sign_meshes:
 		if part == _serial_plate or part == _guard:
 			continue
@@ -220,3 +227,4 @@ func set_display_materials(materials_by_name: Dictionary) -> void:
 			var original := part.mesh.surface_get_material(surface)
 			if original != null and materials_by_name.has(original.resource_name):
 				part.set_surface_override_material(surface,materials_by_name[original.resource_name])
+				_display_surfaces.append({"face":part,"surface":surface})
