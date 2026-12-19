@@ -76,12 +76,18 @@ func train_calls(city: Node3D, id: String, deck: Dictionary, spec: Dictionary) -
                 if side==0: continue
                 var faces_out := (inverse.basis*(pose.basis.x*side)).x*local.x>0.0
                 var slots := Passenger.platform_door_slots(pose,side,deck)
-                if faces_out!=express or slots.size()!=3: continue
-                var landing := Passenger.doorway_landing(pose,side,slots[1],deck)
-                var entry := Passenger.new().walking_entry([{"id":"test","route":corridor.route,"pose":pose,
-                    "opening":1.0,"boards":true,"side":side,"slots":slots,"car_index":car}],
-                    deck,landing,pose.basis.x*(-side*.35))
-                if not entry.is_empty(): gaps += 1
+                # The Bryant Park local pair can face a guarded stair at individual bays.
+                var expected_slots := 1 if id=="D16" and not express else Passenger.DOOR_Z.size()
+                if faces_out!=express or slots.size()<expected_slots: continue
+                var rider := Passenger.new()
+                var opening := {"id":"test","route":corridor.route,"pose":pose,"opening":1.0,"boards":true,
+                    "side":side,"slots":slots,"car_index":car}
+                for slot: float in slots:
+                    var landing := Passenger.doorway_landing(pose,side,slot,deck)
+                    var entry := rider.walking_entry([opening],deck,landing,pose.basis.x*(-side*.35))
+                    if entry.is_empty(): continue
+                    gaps += 1
+                    break
             expect(docks==10 and gaps==10,"%s %s: %d/10 cars dock, %d/10 can be walked into" % [id,key,docks,gaps])
             var expected_z := -signf(center.x)*float(spec.stagger)
             expect(absf(center.z-expected_z)<.5,"%s %s stops at %.1f m, expected %.1f m" % [id,key,center.z,expected_z])
