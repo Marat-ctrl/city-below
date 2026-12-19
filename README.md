@@ -2,9 +2,13 @@
 
 **Альфа · Симулятор метро Нью-Йорка на Godot**
 
+Проект [Marat Vakilov](https://github.com/Marat-ctrl).
+
 Спустись с улицы на Times Square, найди нужную платформу по указателям и сядь в поезд через открытые двери. Или возьми управление R62A на линии 1 между South Ferry и Rector Street. City Below про спокойные поездки и устройство метро: как улица, станция и вагон соединяются в один маршрут.
 
 [Скачать для macOS (.zip)](https://github.com/Marat-ctrl/city-below/releases/download/v0.1.0-alpha.1/City-Below-macOS-v0.1.0-alpha.1.zip) · [Что нового](https://github.com/Marat-ctrl/city-below/releases/tag/v0.1.0-alpha.1) · [English](README.en.md) · [Как запустить](#как-запустить) · [Дорожная карта](docs/roadmap.md)
+
+[Станции](#станции-в-игре) · [Рендеры поездов](#семь-моделей-поездов) · [Карта и интерфейс](#карта-и-интерфейс)
 
 ![R142 линии 2 с открытой дверью у платформы Times Square](docs/screenshots/new-fleet/r142-line-2-times-square.jpg)
 
@@ -35,45 +39,70 @@
 | **G** | Включить или выключить свободную камеру. |
 | **E**, **X** | Действие у перехода или вагона, обзор города. Из вагона можно выйти пешком через открытые двери. |
 
-## Что ходит по сети
+## Станции в игре
 
-| Состав | Назначение в этой альфе |
+Кадры из Godot. У каждой станции свой свет, отделка и устройство платформ: от белых панелей и красной полосы South Ferry до зелёных стоек и мозаик Rector Street.
+
+### Линия 1 · South Ferry и Rector Street
+
+С этих двух станций началась игра. Между ними можно проехать за пультом R62A в отдельной сцене: вдоль острова South Ferry, через кривую у Battery Park и к боковой платформе Rector Street.
+
+| **South Ferry** · островная платформа | **Rector Street** · плитка и зелёные колонны |
 | --- | --- |
-| **R142** | 2, 4, 5 |
-| **R160B Siemens** | E, F, экспресс F в Бруклине, R |
-| **R211A** | A, B, C, D и шаттл Rockaway Park |
-| **R211T** | G, пятивагонная секция |
-| **R179** | J/Z, два четырёхвагонных блока |
-| **R188** | 7 и 7X, одиннадцать вагонов |
+| [![South Ferry: светлая островная платформа, лестница и стоящий поезд](docs/images/underground/ferry.jpg)](docs/images/underground/ferry.jpg) | [![Rector Street: боковая платформа, мозаика и стальные стойки](docs/images/underground/rector.jpg)](docs/images/underground/rector.jpg) |
+| [![South Ferry: турникеты и проход в вестибюль](docs/images/underground/booth.jpg)](docs/images/underground/booth.jpg) | [![Rector Street: лестница между платформой и выходом](docs/images/underground/steps.jpg)](docs/images/underground/steps.jpg) |
 
-Это назначения в игре, а не текущий парк MTA на каждом маршруте. На части линий по-прежнему используются временные модели. У R211A закрытые торцы; у R211T есть сквозной салон на стенде, но свободная ходьба через стыки в движущемся городском составе ещё не включена.
+[Планировка двух станций, управление R62A и источники](docs/stations.md).
 
-[Каталог составов и стендов F6](docs/fleet_catalog.md) · [Проверка посадки и оборотов](docs/trains/live-fleet-integration.md)
+### Rockefeller Center · над землёй и под ней
 
-## Скриншоты
+Сверху видны силуэты комплекса; фасады упрощены. Внизу можно пройти через вестибюль, спуститься к путям и выйти через игровые уличные входы. Это модель в игре, а не фотографии настоящего комплекса.
 
-**Городской режим Godot**
+[![Rockefeller Center над станцией: здания комплекса с уровня соседних крыш](docs/screenshots/rockefeller/rock240.jpg)](docs/screenshots/rockefeller/rock240.jpg)
 
-| Станции и проходы | Поезда и навигация |
+| **Вестибюль** · указатели на 49th и 50th Street | **Платформа** · лестница и выход |
 | --- | --- |
-| ![Переход от Times Square к Bryant Park](docs/screenshots/times-square/06-east-connector.jpg) | ![Платформа линии 1 на Times Square с табло прибытия](docs/screenshots/times-square/02-irt-with-train.jpg) |
-| ![Платформа A/C/E на Port Authority](docs/screenshots/times-square/15-port-authority-ace-platform.jpg) | ![Карта Мидтауна с интерактивным списком выходов](docs/screenshots/times-square/31-map-exit-fast-travel.jpg) |
+| [![Вестибюль Rockefeller Center с турникетами](docs/screenshots/rockefeller-station/timesRock-27.jpg)](docs/screenshots/rockefeller-station/timesRock-27.jpg) | [![Платформа Rockefeller Center и лестница наверх](docs/screenshots/rockefeller-station/timesRock7.jpg)](docs/screenshots/rockefeller-station/timesRock7.jpg) |
+| [Другой ракурс комплекса](docs/screenshots/rockefeller/rock-490.jpg) | [Вход в подземный переход](docs/screenshots/rockefeller-station/timesRock87.jpg) |
 
-| Новое в альфе |  |
+### Times Square · пересадки в нескольких уровнях
+
+От платформ линии 1 можно пройти к Broadway Plaza и дальше по переходам в сторону Port Authority или Bryant Park. На некоторых уровнях работают лифты; полного безбарьерного маршрута пока нет.
+
+| **Восточный переход к Bryant Park** | **Port Authority** · платформа A/C/E |
 | --- | --- |
-| ![Турникетная группа Broadway Plaza](docs/screenshots/times-square/timesAccess902.jpg) | ![Лифт одного из уровней Times Square](docs/screenshots/times-square/timesAccess127.jpg) |
+| [![Коридор к Bryant Park](docs/screenshots/times-square/06-east-connector.jpg)](docs/screenshots/times-square/06-east-connector.jpg) | [![Платформа A/C/E на Port Authority](docs/screenshots/times-square/15-port-authority-ace-platform.jpg)](docs/screenshots/times-square/15-port-authority-ace-platform.jpg) |
+| [![Турникетная группа Broadway Plaza](docs/screenshots/times-square/timesAccess902.jpg)](docs/screenshots/times-square/timesAccess902.jpg) | [![Лифт у платформы Times Square](docs/screenshots/times-square/timesAccess127.jpg)](docs/screenshots/times-square/timesAccess127.jpg) |
 
-| Rockefeller Center: вестибюль | Rockefeller Center: платформа |
+[Все кадры Times Square](docs/screenshots/times-square/) · [Схема переходов и источники](docs/times-square-circulation.md).
+
+## Семь моделей поездов
+
+Ниже рендеры моделей проекта из Blender: для каждого поезда видны кузов и салон. У R211A показан закрытый торец изнутри; у R211T вместо него сквозной переход. Линии в подписях относятся к **игровому** расписанию, а не к текущему парку MTA.
+
+| Модель | Кузов | Салон |
+| --- | --- | --- |
+| **[R62A](docs/r62a.md)**<br>1 · ручная поездка South Ferry — Rector Street | [![R62A снаружи](docs/images/r62a.png)](docs/images/r62a.png) | [![R62A изнутри](docs/images/r62a-interior.png)](docs/images/r62a-interior.png) |
+| **[R142](docs/r142_asset.md)**<br>2, 4 и 5 | [![R142 снаружи](docs/screenshots/new-fleet/r142-exterior.jpg)](docs/screenshots/new-fleet/r142-exterior.jpg) | [![R142 изнутри](docs/screenshots/new-fleet/r142-interior.jpg)](docs/screenshots/new-fleet/r142-interior.jpg) |
+| **[R160B Siemens](docs/trains/r160b-siemens.md)**<br>E, F, FX и R | [![R160B Siemens снаружи](docs/screenshots/new-fleet/r160-exterior.jpg)](docs/screenshots/new-fleet/r160-exterior.jpg) | [![R160B Siemens изнутри](docs/screenshots/new-fleet/r160-interior.jpg)](docs/screenshots/new-fleet/r160-interior.jpg) |
+| **[R179](docs/trains/r179-bombardier.md)**<br>J и Z · 8 вагонов | [![R179 снаружи](docs/screenshots/r179/r179-exterior.jpg)](docs/screenshots/r179/r179-exterior.jpg) | [![R179 изнутри](docs/screenshots/r179/r179-saloon.jpg)](docs/screenshots/r179/r179-saloon.jpg) |
+| **[R188](tools/blender/r188/README.md)**<br>7 и 7X · 11 вагонов | [![R188 снаружи](docs/screenshots/r188/r188-exterior.jpg)](docs/screenshots/r188/r188-exterior.jpg) | [![R188 изнутри](docs/screenshots/r188/r188-interior.jpg)](docs/screenshots/r188/r188-interior.jpg) |
+| **[R211A](docs/handoff/2026-12-19-r211a.md)**<br>A, B, C, D и Rockaway Park Shuttle | [![R211A снаружи](docs/screenshots/r211a-closed/exterior.jpg)](docs/screenshots/r211a-closed/exterior.jpg) | [![R211A изнутри](docs/screenshots/r211a-closed/closed-end.jpg)](docs/screenshots/r211a-closed/closed-end.jpg) |
+| **[R211T](docs/handoff/2026-12-19-r211t.md)**<br>G · 5 вагонов | [![R211T снаружи](docs/screenshots/r211t-realism/exterior.jpg)](docs/screenshots/r211t-realism/exterior.jpg) | [![R211T изнутри](docs/screenshots/r211t-realism/interior.jpg)](docs/screenshots/r211t-realism/interior.jpg) |
+
+В игре можно открыть **M → «Составы»** и посмотреть, где работают модели. На части маршрутов ещё используются временные составы. У R211T полный проход по салону уже есть на испытательном стенде; между вагонами движущегося поезда в городе ходить пока нельзя.
+
+[Каталог составов и стендов](docs/fleet_catalog.md) · [Проверка посадки и оборотов](docs/trains/live-fleet-integration.md).
+
+## Карта и интерфейс
+
+Карта показывает, где ты стоишь, куда идут маршруты и как движутся поезда. У игрового табло и составов один график: если не хочется ждать на платформе, **J** переносит к ближайшему подходящему прибытию. На отмеченных входах доступно перемещение к улице.
+
+| **Карта метро** · линии и доступные входы | **Каталог** · поезда и игровые маршруты |
 | --- | --- |
-| ![Вестибюль с указателем выхода на 49 и 50 улицы](docs/screenshots/rockefeller-station/timesRock-27.jpg) | ![Платформа с лестницей на верхний уровень](docs/screenshots/rockefeller-station/timesRock7.jpg) |
+| [![Карта Мидтауна со списком входов](docs/screenshots/times-square/31-map-exit-fast-travel.jpg)](docs/screenshots/times-square/31-map-exit-fast-travel.jpg) | [![Вкладка составов на большом экране](docs/screenshots/fleet/fleet-1920.jpg)](docs/screenshots/fleet/fleet-1920.jpg) |
 
-**Рендеры моделей из Blender** · не скриншоты движения в игре
-
-| Bombardier R179 | Kawasaki R188 |
-| --- | --- |
-| ![Рендер головного вагона R179](docs/screenshots/r179/r179-exterior.jpg) | ![Рендер головного вагона R188](docs/screenshots/r188/r188-exterior.jpg) |
-
-[Полная галерея: станции, интерфейс и составы](docs/screenshots/README.md) · [Планировка Times Square и источники](docs/times-square-circulation.md) · [Больше кадров Times Square](docs/handoff/2026-12-19-times-square.md)
+[Полная галерея: поездки, платформы, фасады и крупные планы](docs/screenshots/README.md).
 
 ## Где заканчивается реконструкция
 

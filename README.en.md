@@ -29,16 +29,27 @@ To run from source, open `project.godot` in **Godot 4.7.2**, wait for the import
 | G | Toggle free flight |
 | Esc / click | Release / capture mouse |
 
+## From the street to the platform
+
+| South Ferry | Rector Street |
+| --- | --- |
+| ![South Ferry island platform and train](docs/images/underground/ferry.jpg) | ![Rector Street mosaic and side platform](docs/images/underground/rector.jpg) |
+
+| Rockefeller Center above ground | Rockefeller Center below ground |
+| --- | --- |
+| ![Rockefeller Center buildings in Godot](docs/screenshots/rockefeller/rock240.jpg) | ![Rockefeller Center station platform in Godot](docs/screenshots/rockefeller-station/timesRock7.jpg) |
+
 ## Rolling stock
 
-| Model | In-game services |
-| --- | --- |
-| R142 | 2, 4, 5 |
-| R160B Siemens | E, F, Brooklyn F express, R |
-| R211A | A, B, C, D, Rockaway Park Shuttle |
-| R211T | G, five cars |
-| R179 | J/Z, eight cars |
-| R188 | 7 and 7 express, eleven cars |
+| Model | Services | Blender exterior | Blender interior |
+| --- | --- | --- | --- |
+| **[R62A](docs/r62a.md)** | 1 · driving demo | [![R62A exterior](docs/images/r62a.png)](docs/images/r62a.png) | [![R62A interior](docs/images/r62a-interior.png)](docs/images/r62a-interior.png) |
+| **[R142](docs/r142_asset.md)** | 2, 4, 5 | [![R142 exterior](docs/screenshots/new-fleet/r142-exterior.jpg)](docs/screenshots/new-fleet/r142-exterior.jpg) | [![R142 interior](docs/screenshots/new-fleet/r142-interior.jpg)](docs/screenshots/new-fleet/r142-interior.jpg) |
+| **[R160B Siemens](docs/trains/r160b-siemens.md)** | E, F, FX, R | [![R160B Siemens exterior](docs/screenshots/new-fleet/r160-exterior.jpg)](docs/screenshots/new-fleet/r160-exterior.jpg) | [![R160B Siemens interior](docs/screenshots/new-fleet/r160-interior.jpg)](docs/screenshots/new-fleet/r160-interior.jpg) |
+| **[R179](docs/trains/r179-bombardier.md)** | J/Z · eight cars | [![R179 exterior](docs/screenshots/r179/r179-exterior.jpg)](docs/screenshots/r179/r179-exterior.jpg) | [![R179 interior](docs/screenshots/r179/r179-saloon.jpg)](docs/screenshots/r179/r179-saloon.jpg) |
+| **[R188](tools/blender/r188/README.md)** | 7/7X · eleven cars | [![R188 exterior](docs/screenshots/r188/r188-exterior.jpg)](docs/screenshots/r188/r188-exterior.jpg) | [![R188 interior](docs/screenshots/r188/r188-interior.jpg)](docs/screenshots/r188/r188-interior.jpg) |
+| **[R211A](docs/handoff/2026-12-19-r211a.md)** | A, B, C, D, Rockaway Park Shuttle | [![R211A exterior](docs/screenshots/r211a-closed/exterior.jpg)](docs/screenshots/r211a-closed/exterior.jpg) | [![R211A interior](docs/screenshots/r211a-closed/closed-end.jpg)](docs/screenshots/r211a-closed/closed-end.jpg) |
+| **[R211T](docs/handoff/2026-12-19-r211t.md)** | G · five cars | [![R211T exterior](docs/screenshots/r211t-realism/exterior.jpg)](docs/screenshots/r211t-realism/exterior.jpg) | [![R211T interior](docs/screenshots/r211t-realism/interior.jpg)](docs/screenshots/r211t-realism/interior.jpg) |
 
 Some services still use placeholders. These are game assignments, not a live fleet roster. On the R211T, the continuous interior can be explored on the model stand; walking across moving gangways in the city scene is not yet available.
 
