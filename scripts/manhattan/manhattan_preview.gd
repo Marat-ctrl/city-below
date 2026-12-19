@@ -1000,6 +1000,12 @@ func _line_one_right(route: String, point: Vector3, fallback: Vector3) -> Vector
 
 func _local_spacing(point: Vector3, family: String, route := "", variant := "") -> float:
     if citywide_mode:
+        if route=="1" and by_id.has(StationKit.MidtownArt.TIMES):
+            var frame := placements[by_id[StationKit.MidtownArt.TIMES]]
+            var local := frame.affine_inverse()*point
+            if absf(local.x)<24.0 and absf(local.y)<3.0 and absf(local.z)<200.0:
+                # Keep the outer pair through the station portals before blending into the game approaches.
+                return lerpf(StationKit.OUTER_TRACK_X,StationKit.TRACK_X,smoothstep(108.0,200.0,absf(local.z)))
         if route in StationKit.Stillwell.AXIS and by_id.has("D43"):
             var d := point.distance_to(placements[by_id["D43"]].origin)
             if d<188: return lerpf(StationKit.Stillwell.HALF_PAIR,1.905,smoothstep(98,188,d))
@@ -2341,6 +2347,8 @@ func _finish(station: Dictionary) -> Dictionary:
     if form not in ["side","island","dual"]: form = "side"
     var result := {"style":style,"finish":style,"form":form,"environment":station["environment"],
         "through_offset":3.75 if form == "island" and station["environment"] == "tunnel" else 1.905}
+    if citywide_mode and id==StationKit.MidtownArt.TIMES:
+        result["running_outer_tracks"] = true
     if factual.has("color"):
         result["color"] = factual["color"]
     var detail := String(factual.get("detail","")).to_lower()

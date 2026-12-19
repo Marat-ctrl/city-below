@@ -37,6 +37,7 @@ const TRACK_SLAB_TOP := -.48
 const TRACK_SLAB_THICKNESS := .28
 const EDGE_X := TRACK_X + 1.43
 const WALL_X := 6.63
+const OUTER_TRACK_X := WALL_X + 1.42
 const PASSAGE_Z := -18.0
 const PASSAGE_WIDTH := 2.52
 const LANDING_X := 14.38
@@ -300,7 +301,7 @@ func build(station: Dictionary, profile: Dictionary = {}) -> void:
                     _landing = Vector3((_edge_x+_wall_x)*.5,PLATFORM_Y,passage_z(_stop_id))
                     if _style!="elevated": _pelham_station_wall()
                 elif not _open_four_tracks:
-                    _outer_tracks(int(profile.get("tracks",4)))
+                    _outer_tracks(int(profile.get("tracks",4)),bool(profile.get("running_outer_tracks",false)))
             elif _connector_open and not _raised_passage:
                 _concourse()
             else:
@@ -1131,7 +1132,7 @@ func _pelham_station_wall() -> void:
         _box("tile",Vector3(side*(_wall_x+2.91),2.05,0),Vector3(.17,4.10,_length),_finish,true)
 
 
-func _outer_tracks(count: int) -> void:
+func _outer_tracks(count: int, has_running_rails: bool) -> void:
     _landing = Vector3((EDGE_X+WALL_X)*.5,PLATFORM_Y,passage_z(_stop_id))
     var width := _wall_x if _queens_widths.x>0.0 else WALL_X
     var reserve := clampi(count-2,1,2)
@@ -1140,7 +1141,7 @@ func _outer_tracks(count: int) -> void:
         var center := (width+1.42)*side
         var outer := (width+2.91)*side
         _box("structure",Vector3(center,-.33,0),Vector3(2.61,.146,_length),Color("#57534e"),true)
-        if not _subway_four_tracks:
+        if not _subway_four_tracks and not has_running_rails:
             for lip: int in [-1,1]:
                 _box("metal",Vector3(center+lip*.752425,-.086,0),Vector3(.06985,.172,_length),Color("#777973"))
             for j in range(-floori(_length/1.82),floori(_length/1.82)+1):
@@ -1186,7 +1187,7 @@ func _track_tray(count: int) -> void:
     if _pelham_tracks:
         portals.insert(1,Vector2(0.0,RUNNING_HALF_WIDTH))
     elif _form == "dual":
-        var outer := _queens_widths.y if _queens_widths.x>0.0 else WALL_X+1.42
+        var outer := _queens_widths.y if _queens_widths.x>0.0 else OUTER_TRACK_X
         portals.append(Vector2(outer, OUTER_HALF_WIDTH))
         if clampi(count - 2, 1, 2) == 2:
             portals.push_front(Vector2(-outer, OUTER_HALF_WIDTH))
