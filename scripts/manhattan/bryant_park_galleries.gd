@@ -129,6 +129,7 @@ static func build(kit: Node3D, galleries: Dictionary) -> void:
             var sign_at := foot+Vector3(0,2.24,-north*.51)
             var face := Basis(Vector3.UP,PI if north>0 else 0.0)
             var size: Vector2 = kit._board_size(title,routes.size(),1.96,true)
+            size.x = minf(1.96,size.x+.08)
             kit._place_board(sign_at,face,size,false)
             kit._board_face(sign_at,face,title,routes,size,true)
 

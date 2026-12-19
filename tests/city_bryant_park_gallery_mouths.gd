@@ -82,6 +82,12 @@ func run() -> void:
             expect(walk_route(city,walk),target+" physically walks up and across from each island")
             walk.reverse()
             expect(walk_route(city,walk),target+" physically walks back down to each island")
+    var shuttle_stair_signs := 0
+    for label: Label3D in kit.find_children("PlatformMarker*", "Label3D", true, false):
+        if label.get_meta("station_text","") != "Times Sq": continue
+        shuttle_stair_signs += 1
+        expect(label.text=="Times Sq","the stair sign title stays on one line above the S badge")
+    expect(shuttle_stair_signs==2,"each Shuttle staircase has its own legible sign")
     var stair_walks := walks
     expect(stair_walks==8,"both public galleries were walked in each direction from both islands")
     var has_chain := await walk_chain(city,shuttle,bryant,fifth)
