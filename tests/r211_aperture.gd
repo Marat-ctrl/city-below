@@ -44,25 +44,36 @@ func _run() -> void:
 	_check_closed_end(view, cab, 1)
 	_check_closed_end(view, middle, -1)
 	_check_closed_end(view, middle, 1)
-	for spec: Array in [[view.get_node("CabLOD"), [1]], [view.get_node("IntermediateLOD"), [-1, 1]]]:
-		var proxy := spec[0] as Node3D
-		proxy.position.y = 10.0
-		for child in proxy.find_children("*", "MeshInstance3D", true, false):
-			var mesh := child as MeshInstance3D
-			var block := StaticBody3D.new()
-			var shape := CollisionShape3D.new()
-			block.collision_layer = 16
-			block.collision_mask = 0
-			shape.shape = mesh.mesh.create_trimesh_shape()
-			(shape.shape as ConcavePolygonShape3D).backface_collision = true
-			block.add_child(shape)
-			mesh.add_child(block)
-		await physics_frame
-		await physics_frame
-		for end: int in spec[1]:
-			_check_closed_end(view, proxy, end)
+	var detail_tiers := ["LOD", "Mid"] if "--mid" in OS.get_cmdline_user_args() else ["LOD"]
+	for tier: String in detail_tiers:
+		for spec: Array in [["Cab", [1]], ["Intermediate", [-1, 1]]]:
+			var proxy := view.get_node_or_null(spec[0] + tier) as Node3D
+			if proxy == null:
+				_hits += 1
+				_checks += 1
+				push_error("Missing visual tier " + spec[0] + tier)
+				continue
+			await _probe_proxy(view, proxy, spec[1], 10.0 + detail_tiers.find(tier) * 10.0)
 	print("Rendered shell: %d/%d side aperture and closed-end probes" % [_checks - _hits, _checks])
 	quit(1 if _hits else 0)
+
+
+func _probe_proxy(view: Node3D, proxy: Node3D, ends: Array, height: float) -> void:
+	proxy.position.y = height
+	for child in proxy.find_children("*", "MeshInstance3D", true, false):
+		var mesh := child as MeshInstance3D
+		var block := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		block.collision_layer = 16
+		block.collision_mask = 0
+		shape.shape = mesh.mesh.create_trimesh_shape()
+		(shape.shape as ConcavePolygonShape3D).backface_collision = true
+		block.add_child(shape)
+		mesh.add_child(block)
+	await physics_frame
+	await physics_frame
+	for end: int in ends:
+		_check_closed_end(view, proxy, end)
 
 
 func _probe(view: Node3D, tests: Array, is_open: bool) -> void:
