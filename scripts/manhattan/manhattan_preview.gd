@@ -1496,7 +1496,11 @@ func _show_station(index: int, place_observer: bool) -> void:
         if is_instance_valid(_authored_link): _authored_link.build_art()
         track_mesh.add_terminal_crossing("HudsonYardsApproach",traffic.terminal_mesh_paths("726"))
         track_ready = true
-    if loaded_complex != key:
+    # The paid connector already loads both complexes. Keep the platforms and
+    # their signed approaches alive while the player switches between them.
+    var same_times_square_scene := citywide_mode and [loaded_complex,key].all(
+        func(complex: String) -> bool: return complex in ["609","611"]) and station_nodes.has(index)
+    if loaded_complex != key and not same_times_square_scene:
         _make_complex(key)
     var model := station_nodes[index] as Node3D
     for other: int in station_nodes:
